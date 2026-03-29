@@ -1,0 +1,39 @@
+from django.db import models
+
+class Skill(models.Model):
+    name = models.CharField(max_length=100, unique=True)
+    category = models.CharField(max_length=50, help_text="Technical or Soft skill")
+
+    def __str__(self):
+        return self.name
+
+class FreelancerSkill(models.Model):
+    # Tham chiếu tới FreelancerProfile ở app accounts
+    freelancer = models.ForeignKey('accounts.FreelancerProfile', on_delete=models.CASCADE, related_name='skills')
+    skill = models.ForeignKey(Skill, on_delete=models.CASCADE)
+    level = models.IntegerField(default=1, help_text="Scale 1-5")
+    is_ai_extracted = models.BooleanField(default=False)
+
+class Job(models.Model):
+    client = models.ForeignKey('accounts.CompanyProfile', on_delete=models.CASCADE, related_name='jobs')
+    title = models.CharField(max_length=255)
+    description = models.TextField()
+    budget = models.DecimalField(max_digits=12, decimal_places=2)
+    created_at = models.DateTimeField(auto_now_add=True)
+    is_active = models.BooleanField(default=True)
+    required_skills = models.ManyToManyField(Skill, through='JobRequirement')
+
+    def __str__(self):
+        return self.title
+
+class JobRequirement(models.Model):
+    job = models.ForeignKey(Job, on_delete=models.CASCADE)
+    skill = models.ForeignKey(Skill, on_delete=models.CASCADE)
+    weight = models.FloatField(default=1.0, help_text="Độ quan trọng (0.0 - 1.0)")
+
+class Application(models.Model):
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name='applications')
+    freelancer = models.ForeignKey('accounts.FreelancerProfile', on_delete=models.CASCADE)
+    applied_at = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(max_length=20, default='Pending')
+    matching_score = models.FloatField(default=0.0)

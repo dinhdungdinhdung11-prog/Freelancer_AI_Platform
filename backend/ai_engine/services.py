@@ -1,0 +1,84 @@
+import json
+from google import genai
+from google.genai import types
+from django.conf import settings
+from django.db import transaction
+from accounts.models import FreelancerProfile
+from jobs.models import Skill, FreelancerSkill
+
+client = genai.Client(api_key=settings.GEMINI_API_KEY)
+
+def process_cv_with_ai(freelancer_profile_id, cv_absolute_path):
+    """
+    Hàm nhận đường dẫn file (PDF, ảnh scan), tải lên Gemini để đọc 
+    và trích xuất dữ liệu, sau đó lưu vào Database.
+    """
+    
+    system_instruction = """
+    Bạn là chuyên gia HR AI. Hãy đọc nội dung trong file CV đính kèm và trích xuất kỹ năng.
+    Chú ý: File có thể là ảnh scan, hãy đọc thật kỹ toàn bộ văn bản có trong ảnh/file.
+    Chỉ trả về JSON thuần túy theo cấu trúc: 
+    { "skills": [{"skill_name": "Tên", "category": "Technical/Soft_Skill", "level": 1-5}], "summary": "Tóm tắt" }
+    """
+    
+    cv_file_uploaded = None
+    
+    try:
+        # 1. Tải trực tiếp file CV lên server của Gemini (hỗ trợ đọc cả PDF text và PDF ảnh scan)
+        cv_file_uploaded = client.files.upload(file=cv_absolute_path)
+        
+        # 2. Gọi API sử dụng model Gemini 2.5 Flash, truyền cả file và system_instruction
+        response = client.models.generate_content(
+            model="gemini-2.5-flash", 
+            contents=[cv_file_uploaded, system_instruction],
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json", # Ép AI trả về JSON thuần
+            )
+        )
+        
+        # 3. Parse JSON từ AI trả về
+        ai_data = json.loads(response.text)
+        
+        # Lấy profile từ DB
+        profile = FreelancerProfile.objects.get(id=freelancer_profile_id)
+        
+        # 4. Lưu vào Database (Dùng transaction để an toàn)
+        with transaction.atomic():
+            profile.ai_summary_report = ai_data.get("summary", "")
+            profile.save()
+            
+            FreelancerSkill.objects.filter(freelancer=profile, is_ai_extracted=True).delete()
+            
+            for skill_item in ai_data.get("skills", []):
+                skill_name = skill_item.get("skill_name", "").strip()
+                category = skill_item.get("category", "Technical")
+                level = skill_item.get("level", 3)
+                
+                if not skill_name:
+                    continue
+                
+                skill_obj, created = Skill.objects.get_or_create(
+                    name__iexact=skill_name, 
+                    defaults={'name': skill_name, 'category': category}
+                )
+                
+                FreelancerSkill.objects.create(
+                    freelancer=profile,
+                    skill=skill_obj,
+                    level=level,
+                    is_ai_extracted=True
+                )
+                
+        return {"status": "success", "message": "Trích xuất CV (kể cả Scan) thành công"}
+
+    except json.JSONDecodeError:
+        return {"status": "error", "message": "AI trả về dữ liệu không đúng chuẩn JSON."}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+    finally:
+        # 5. Dọn dẹp: Xóa file trên server Google sau khi xử lý xong để bảo mật và tiết kiệm
+        if cv_file_uploaded:
+            try:
+                client.files.delete(name=cv_file_uploaded.name)
+            except Exception:
+                pass
