@@ -68,7 +68,7 @@ function AIChat() {
                 const historyData = response.data.results || response.data;
 
                 // Mặc định Backend đang xếp tin mới nhất lên đầu (-timestamp)
-                // Ta cần đảo ngược mảng lại để tin cũ ở trên, tin mới ở dưới cùng
+                // Đảo ngược mảng lại để tin cũ ở trên, tin mới ở dưới cùng
                 const sortedHistory = historyData.reverse();
 
                 // Biến đổi dữ liệu Backend thành định dạng mảng messages của React

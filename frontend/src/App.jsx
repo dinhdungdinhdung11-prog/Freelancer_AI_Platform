@@ -2,8 +2,8 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Login from './pages/Login';
 import FreelancerDashboard from './pages/FreelancerDashboard';
 import ClientDashboard from './pages/ClientDashboard';
-import Profile from './pages/Profile'; // Trang Upload CV AI
-import CompanyProfile from './pages/CompanyProfile'; // Trang Edit Client
+import Profile from './pages/Profile';
+import CompanyProfile from './pages/CompanyProfile';
 import PublicCompanyProfile from './pages/PublicCompanyProfile';
 import PostJob from './pages/PostJob';
 import MyJobs from './pages/MyJobs';

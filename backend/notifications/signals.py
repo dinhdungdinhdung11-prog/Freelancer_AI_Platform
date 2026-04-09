@@ -9,7 +9,6 @@ from accounts.models import CompanyProfile
 def notify_new_application(sender, instance, created, **kwargs):
     if created:
         Notification.objects.create(
-            # SỬA Ở ĐÂY: Thêm .user vào sau instance.job.client
             user=instance.job.client.user, 
             message=f"Ứng viên {instance.freelancer.user.username} vừa ứng tuyển vào công việc '{instance.job.title}'."
         )
@@ -19,7 +18,6 @@ def notify_new_application(sender, instance, created, **kwargs):
 def notify_new_job_posted(sender, instance, created, **kwargs):
     if created:
         Notification.objects.create(
-            # SỬA Ở ĐÂY: Thêm .user vào sau instance.client
             user=instance.client.user, 
             message=f"Tin tuyển dụng '{instance.title}' của bạn đã được đăng thành công. Hệ thống đang quét AI để tìm ứng viên!"
         )
@@ -29,6 +27,6 @@ def notify_new_job_posted(sender, instance, created, **kwargs):
 def notify_profile_update(sender, instance, created, **kwargs):
     if not created: 
         Notification.objects.create(
-            user=instance.user, # Cái này đã chuẩn rồi, vì instance là CompanyProfile
+            user=instance.user, 
             message="Hồ sơ doanh nghiệp của bạn đã được cập nhật thành công."
         )
