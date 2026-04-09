@@ -1,74 +1,95 @@
-import { useState, useEffect } from 'react';
-import api from './api'; // Import file cấu hình Axios vừa tạo
-import './App.css'; // Giữ lại file CSS mặc định cho đẹp nhé
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import Login from './pages/Login';
+import FreelancerDashboard from './pages/FreelancerDashboard';
+import ClientDashboard from './pages/ClientDashboard';
+import Profile from './pages/Profile'; // Trang Upload CV AI
+import CompanyProfile from './pages/CompanyProfile'; // Trang Edit Client
+import PublicCompanyProfile from './pages/PublicCompanyProfile';
+import PostJob from './pages/PostJob';
+import MyJobs from './pages/MyJobs';
+import Notifications from './pages/Notifications';
+import AIChat from './pages/AIChat';
+import './App.css';
+
+// 🛡️ BẢO VỆ ROUTE (Đã được vá lỗi chống lặp vô hạn)
+const ProtectedRoute = ({ children, allowedRole }) => {
+  const token = localStorage.getItem('access_token');
+  const role = localStorage.getItem('user_role');
+
+  if (!token) {
+    return <Navigate to="/" replace />;
+  }
+
+  // Nếu truy cập sai trang so với Role của mình
+  if (allowedRole && role !== allowedRole) {
+    if (role === 'freelancer') return <Navigate to="/freelancer" replace />;
+    if (role === 'client') return <Navigate to="/client" replace />;
+
+    // Nếu role bị lỗi/rỗng -> xoá bộ nhớ và bắt đăng nhập lại
+    localStorage.clear();
+    return <Navigate to="/" replace />;
+  }
+
+  return children;
+};
 
 function App() {
-  // state lưu trữ danh sách công việc và trạng thái loading
-  const [jobs, setJobs] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  // useEffect sẽ chạy 1 lần duy nhất ngay khi trang web vừa bật lên
-  useEffect(() => {
-    // Gọi sang Django: GET http://127.0.0.1:8000/api/jobs/
-    api.get('jobs/')
-      .then((response) => {
-        setJobs(response.data); // Cất dữ liệu JSON vào state
-        setLoading(false);
-      })
-      .catch((err) => {
-        console.error("Lỗi rùi:", err);
-        setError("Không thể kết nối tới Backend. Hãy kiểm tra server Django!");
-        setLoading(false);
-      });
-  }, []);
-
-  // Giao diện lúc đang chờ lấy dữ liệu
-  if (loading) return <h2>Đang kết nối tới AI Platform... ⏳</h2>;
-
-  // Giao diện nếu có lỗi
-  if (error) return <h2 style={{ color: 'red' }}>{error}</h2>;
-
-  // Giao diện chính thức khi đã có data
   return (
-    <div style={{ padding: '20px', maxWidth: '800px', margin: '0 auto' }}>
-      <h1>🚀 Danh sách Dự án (Lấy từ Django)</h1>
+    <BrowserRouter>
+      <Routes>
+        {/* PUBLIC ROUTE: Ai cũng vào được */}
+        <Route path="/" element={<Login />} />
 
-      {jobs.length === 0 ? (
-        <p>Chưa có công việc nào trong Database.</p>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-          {jobs.map((job) => (
-            <div
-              key={job.id}
-              style={{
-                border: '1px solid #ddd',
-                padding: '15px',
-                borderRadius: '8px',
-                textAlign: 'left',
-                boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
-              }}
-            >
-              <h2 style={{ marginTop: 0, color: '#007bff' }}>{job.title}</h2>
-              <p><strong>💰 Ngân sách:</strong> {Number(job.budget).toLocaleString('vi-VN')} VNĐ</p>
-              <p><strong>📅 Ngày đăng:</strong> {new Date(job.created_at).toLocaleDateString('vi-VN')}</p>
+        {/* PROTECTED ROUTES: Dành riêng cho FREELANCER */}
+        <Route path="/freelancer" element={
+          <ProtectedRoute allowedRole="freelancer">
+            <FreelancerDashboard />
+          </ProtectedRoute>
+        } />
+        <Route path="/profile" element={
+          <ProtectedRoute allowedRole="freelancer">
+            <Profile />
+          </ProtectedRoute>
+        } />
 
-              {/* Nếu API của bạn có lồng sẵn mảng requirements thì in ra luôn */}
-              {job.requirements && job.requirements.length > 0 && (
-                <div>
-                  <strong>🛠 Kỹ năng yêu cầu:</strong>
-                  <ul>
-                    {job.requirements.map((req, index) => (
-                      <li key={index}>{req.skill_name || "Kỹ năng"} (Trọng số: {req.weight})</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
+        {/* PROTECTED ROUTES: Dành riêng cho CLIENT */}
+        <Route path="/client" element={
+          <ProtectedRoute allowedRole="client">
+            <ClientDashboard />
+          </ProtectedRoute>
+        } />
+        <Route path="/company" element={
+          <ProtectedRoute allowedRole="client">
+            <CompanyProfile />
+          </ProtectedRoute>
+        } />
+        <Route path="/post-job" element={
+          <ProtectedRoute allowedRole="client">
+            <PostJob />
+          </ProtectedRoute>
+        } />
+        <Route path="/my-jobs" element={
+          <ProtectedRoute allowedRole="client">
+            <MyJobs />
+          </ProtectedRoute>
+        } />
+        <Route path="/notifications" element={
+          <ProtectedRoute allowedRole="client">
+            <Notifications />
+          </ProtectedRoute>
+        } />
+        <Route path="/ai-chat" element={
+          <ProtectedRoute allowedRole="client">
+            <AIChat />
+          </ProtectedRoute>
+        } />
+
+        <Route path="/public-profile/:id" element={<PublicCompanyProfile />} />
+
+        {/* Đường dẫn linh tinh (404) đẩy về trang chủ */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
   );
 }
 

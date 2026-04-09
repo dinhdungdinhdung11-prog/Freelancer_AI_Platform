@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from .models import User, FreelancerProfile, CompanyProfile
+from .models import User, FreelancerProfile, CompanyProfile, Industry
 
 # Đăng ký Custom User
 @admin.register(User)
@@ -12,6 +12,11 @@ class CustomUserAdmin(UserAdmin):
         ('Phân quyền Role', {'fields': ('role',)}),
     )
 
+@admin.register(Industry)
+class IndustryAdmin(admin.ModelAdmin):
+    list_display = ('name',)
+    search_fields = ('name',)
+
 @admin.register(FreelancerProfile)
 class FreelancerProfileAdmin(admin.ModelAdmin):
     list_display = ('full_name', 'user', 'cv_url')
@@ -19,5 +24,9 @@ class FreelancerProfileAdmin(admin.ModelAdmin):
 
 @admin.register(CompanyProfile)
 class CompanyProfileAdmin(admin.ModelAdmin):
-    list_display = ('company_name', 'user', 'industry')
-    search_fields = ('company_name', 'industry')
+    list_display = ('company_name', 'user', 'display_industries')
+    search_fields = ('company_name',)
+    def display_industries(self, obj):
+        return ", ".join([i.name for i in obj.industries.all()])
+    display_industries.short_description = 'Industries'
+    filter_horizontal = ('industries',)

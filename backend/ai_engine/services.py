@@ -5,6 +5,7 @@ from django.conf import settings
 from django.db import transaction
 from accounts.models import FreelancerProfile
 from jobs.models import Skill, FreelancerSkill
+from notifications.models import AIChatHistory
 
 client = genai.Client(api_key=settings.GEMINI_API_KEY)
 
@@ -82,3 +83,30 @@ def process_cv_with_ai(freelancer_profile_id, cv_absolute_path):
                 client.files.delete(name=cv_file_uploaded.name)
             except Exception:
                 pass
+            
+def get_ai_chat_response(user, user_message):
+    """
+    Hàm nhận tin nhắn của User, gửi cho Gemini và lưu lịch sử chat.
+    """
+    try:
+        # 1. Gọi Gemini 2.5 Flash
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=user_message,
+        )
+        ai_reply = response.text
+
+        # 2. Lưu vào lịch sử (Notification App)
+        AIChatHistory.objects.create(
+            user=user,
+            user_message=user_message,
+            ai_response=ai_reply
+        )
+
+        return {"status": "success", "ai_response": ai_reply}
+        
+    except Exception as e:
+        print("====== LỖI AI GEMINI CHÍNH XÁC LÀ: ======")
+        print(str(e))
+        print("=========================================")
+        return {"status": "error", "message": str(e)}

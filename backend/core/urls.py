@@ -22,6 +22,7 @@ from accounts.views import FreelancerProfileViewSet, CompanyProfileViewSet
 from jobs.views import SkillViewSet, JobViewSet, ApplicationViewSet
 from ai_engine.views import AIAnalysisViewSet
 from notifications.views import NotificationViewSet, AIChatHistoryViewSet
+from ai_engine.views import ChatWithAIView
 
 from rest_framework_simplejwt.views import TokenRefreshView
 from accounts.views import CustomTokenObtainPairView
@@ -46,7 +47,8 @@ router.register(r'chat-history', AIChatHistoryViewSet, basename='chat-history')
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('api/', include(router.urls)), 
+    path('api/', include(router.urls)),
+    path('api/ai-chat/', ChatWithAIView.as_view(), name='chat_with_ai'),
     
     # --- CÁC API XÁC THỰC JWT ---
     # Đăng nhập (Truyền email/username và password vào đây)

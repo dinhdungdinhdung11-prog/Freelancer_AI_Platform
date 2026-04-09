@@ -23,19 +23,44 @@ class FreelancerProfile(models.Model):
     bio = models.TextField(blank=True)
     cv_url = models.FileField(upload_to='cvs/')
     portfolio_url = models.URLField(null=True, blank=True)
-    # Kết quả AI tóm tắt ngắn gọn hiển thị trên profile
+    ai_score = models.IntegerField(default=0) 
     ai_summary_report = models.TextField(null=True, blank=True) 
 
     def __str__(self):
         return self.full_name
 
+class Industry(models.Model):
+    name = models.CharField(max_length=100, unique=True)
+
+    def __str__(self):
+        return self.name
+
 class CompanyProfile(models.Model):
+    # Lựa chọn cho Quy mô công ty
+    class CompanySize(models.TextChoices):
+        SIZE_1_10 = "1-10", "1-10 nhân viên"
+        SIZE_11_50 = "11-50", "11-50 nhân viên"
+        SIZE_51_200 = "51-200", "51-200 nhân viên"
+        SIZE_201_PLUS = "201+", "201+ nhân viên"
+
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='company_profile')
     company_name = models.CharField(max_length=255)
     logo = models.ImageField(upload_to='logos/', null=True, blank=True)
-    industry = models.CharField(max_length=100)
+    industries = models.ManyToManyField(Industry, blank=True, related_name='companies')
     website = models.URLField(null=True, blank=True)
     description = models.TextField(blank=True)
+    slogan = models.CharField(max_length=500, blank=True, null=True)
+    phone = models.CharField(max_length=20, blank=True, null=True)
+    address = models.CharField(max_length=500, blank=True, null=True)
+    founded_year = models.PositiveIntegerField(null=True, blank=True)
+    size = models.CharField(
+        max_length=20, 
+        choices=CompanySize.choices, 
+        default=CompanySize.SIZE_11_50
+    )
+    facebook = models.CharField(max_length=255, blank=True, null=True)
+    linkedin = models.CharField(max_length=255, blank=True, null=True)
+    twitter = models.CharField(max_length=255, blank=True, null=True)
 
     def __str__(self):
         return self.company_name

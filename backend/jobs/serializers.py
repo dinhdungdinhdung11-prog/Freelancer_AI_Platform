@@ -16,16 +16,20 @@ class FreelancerSkillSerializer(serializers.ModelSerializer):
         fields = ['id', 'freelancer', 'skill', 'skill_name', 'category', 'level', 'is_ai_extracted']
 
 class JobRequirementSerializer(serializers.ModelSerializer):
-    skill_name = serializers.ReadOnlyField(source='skill.name')
+    skill = serializers.SlugRelatedField(
+        slug_field='name',
+        queryset=Skill.objects.all()
+    )
 
     class Meta:
         model = JobRequirement
-        fields = ['id', 'skill', 'skill_name', 'weight']
+        fields = ['skill', 'weight']
 
 class JobSerializer(serializers.ModelSerializer):
     company = CompanyProfileSerializer(source='client', read_only=True)
-    # Lồng requirement vào Job để React hiển thị dễ dàng
-    requirements = JobRequirementSerializer(source='jobrequirement_set', many=True, read_only=True)
+    
+    # Required=False để phòng trường hợp Job không có kỹ năng nào
+    requirements = JobRequirementSerializer(source='jobrequirement_set', many=True, required=False)
 
     class Meta:
         model = Job
@@ -33,6 +37,28 @@ class JobSerializer(serializers.ModelSerializer):
             'id', 'client', 'company', 'title', 'description', 
             'budget', 'created_at', 'is_active', 'requirements'
         ]
+
+    def update(self, instance, validated_data):
+        # Tách mảng requirements ra khỏi dữ liệu gửi lên
+        requirements_data = validated_data.pop('jobrequirement_set', None)
+        
+        # Cập nhật các trường cơ bản (title, description, budget, is_active)
+        instance = super().update(instance, validated_data)
+
+        # Xử lý cập nhật Kỹ năng
+        if requirements_data is not None:
+            # Xóa sạch các yêu cầu cũ của Job này
+            instance.jobrequirement_set.all().delete()
+            
+            # Tạo lại danh sách yêu cầu mới
+            for req_data in requirements_data:
+                JobRequirement.objects.create(
+                    job=instance,
+                    skill=req_data['skill'],
+                    weight=req_data.get('weight', 1.0)
+                )
+
+        return instance
 
 class ApplicationSerializer(serializers.ModelSerializer):
     # Trả về thông tin cơ bản của freelancer và job để Client duyệt đơn
