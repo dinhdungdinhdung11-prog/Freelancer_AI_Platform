@@ -10,6 +10,34 @@ class UserSerializer(serializers.ModelSerializer):
         # Đảm bảo không bao giờ trả password qua API
         extra_kwargs = {'password': {'write_only': True}}
 
+class RegisterSerializer(serializers.ModelSerializer):
+    full_name = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    
+    class Meta:
+        model = User
+        fields = ('username', 'password', 'email', 'role', 'full_name')
+        extra_kwargs = {
+            'password': {'write_only': True}
+        }
+
+    def create(self, validated_data):
+        full_name = validated_data.pop('full_name', '')
+        
+        # Đảm bảo role in hoa để khớp với Database (FREELANCER / CLIENT)
+        if 'role' in validated_data:
+            validated_data['role'] = validated_data['role'].upper()
+            
+        # Tạo User (tự động băm password)
+        user = User.objects.create_user(**validated_data)
+        
+        # Tự động tạo profile trống
+        if user.role == User.Role.FREELANCER:
+            FreelancerProfile.objects.create(user=user, full_name=full_name)
+        elif user.role == User.Role.CLIENT:
+            CompanyProfile.objects.create(user=user, company_name=full_name if full_name else user.username)
+            
+        return user
+
 class FreelancerProfileSerializer(serializers.ModelSerializer):
     # Lấy thêm thông tin user cơ bản để hiển thị
     user_info = UserSerializer(source='user', read_only=True)

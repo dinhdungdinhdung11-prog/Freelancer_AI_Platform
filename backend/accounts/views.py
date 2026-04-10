@@ -1,13 +1,102 @@
-from rest_framework import viewsets, status
+from rest_framework import viewsets, status, generics
 from rest_framework.decorators import action
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from django.conf import settings
 from .models import FreelancerProfile, CompanyProfile
-from .serializers import FreelancerProfileSerializer, CompanyProfileSerializer
+from .serializers import FreelancerProfileSerializer, CompanyProfileSerializer, RegisterSerializer
 from rest_framework_simplejwt.views import TokenObtainPairView
 from .serializers import CustomTokenObtainPairSerializer
+from .models import User
 
 # Import hàm AI từ service
 from ai_engine.services import process_cv_with_ai
+
+import uuid
+import urllib.request
+import urllib.error
+import json
+from google.oauth2 import id_token
+from google.auth.transport import requests as google_requests
+from rest_framework.views import APIView
+from rest_framework_simplejwt.tokens import RefreshToken
+
+class GoogleLoginView(APIView):
+    permission_classes = (AllowAny,)
+
+    def post(self, request):
+        token = request.data.get('token')
+        role_param = request.data.get('role', 'FREELANCER')  # fallback if missing
+        
+        if not token:
+            return Response({'error': 'No token provided'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            # Frontend gửi lên Access Token, thay vì kiểm tra ID Token ta sẽ gọi API của Google
+            req = urllib.request.Request('https://www.googleapis.com/oauth2/v3/userinfo')
+            req.add_header('Authorization', f'Bearer {token}')
+            
+            with urllib.request.urlopen(req) as response:
+                user_info = json.loads(response.read().decode())
+                
+            email = user_info.get('email')
+            full_name = user_info.get('name', '')
+            
+            if not email:
+                return Response({'error': 'Cannot retrieve email from Google'}, status=status.HTTP_400_BAD_REQUEST)
+            
+            # Kiểm tra xem user có tồn tại bằng email này chưa
+            user = User.objects.filter(email=email).first()
+
+            if not user:
+                # Tạo user mới nếu chưa tồn tại
+                base_username = email.split('@')[0]
+                random_suffix = str(uuid.uuid4())[:6]
+                username = f"{base_username}_{random_suffix}"
+                
+                # Đảm bảo role là text hợp lệ
+                role_upper = role_param.upper()
+                if role_upper not in [User.Role.FREELANCER, User.Role.CLIENT]:
+                    role_upper = User.Role.FREELANCER
+                    
+                user = User.objects.create(
+                    username=username,
+                    email=email,
+                    role=role_upper
+                )
+                user.set_unusable_password()  # Không dùng password vì là social login
+                user.save()
+                
+                # Tạo profile tương ứng với role (logic copy từ serializer)
+                if role_upper == User.Role.FREELANCER:
+                    FreelancerProfile.objects.create(
+                        user=user,
+                        full_name=full_name
+                    )
+                elif role_upper == User.Role.CLIENT:
+                    CompanyProfile.objects.create(
+                        user=user,
+                        company_name=full_name
+                    )
+
+            # Tạo JWT Token cho tài khoản này
+            refresh = RefreshToken.for_user(user)
+
+            return Response({
+                'access': str(refresh.access_token),
+                'refresh': str(refresh),
+                'user': {
+                    'username': user.username,
+                    'email': user.email,
+                    'role': user.role
+                }
+            }, status=status.HTTP_200_OK)
+
+        except urllib.error.HTTPError as e:
+            # Invalid token
+            return Response({'error': 'Invalid Google token'}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 class FreelancerProfileViewSet(viewsets.ModelViewSet):
     queryset = FreelancerProfile.objects.all()
@@ -42,3 +131,8 @@ class CompanyProfileViewSet(viewsets.ModelViewSet):
     
 class CustomTokenObtainPairView(TokenObtainPairView):
     serializer_class = CustomTokenObtainPairSerializer
+
+class RegisterView(generics.CreateAPIView):
+    queryset = User.objects.all()
+    permission_classes = (AllowAny,)
+    serializer_class = RegisterSerializer

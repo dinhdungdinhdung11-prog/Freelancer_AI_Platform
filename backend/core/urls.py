@@ -25,7 +25,7 @@ from notifications.views import NotificationViewSet, AIChatHistoryViewSet
 from ai_engine.views import ChatWithAIView
 
 from rest_framework_simplejwt.views import TokenRefreshView
-from accounts.views import CustomTokenObtainPairView
+from accounts.views import CustomTokenObtainPairView, RegisterView, GoogleLoginView
 from django.conf import settings
 from django.conf.urls.static import static
 
@@ -51,8 +51,12 @@ urlpatterns = [
     path('api/ai-chat/', ChatWithAIView.as_view(), name='chat_with_ai'),
     
     # --- CÁC API XÁC THỰC JWT ---
+    # Đăng ký (Tạo tài khoản mới)
+    path('api/auth/register/', RegisterView.as_view(), name='auth_register'),
     # Đăng nhập (Truyền email/username và password vào đây)
     path('api/auth/login/', CustomTokenObtainPairView.as_view(), name='token_obtain_pair'),
+    # Đăng nhập với Google
+    path('api/auth/google/', GoogleLoginView.as_view(), name='auth_google'),
     # Làm mới token (Truyền refresh token vào đây khi access token hết hạn)
     path('api/auth/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
 ]

@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Login from './pages/Login';
+import Register from './pages/Register';
 import FreelancerDashboard from './pages/FreelancerDashboard';
 import ClientDashboard from './pages/ClientDashboard';
 import Profile from './pages/Profile';
@@ -39,6 +40,7 @@ function App() {
       <Routes>
         {/* PUBLIC ROUTE: Ai cũng vào được */}
         <Route path="/" element={<Login />} />
+        <Route path="/register" element={<Register />} />
 
         {/* PROTECTED ROUTES: Dành riêng cho FREELANCER */}
         <Route path="/freelancer" element={
