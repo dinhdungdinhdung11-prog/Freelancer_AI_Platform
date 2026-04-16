@@ -27,6 +27,7 @@ class GoogleLoginView(APIView):
     def post(self, request):
         token = request.data.get('token')
         role_param = request.data.get('role', 'FREELANCER')  # fallback if missing
+        action = request.data.get('action', 'login') # 'register' hoặc 'login'
         
         if not token:
             return Response({'error': 'No token provided'}, status=status.HTTP_400_BAD_REQUEST)
@@ -45,10 +46,14 @@ class GoogleLoginView(APIView):
             if not email:
                 return Response({'error': 'Cannot retrieve email from Google'}, status=status.HTTP_400_BAD_REQUEST)
             
-            # Kiểm tra xem user có tồn tại bằng email này chưa
-            user = User.objects.filter(email=email).first()
+            email = email.lower()
 
-            if not user:
+            # Kiểm tra xem user có tồn tại bằng email này chưa
+            user = User.objects.filter(email__iexact=email).first()
+
+            if action == 'register':
+                if user:
+                    return Response({'error': 'Email này đã tồn tại. Vui lòng chuyển sang trang Đăng nhập.'}, status=status.HTTP_400_BAD_REQUEST)
                 # Tạo user mới nếu chưa tồn tại
                 base_username = email.split('@')[0]
                 random_suffix = str(uuid.uuid4())[:6]
@@ -78,6 +83,9 @@ class GoogleLoginView(APIView):
                         user=user,
                         company_name=full_name
                     )
+            elif action == 'login':
+                if not user:
+                    return Response({'error': 'Tài khoản chưa tồn tại. Vui lòng đăng ký trước.'}, status=status.HTTP_400_BAD_REQUEST)
 
             # Tạo JWT Token cho tài khoản này
             refresh = RefreshToken.for_user(user)

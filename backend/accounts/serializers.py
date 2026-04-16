@@ -20,6 +20,15 @@ class RegisterSerializer(serializers.ModelSerializer):
             'password': {'write_only': True}
         }
 
+    def validate_email(self, value):
+        value = value.lower()
+        if User.objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError("Email này đã được sử dụng. Mỗi email chỉ có thể đăng ký một tài khoản duy nhất (không thể dùng chung cho cả Freelancer và Client).")
+        return value
+
+    def validate_username(self, value):
+        return value.lower()
+
     def create(self, validated_data):
         full_name = validated_data.pop('full_name', '')
         

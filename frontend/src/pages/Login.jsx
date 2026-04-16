@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useGoogleLogin } from '@react-oauth/google';
 import api from '../api'; // Import api đã cấu hình
@@ -13,6 +13,15 @@ function Login() {
 
     const navigate = useNavigate();
 
+    // Nếu đã có token thì đẩy thẳng vào hệ thống (tránh ấn back bị kẹt ngoài login)
+    useEffect(() => {
+        const token = localStorage.getItem('access_token');
+        const userRole = localStorage.getItem('user_role');
+        if (token && userRole) {
+            navigate(`/${userRole}`, { replace: true });
+        }
+    }, [navigate]);
+
     const googleLogin = useGoogleLogin({
         onSuccess: async (tokenResponse) => {
             setLoading(true);
@@ -21,7 +30,8 @@ function Login() {
                 const res = await api.post('auth/google/', {
                     token: tokenResponse.access_token,
                     role: role.toUpperCase(),
-                    client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID
+                    client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID,
+                    action: 'login'
                 });
                 
                 const { access, role: userRole, username: responseUsername, user_id } = res.data.user ? {
@@ -33,16 +43,22 @@ function Login() {
 
                 const safeRole = userRole ? String(userRole).toLowerCase() : '';
 
+                if (safeRole && safeRole !== role.toLowerCase()) {
+                    setErrorMsg(`Tài khoản này là ${safeRole === 'freelancer' ? 'Freelancer' : 'Client'}. Vui lòng chọn đúng vai trò để đăng nhập!`);
+                    setLoading(false);
+                    return;
+                }
+
                 // Lưu lại và điều hướng
                 localStorage.setItem('access_token', access || res.data.access);
                 localStorage.setItem('user_role', safeRole || role.toLowerCase());
                 localStorage.setItem('username', responseUsername || '');
                 if (user_id) localStorage.setItem('user_id', user_id);
 
-                if (safeRole === 'freelancer' || role === 'freelancer') {
-                    navigate('/freelancer');
+                if (safeRole === 'freelancer' || (!safeRole && role.toLowerCase() === 'freelancer')) {
+                    navigate('/freelancer', { replace: true });
                 } else {
-                    navigate('/client');
+                    navigate('/client', { replace: true });
                 }
             } catch (error) {
                 console.error("Google Login Error:", error);
@@ -86,9 +102,9 @@ function Login() {
             localStorage.setItem('user_id', user_id);
 
             if (safeRole === 'freelancer') {
-                navigate('/freelancer');
+                navigate('/freelancer', { replace: true });
             } else {
-                navigate('/client');
+                navigate('/client', { replace: true });
             }
 
         } catch (error) {

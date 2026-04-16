@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useGoogleLogin } from '@react-oauth/google';
 import api from '../api';
@@ -15,6 +15,15 @@ function Register() {
 
     const navigate = useNavigate();
 
+    // Nếu đã có token thì đẩy vào hệ thống luôn (tránh bị load lại trang đăng ký/đăng nhập)
+    useEffect(() => {
+        const token = localStorage.getItem('access_token');
+        const userRole = localStorage.getItem('user_role');
+        if (token && userRole) {
+            navigate(`/${userRole}`, { replace: true });
+        }
+    }, [navigate]);
+
     const googleLogin = useGoogleLogin({
         onSuccess: async (tokenResponse) => {
             setLoading(true);
@@ -23,17 +32,37 @@ function Register() {
                 const res = await api.post('auth/google/', {
                     token: tokenResponse.access_token,
                     role: role.toUpperCase(),
-                    client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID
+                    client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID,
+                    action: 'register'
                 });
                 
-                // Store tokens in localStorage like a normal login
-                if (res.data.access && res.data.refresh) {
-                    localStorage.setItem('access', res.data.access);
-                    localStorage.setItem('refresh', res.data.refresh);
+                const { access, role: userRole, username: responseUsername, user_id } = res.data.user ? {
+                    access: res.data.access,
+                    role: res.data.user.role,
+                    username: res.data.user.username,
+                    user_id: res.data.user.id
+                } : res.data;
+
+                const safeRole = userRole ? String(userRole).toLowerCase() : '';
+
+                // Kiểm tra xem Role từ DB (nếu account đã tồn tại) có khớp với Role đang chọn không
+                if (safeRole && safeRole !== role.toLowerCase()) {
+                    setErrorMsg(`Email này đã được dùng cho tài khoản ${safeRole === 'freelancer' ? 'Freelancer' : 'Client'}. Không thể đăng ký thêm vai trò khác bằng cùng email!`);
+                    setLoading(false);
+                    return;
                 }
-                
-                // Redirect to homepage
-                navigate('/');
+
+                // Lưu lại và điều hướng chuẩn
+                localStorage.setItem('access_token', access || res.data.access);
+                localStorage.setItem('user_role', safeRole || role.toLowerCase());
+                localStorage.setItem('username', responseUsername || '');
+                if (user_id) localStorage.setItem('user_id', user_id);
+
+                if (safeRole === 'freelancer' || (!safeRole && role.toLowerCase() === 'freelancer')) {
+                    navigate('/freelancer', { replace: true });
+                } else {
+                    navigate('/client', { replace: true });
+                }
             } catch (error) {
                 console.error("Google Login Error:", error);
                 setErrorMsg(error.response?.data?.error || "Có lỗi xảy ra khi xác thực với Google.");
@@ -64,10 +93,8 @@ function Register() {
 
         try {
             // Đổi endpoint sang auth/register/ theo backend đã thiết lập
-            const baseUsername = email.split('@')[0];
-            const randomSuffix = Math.floor(Math.random() * 10000); // Tránh trùng username
             const response = await api.post('auth/register/', {
-                username: `${baseUsername}${randomSuffix}`, 
+                username: email, 
                 email: email,
                 password: password,
                 role: role.toUpperCase(),
@@ -78,7 +105,19 @@ function Register() {
             navigate('/login');
         } catch (error) {
             console.error("Lỗi đăng ký:", error);
-            setErrorMsg(error.response?.data?.message || "Có lỗi xảy ra trong quá trình đăng ký. Vui lòng thử lại!");
+            let errMsg = "Có lỗi xảy ra trong quá trình đăng ký. Vui lòng thử lại!";
+            if (error.response?.data) {
+                const data = error.response.data;
+                if (data.email) errMsg = data.email[0];
+                else if (data.username) errMsg = data.username[0];
+                else if (data.message) errMsg = data.message;
+                else if (data.error) errMsg = data.error;
+                else if (typeof data === 'object') {
+                    const firstVal = Object.values(data)[0];
+                    if (Array.isArray(firstVal)) errMsg = firstVal[0];
+                }
+            }
+            setErrorMsg(errMsg);
         } finally {
             setLoading(false);
         }
