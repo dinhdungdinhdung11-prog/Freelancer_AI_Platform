@@ -59,7 +59,6 @@ class CompanyProfileSerializer(serializers.ModelSerializer):
 
     def get_jobs(self, obj):
         try:
-            # Sửa ở đây: Thay obj.user thành obj
             user_jobs = Job.objects.filter(client=obj) 
             return BasicJobSerializer(user_jobs, many=True).data
         except Exception as e:
