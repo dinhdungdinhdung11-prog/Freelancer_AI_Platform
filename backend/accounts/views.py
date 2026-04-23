@@ -94,6 +94,7 @@ class GoogleLoginView(APIView):
                 'access': str(refresh.access_token),
                 'refresh': str(refresh),
                 'user': {
+                    'id': user.id,
                     'username': user.username,
                     'email': user.email,
                     'role': user.role

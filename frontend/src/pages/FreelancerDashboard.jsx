@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import api from '../api';
 
 function FreelancerDashboard() {
@@ -26,6 +26,8 @@ function FreelancerDashboard() {
     // 1. KHỞI TẠO STATE ĐỂ LƯU DỮ LIỆU TỪ BACKEND
     const [profile, setProfile] = useState(null);
     const [jobs, setJobs] = useState([]);
+    const [applications, setApplications] = useState([]);
+    const [notifications, setNotifications] = useState([]);
     const [loading, setLoading] = useState(true);
 
     const username = localStorage.getItem('username') || 'Freelancer';
@@ -35,32 +37,25 @@ function FreelancerDashboard() {
     useEffect(() => {
         const fetchDashboardData = async () => {
             try {
-                // 1. IN RA ID ĐANG TÌM KIẾM
-                console.log("🔍 Đang lùng sục Profile cho User ID:", userId);
-
-                const [profileRes, jobsRes] = await Promise.all([
+                // Fetch song song 4 endpoints
+                const [profileRes, jobsRes, appsRes, notifRes] = await Promise.all([
                     api.get('freelancers/'),
-                    api.get('jobs/')
+                    api.get('jobs/'),
+                    api.get('applications/').catch(() => ({ data: { results: [] } })),
+                    api.get('notifications/').catch(() => ({ data: { results: [] } }))
                 ]);
 
                 const allProfiles = profileRes.data.results || profileRes.data;
-
-                // 2. IN RA TOÀN BỘ DANH SÁCH LẤY ĐƯỢC TỪ DJANGO
-                console.log("📦 Dữ liệu tất cả Freelancers từ API:", allProfiles);
-
-                // Tìm đúng hồ sơ
                 const myProfile = allProfiles.find(p => String(p.user) === String(userId));
-
-                // 3. IN RA KẾT QUẢ TÌM KIẾM
-                console.log("✅ Profile tìm thấy của tôi:", myProfile);
-
+                
                 if (myProfile) {
                     setProfile(myProfile);
                 }
 
-                setJobs(jobsRes.data.slice(0, 3));
+                setJobs((jobsRes.data.results || jobsRes.data).filter(job => job.is_active));
+                setApplications(appsRes.data.results || appsRes.data || []);
+                setNotifications(notifRes.data.results || notifRes.data || []);
             } catch (error) {
-                // 4. IN RA LỖI NẾU BỊ DJANGO CHẶN
                 console.error("❌ Lỗi khi tải dữ liệu Dashboard:", error);
             } finally {
                 setLoading(false);
@@ -72,9 +67,26 @@ function FreelancerDashboard() {
     }, [userId]);
 
     // 3. XỬ LÝ CÁC BIẾN ĐỂ HIỂN THỊ
-    // Lấy điểm AI (Nếu chưa có thì giả lập 87% như thiết kế gốc để không bể layout)
+    // Dynamic computations for UI
+    const myApplications = profile ? applications.filter(a => String(a.freelancer) === String(profile.id)) : [];
+    const jobsApplied = myApplications.length;
+    const avgMatch = jobsApplied > 0 
+        ? Math.round(myApplications.reduce((acc, curr) => acc + (curr.matching_score || 0), 0) / jobsApplied) 
+        : (profile?.ai_score || 82);
+    
+    // Filter jobs that haven't been applied to yet and limit to top 3
+    const appliedJobIds = new Set(myApplications.map(a => a.job));
+    const recommendedJobs = jobs.filter(j => !appliedJobIds.has(j.id)).slice(0, 3);
+    
+    const skillsImproved = (profile?.experience?.length || 0) + (profile?.education?.length || 0);
+
+    // Tính toán vòng cung cho AI Overall Score
     const overallScore = profile?.ai_score || 87;
-    const circleOffset = 552.9 - (552.9 * overallScore) / 100;
+    const calculateDashOffset = (score) => {
+        const circumference = 552.9; // 2 * pi * r (với r=88)
+        return circumference - (circumference * score) / 100;
+    };
+    const circleOffset = calculateDashOffset(overallScore);
 
     return (
         <div className="bg-surface text-on-surface overflow-x-hidden min-h-screen">
@@ -115,10 +127,10 @@ function FreelancerDashboard() {
                     </div>
                 </div>
                 <nav className="flex-1 space-y-1">
-                    <a className="flex items-center gap-3 px-6 py-3 text-teal-700 border-r-4 border-teal-500 bg-teal-50/50 transition-all duration-300 ease-in-out" href="#">
+                    <Link className="flex items-center gap-3 px-6 py-3 text-slate-500 hover:bg-slate-200/50 transition-all duration-300 ease-in-out" to="/freelancer">
                         <span className="material-symbols-outlined">dashboard</span>
                         <span className="text-sm font-semibold">Dashboard</span>
-                    </a>
+                    </Link>
                     <a className="flex items-center gap-3 px-6 py-3 text-slate-500 hover:bg-slate-200/50 transition-all duration-300 ease-in-out" href="#">
                         <span className="material-symbols-outlined">psychology</span>
                         <span className="text-sm font-semibold">My AI Skills</span>
@@ -139,10 +151,10 @@ function FreelancerDashboard() {
                         <span className="material-symbols-outlined">smart_toy</span>
                         <span className="text-sm font-semibold">AI Chat</span>
                     </a>
-                    <a className="flex items-center gap-3 px-6 py-3 text-slate-500 hover:bg-slate-200/50 transition-all duration-300 ease-in-out" href="#">
+                    <Link className="flex items-center gap-3 px-6 py-3 text-slate-500 hover:bg-slate-200/50 transition-all duration-300 ease-in-out" to="/profile">
                         <span className="material-symbols-outlined">account_circle</span>
                         <span className="text-sm font-semibold">Profile</span>
-                    </a>
+                    </Link>
                 </nav>
                 <div className="px-6 mt-auto pt-6 border-t border-outline-variant/10 space-y-1">
                     <a className="flex items-center gap-3 px-4 py-3 text-slate-500 hover:bg-slate-200/50 rounded-lg" href="#">
@@ -199,17 +211,17 @@ function FreelancerDashboard() {
                             <div className="grid grid-cols-1 gap-4">
                                 <div className="bg-surface-container-low p-6 rounded-lg border-l-4 border-primary">
                                     <p className="text-[11px] font-bold text-on-surface-variant uppercase tracking-widest">Jobs Applied</p>
-                                    <p className="text-2xl font-black text-on-surface">12</p>
+                                    <p className="text-2xl font-black text-on-surface">{jobsApplied}</p>
                                 </div>
                                 <div className="bg-surface-container-low p-6 rounded-lg border-l-4 border-secondary">
                                     <p className="text-[11px] font-bold text-on-surface-variant uppercase tracking-widest">Avg Match</p>
-                                    <p className="text-2xl font-black text-on-surface">82%</p>
+                                    <p className="text-2xl font-black text-on-surface">{avgMatch}%</p>
                                 </div>
                                 <div className="bg-surface-container-low p-6 rounded-lg border-l-4 border-tertiary">
-                                    <p className="text-[11px] font-bold text-on-surface-variant uppercase tracking-widest">Skills Improved</p>
+                                    <p className="text-[11px] font-bold text-on-surface-variant uppercase tracking-widest">Profile Items</p>
                                     <div className="flex items-end gap-2">
-                                        <p className="text-2xl font-black text-on-surface">+3</p>
-                                        <span className="text-xs text-primary font-bold mb-1">New badges</span>
+                                        <p className="text-2xl font-black text-on-surface">{skillsImproved}</p>
+                                        <span className="text-xs text-primary font-bold mb-1">Updated</span>
                                     </div>
                                 </div>
                             </div>
@@ -286,7 +298,7 @@ function FreelancerDashboard() {
                             <div className="space-y-4">
 
                                 {/* MAP DỮ LIỆU JOB TỪ DATABASE VỚI ĐÚNG UI THIẾT KẾ CỦA CARD 1 */}
-                                {jobs.length > 0 ? jobs.map((job) => (
+                                {recommendedJobs.length > 0 ? recommendedJobs.map((job) => (
                                     <div key={job.id} className="bg-surface-container-lowest p-6 rounded-lg shadow-sm hover:shadow-md transition-shadow group">
                                         <div className="flex justify-between items-start mb-4">
                                             <div>
@@ -294,7 +306,7 @@ function FreelancerDashboard() {
                                                 <p className="text-xs text-on-surface-variant font-medium mt-1">Ngân sách: {Number(job.budget).toLocaleString('vi-VN')} VNĐ</p>
                                             </div>
                                             <div className="bg-primary/10 text-primary px-2.5 py-1 rounded-full text-[10px] font-black tracking-tighter">
-                                                {/* Giả lập số match từ 80-98 để UI đẹp, sau này AI Engine trả về sẽ thay thế */}
+                                                {/* Giả lập số match từ 80-98 để UI đẹp */}
                                                 {Math.floor(Math.random() * 18 + 80)}% MATCH
                                             </div>
                                         </div>
@@ -362,26 +374,24 @@ function FreelancerDashboard() {
                         <div className="lg:col-span-4 space-y-6">
                             <h3 className="text-2xl font-black tracking-tight px-2">Recent Activity</h3>
                             <div className="bg-surface-container-lowest p-8 rounded-lg shadow-sm space-y-6">
-                                <div className="flex gap-4">
-                                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                                        <span className="material-symbols-outlined text-primary">check_circle</span>
+                                {notifications.length > 0 ? notifications.slice(0, 3).map((notif) => (
+                                    <div key={notif.id} className="flex gap-4">
+                                        <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${notif.notification_type === 'match' ? 'bg-primary/10' : 'bg-secondary/10'}`}>
+                                            <span className={`material-symbols-outlined ${notif.notification_type === 'match' ? 'text-primary' : 'text-secondary'}`}>
+                                                {notif.notification_type === 'match' ? 'check_circle' : 'military_tech'}
+                                            </span>
+                                        </div>
+                                        <div>
+                                            <p className="text-sm font-bold text-on-surface">{notif.title}</p>
+                                            <p className="text-xs text-on-surface-variant">{notif.message}</p>
+                                            <span className="text-[10px] font-bold text-outline uppercase tracking-widest mt-1 block">
+                                                {new Date(notif.created_at).toLocaleDateString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' })}
+                                            </span>
+                                        </div>
                                     </div>
-                                    <div>
-                                        <p className="text-sm font-bold text-on-surface">Application Viewed</p>
-                                        <p className="text-xs text-on-surface-variant">Nexus Tech viewed your "Senior Architect" application.</p>
-                                        <span className="text-[10px] font-bold text-outline uppercase tracking-widest mt-1 block">2 hours ago</span>
-                                    </div>
-                                </div>
-                                <div className="flex gap-4">
-                                    <div className="w-10 h-10 rounded-full bg-secondary/10 flex items-center justify-center shrink-0">
-                                        <span className="material-symbols-outlined text-secondary">military_tech</span>
-                                    </div>
-                                    <div>
-                                        <p className="text-sm font-bold text-on-surface">Skill Verified</p>
-                                        <p className="text-xs text-on-surface-variant">AI Engine verified your "TypeScript" skill to Tier 1.</p>
-                                        <span className="text-[10px] font-bold text-outline uppercase tracking-widest mt-1 block">Yesterday</span>
-                                    </div>
-                                </div>
+                                )) : (
+                                    <p className="text-sm text-slate-500 text-center py-4">Chưa có hoạt động nào gần đây.</p>
+                                )}
                             </div>
                         </div>
                     </div>
