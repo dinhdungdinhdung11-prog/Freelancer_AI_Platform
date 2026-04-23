@@ -134,7 +134,6 @@ function PublicCompanyProfile() {
                                 <span className="material-symbols-outlined text-teal-400">location_on</span>
                                 <div>
                                     <p className="text-[10px] font-bold text-teal-400 uppercase tracking-wider">Văn phòng</p>
-                                    {/* Đã đổi text màu trắng thành text-slate-800 */}
                                     <p className="font-medium text-sm mt-0.5 leading-snug text-slate-800">{company.address || "Đang cập nhật"}</p>
                                 </div>
                             </div>
@@ -144,7 +143,6 @@ function PublicCompanyProfile() {
                                 <span className="material-symbols-outlined text-teal-400">call</span>
                                 <div>
                                     <p className="text-[10px] font-bold text-teal-400 uppercase tracking-wider">Hotline</p>
-                                    {/* Đã đổi text màu trắng thành text-slate-800 */}
                                     <p className="font-medium text-sm mt-0.5 text-slate-800">{company.phone || "Chưa có số điện thoại"}</p>
                                 </div>
                             </div>
@@ -159,7 +157,6 @@ function PublicCompanyProfile() {
                                             href={company.website}
                                             target="_blank"
                                             rel="noreferrer"
-                                            /* Đã đổi text màu trắng thành text-slate-800 và thêm hover màu xanh */
                                             className="font-medium text-sm mt-0.5 text-slate-800 hover:text-teal-600 transition-colors break-all"
                                         >
                                             {company.website}
