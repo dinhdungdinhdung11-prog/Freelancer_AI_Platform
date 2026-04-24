@@ -25,6 +25,8 @@ class FreelancerProfile(models.Model):
     portfolio_url = models.URLField(null=True, blank=True)
     ai_score = models.IntegerField(default=0) 
     ai_summary_report = models.TextField(null=True, blank=True) 
+    experience = models.JSONField(default=list, blank=True)
+    education = models.JSONField(default=list, blank=True)
 
     def __str__(self):
         return self.full_name

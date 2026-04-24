@@ -55,7 +55,8 @@ class FreelancerProfileSerializer(serializers.ModelSerializer):
         model = FreelancerProfile
         fields = [
             'id', 'user', 'user_info', 'full_name', 'avatar', 
-            'bio', 'cv_url', 'portfolio_url', 'ai_summary_report'
+            'bio', 'cv_url', 'portfolio_url', 'ai_summary_report',
+            'experience', 'education'
         ]
 
 class CreatableSlugRelatedField(serializers.SlugRelatedField):
