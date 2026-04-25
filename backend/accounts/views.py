@@ -10,7 +10,7 @@ from .serializers import CustomTokenObtainPairSerializer
 from .models import User
 
 # Import hàm AI từ service
-from ai_engine.services import process_cv_with_ai
+from ai_engine.services import process_cv_with_ai, generate_bio_with_ai, suggest_skills_with_ai
 
 import uuid
 import urllib.request
@@ -133,6 +133,22 @@ class FreelancerProfileViewSet(viewsets.ModelViewSet):
                 
         except Exception as e:
             return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    @action(detail=True, methods=['post'])
+    def generate_bio(self, request, pk=None):
+        profile = self.get_object()
+        result = generate_bio_with_ai(profile)
+        if result.get("status") == "success":
+            return Response(result, status=status.HTTP_200_OK)
+        return Response(result, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=True, methods=['post'])
+    def suggest_skills(self, request, pk=None):
+        profile = self.get_object()
+        result = suggest_skills_with_ai(profile)
+        if result.get("status") == "success":
+            return Response(result, status=status.HTTP_200_OK)
+        return Response(result, status=status.HTTP_400_BAD_REQUEST)
 
 class CompanyProfileViewSet(viewsets.ModelViewSet):
     queryset = CompanyProfile.objects.all()

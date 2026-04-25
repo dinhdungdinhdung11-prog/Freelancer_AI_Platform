@@ -1,0 +1,196 @@
+import React, { useState, useEffect } from 'react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import api from '../api';
+
+const PublicFreelancerProfile = () => {
+    const { id } = useParams();
+    const navigate = useNavigate();
+    const [profile, setProfile] = useState(null);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        fetchProfile();
+    }, [id]);
+
+    const fetchProfile = async () => {
+        try {
+            const response = await api.get(`freelancers/${id}/`);
+            setProfile(response.data);
+        } catch (error) {
+            console.error("Error fetching public freelancer profile:", error);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    if (loading) return (
+        <div className="min-h-screen flex items-center justify-center bg-slate-50">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600"></div>
+        </div>
+    );
+
+    if (!profile) return (
+        <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50">
+            <h2 className="text-2xl font-bold text-slate-800 mb-4">Không tìm thấy hồ sơ ứng viên</h2>
+            <button onClick={() => navigate(-1)} className="text-teal-600 font-semibold hover:underline">Quay lại</button>
+        </div>
+    );
+
+    return (
+        <div className="bg-[#f8fafc] min-h-screen font-body text-slate-900 antialiased pt-24 pb-20 px-4 md:px-8 max-w-7xl mx-auto">
+            {/* Top Navigation */}
+            <nav className="fixed top-0 w-full z-50 bg-white/80 backdrop-blur-md border-b border-slate-200 px-8 py-3 flex items-center justify-between shadow-sm">
+                <span onClick={() => navigate(-1)} className="text-2xl font-black text-teal-700 cursor-pointer">FreelanceAI</span>
+                <button onClick={() => navigate(-1)} className="flex items-center gap-2 text-slate-600 font-bold hover:text-teal-600 transition-colors">
+                    <span className="material-symbols-outlined">arrow_back</span> Quay lại
+                </button>
+            </nav>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                {/* Profile Header Card */}
+                <div className="lg:col-span-12">
+                    <article className="bg-white rounded-3xl shadow-sm border border-slate-200 p-10 flex flex-col md:flex-row gap-10 items-center md:items-start text-center md:text-left">
+                        <img 
+                            src={profile.avatar || "https://lh3.googleusercontent.com/a/default-user"} 
+                            alt={profile.full_name} 
+                            className="w-40 h-40 rounded-full object-cover ring-4 ring-teal-50 shadow-lg"
+                        />
+                        <div className="flex-1 space-y-4">
+                            <div className="flex flex-col md:flex-row justify-between items-center md:items-start gap-4">
+                                <div>
+                                    <h1 className="text-4xl font-black text-slate-900 mb-1">{profile.full_name}</h1>
+                                    <p className="text-xl font-bold text-teal-600 uppercase tracking-wide">{profile.professional_title || 'Chuyên gia Freelance'}</p>
+                                </div>
+                                <div className="bg-teal-50 px-6 py-3 rounded-2xl border border-teal-100 flex items-center gap-2">
+                                    <span className="material-symbols-outlined text-teal-600">payments</span>
+                                    <span className="text-2xl font-black text-teal-900">{profile.hourly_rate || '30'} $/hr</span>
+                                </div>
+                            </div>
+                            <div className="flex flex-wrap items-center justify-center md:justify-start gap-6 text-slate-500 font-semibold">
+                                <span className="flex items-center gap-1">
+                                    <span className="material-symbols-outlined text-teal-500">location_on</span> {profile.location || 'Remote'}
+                                </span>
+                                <span className="flex items-center gap-1">
+                                    <span className="material-symbols-outlined text-teal-500">mail</span> {profile.user_info?.email}
+                                </span>
+                            </div>
+                            <p className="text-slate-600 leading-relaxed text-lg max-w-4xl mx-auto md:mx-0">
+                                {profile.bio || 'Ứng viên chưa cung cấp giới thiệu chi tiết.'}
+                            </p>
+                            <div className="flex flex-wrap gap-2 pt-4">
+                                {profile.skill_list?.map(skill => (
+                                    <span key={skill} className="px-5 py-2 bg-slate-50 text-slate-700 rounded-full text-xs font-bold border border-slate-100">
+                                        {skill}
+                                    </span>
+                                ))}
+                            </div>
+                        </div>
+                    </article>
+                </div>
+
+                {/* Left Side: Experience & Education */}
+                <div className="lg:col-span-8 space-y-8">
+                    <section className="bg-white rounded-3xl shadow-sm border border-slate-200 p-10">
+                        <h2 className="text-2xl font-black text-slate-900 mb-8 flex items-center gap-4">
+                            <span className="w-2 h-10 bg-teal-600 rounded-full"></span>
+                            Kinh nghiệm làm việc
+                        </h2>
+                        <div className="space-y-10 border-l-2 border-teal-50 pl-8 ml-4">
+                            {profile.experience?.length > 0 ? profile.experience.map((exp, idx) => (
+                                <div key={idx} className="relative">
+                                    <div className="absolute -left-[41px] top-0 w-4 h-4 bg-teal-600 rounded-full border-4 border-white shadow-sm"></div>
+                                    <div className="space-y-2">
+                                        <div className="flex justify-between items-start">
+                                            <h3 className="text-xl font-bold text-slate-900">{exp.title}</h3>
+                                            <span className="bg-teal-50 text-teal-600 px-3 py-1 rounded-lg text-xs font-black">{exp.duration}</span>
+                                        </div>
+                                        <p className="text-teal-700 font-bold">{exp.company}</p>
+                                        <p className="text-slate-600 leading-relaxed">{exp.description}</p>
+                                    </div>
+                                </div>
+                            )) : <p className="text-slate-400 italic">Chưa có thông tin kinh nghiệm.</p>}
+                        </div>
+                    </section>
+
+                    <section className="bg-white rounded-3xl shadow-sm border border-slate-200 p-10">
+                        <h2 className="text-2xl font-black text-slate-900 mb-8 flex items-center gap-4">
+                            <span className="w-2 h-10 bg-emerald-500 rounded-full"></span>
+                            Học vấn & Bằng cấp
+                        </h2>
+                        <div className="space-y-10 border-l-2 border-emerald-50 pl-8 ml-4">
+                            {profile.education?.length > 0 ? profile.education.map((edu, idx) => (
+                                <div key={idx} className="relative">
+                                    <div className="absolute -left-[41px] top-0 w-4 h-4 bg-emerald-500 rounded-full border-4 border-white shadow-sm"></div>
+                                    <div className="space-y-2">
+                                        <div className="flex justify-between items-start">
+                                            <h3 className="text-xl font-bold text-slate-900">{edu.title}</h3>
+                                            <span className="bg-emerald-50 text-emerald-600 px-3 py-1 rounded-lg text-xs font-black">{edu.duration}</span>
+                                        </div>
+                                        <p className="text-emerald-700 font-bold">{edu.school}</p>
+                                        <p className="text-slate-600 leading-relaxed">{edu.description}</p>
+                                    </div>
+                                </div>
+                            )) : <p className="text-slate-400 italic">Chưa có thông tin học vấn.</p>}
+                        </div>
+                    </section>
+                </div>
+
+                {/* Right Side: CV & Summary */}
+                <div className="lg:col-span-4 space-y-8">
+                    <section className="bg-gradient-to-br from-teal-900 to-teal-800 rounded-3xl p-10 text-white shadow-xl relative overflow-hidden">
+                        <div className="absolute top-0 right-0 p-6 opacity-10">
+                            <span className="material-symbols-outlined text-8xl">auto_awesome</span>
+                        </div>
+                        <h3 className="text-xl font-black mb-6 flex items-center gap-2">
+                            <span className="material-symbols-outlined text-teal-300">psychology</span> AI Insights
+                        </h3>
+                        {profile.ai_summary_report ? (
+                            <div className="space-y-4">
+                                <p className="text-sm text-teal-100 leading-relaxed italic">"{profile.ai_summary_report}"</p>
+                                <div className="pt-4 border-t border-teal-700/50 flex items-center justify-between">
+                                    <span className="text-xs font-bold text-teal-400 uppercase tracking-widest">Confidence Score</span>
+                                    <span className="text-xs font-black text-white bg-teal-700 px-3 py-1 rounded-full">High Match</span>
+                                </div>
+                            </div>
+                        ) : (
+                            <p className="text-sm text-teal-300">Không có báo cáo AI cho hồ sơ này.</p>
+                        )}
+                    </section>
+
+                    <section className="bg-white rounded-3xl shadow-sm border border-slate-200 p-8 text-center">
+                        <span className="material-symbols-outlined text-slate-300 text-5xl mb-4">picture_as_pdf</span>
+                        <h3 className="font-bold text-slate-900 mb-2">Hồ sơ ứng tuyển (.PDF)</h3>
+                        <p className="text-xs text-slate-500 mb-8">Ứng viên đã đính kèm CV chi tiết cho vị trí chuyên môn này.</p>
+                        <a 
+                            href={profile.cv_url} 
+                            target="_blank" 
+                            rel="noreferrer" 
+                            className="block w-full py-3 bg-teal-600 text-white font-bold rounded-xl hover:bg-teal-700 transition-colors shadow-lg shadow-teal-600/20"
+                        >
+                            Tải CV / Xem CV
+                        </a>
+                    </section>
+
+                    <section className="bg-white rounded-3xl shadow-sm border border-slate-200 p-8">
+                        <h3 className="font-bold text-slate-900 mb-6">Thông tin khác</h3>
+                        <div className="space-y-4">
+                            <div className="flex justify-between items-center text-sm">
+                                <span className="font-bold text-slate-400">Website</span>
+                                <a href={profile.portfolio_url} target="_blank" rel="noreferrer" className="text-teal-600 font-bold hover:underline">Link Portfolio</a>
+                            </div>
+                            <div className="flex justify-between items-center text-sm">
+                                <span className="font-bold text-slate-400">Trạng thái</span>
+                                <span className="text-emerald-600 font-black flex items-center gap-1">
+                                    <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></span>
+                                    Sẵn sàng (Open)
+                                </span>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+export default PublicFreelancerProfile;

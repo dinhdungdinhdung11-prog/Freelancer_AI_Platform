@@ -50,14 +50,71 @@ class RegisterSerializer(serializers.ModelSerializer):
 class FreelancerProfileSerializer(serializers.ModelSerializer):
     # Lấy thêm thông tin user cơ bản để hiển thị
     user_info = UserSerializer(source='user', read_only=True)
+    first_name = serializers.CharField(source='user.first_name', required=False, allow_blank=True)
+    last_name = serializers.CharField(source='user.last_name', required=False, allow_blank=True)
+    
+    professional_title = serializers.CharField(source='ext_info.professional_title', allow_blank=True, required=False)
+    hourly_rate = serializers.DecimalField(source='ext_info.hourly_rate', max_digits=10, decimal_places=2, allow_null=True, required=False)
+    location = serializers.CharField(source='ext_info.location', allow_blank=True, required=False)
+    skills = serializers.ListField(
+        child=serializers.CharField(), write_only=True, required=False
+    )
+    skill_list = serializers.SerializerMethodField()
 
     class Meta:
         model = FreelancerProfile
         fields = [
             'id', 'user', 'user_info', 'full_name', 'avatar', 
             'bio', 'cv_url', 'portfolio_url', 'ai_summary_report',
-            'experience', 'education'
+            'experience', 'education', 'first_name', 'last_name',
+            'professional_title', 'hourly_rate', 'location', 'skills', 'skill_list'
         ]
+
+    def get_skill_list(self, obj):
+        try:
+            return [fs.skill.name for fs in obj.skills.all()]
+        except Exception:
+            return []
+
+    def update(self, instance, validated_data):
+        # Extract ext_info data if present
+        ext_info_data = validated_data.pop('ext_info', {})
+        if ext_info_data:
+            from .models import ExtFreelancerInfo
+            ext_info, created = ExtFreelancerInfo.objects.get_or_create(profile=instance)
+            if 'professional_title' in ext_info_data:
+                ext_info.professional_title = ext_info_data['professional_title']
+            if 'hourly_rate' in ext_info_data:
+                ext_info.hourly_rate = ext_info_data['hourly_rate']
+            if 'location' in ext_info_data:
+                ext_info.location = ext_info_data['location']
+            ext_info.save()
+
+        # Extract skills data if present
+        skills_data = validated_data.pop('skills', None)
+        if skills_data is not None:
+            from jobs.models import Skill, FreelancerSkill
+            FreelancerSkill.objects.filter(freelancer=instance).delete()
+            for skill_name in skills_data:
+                # Tránh các list tag rỗng
+                if skill_name.strip():
+                    skill_obj, _ = Skill.objects.get_or_create(name=skill_name.strip())
+                    FreelancerSkill.objects.create(freelancer=instance, skill=skill_obj)
+
+        # Extract user data if present
+        user_data = validated_data.pop('user', {})
+        if user_data:
+            user = instance.user
+            if 'first_name' in user_data:
+                user.first_name = user_data['first_name']
+            if 'last_name' in user_data:
+                user.last_name = user_data['last_name']
+            user.save()
+            
+            # Sync full_name automatically
+            instance.full_name = f"{user.last_name} {user.first_name}".strip()
+            
+        return super().update(instance, validated_data)
 
 class CreatableSlugRelatedField(serializers.SlugRelatedField):
     def to_internal_value(self, data):

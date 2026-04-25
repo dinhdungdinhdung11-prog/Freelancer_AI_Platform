@@ -30,7 +30,7 @@ def process_cv_with_ai(freelancer_profile_id, cv_absolute_path):
         
         # 2. Gọi API sử dụng model Gemini 2.5 Flash, truyền cả file và system_instruction
         response = client.models.generate_content(
-            model="gemini-2.5-flash", 
+            model="gemini-flash-latest", 
             contents=[cv_file_uploaded, system_instruction],
             config=types.GenerateContentConfig(
                 response_mime_type="application/json", # Ép AI trả về JSON thuần
@@ -91,7 +91,7 @@ def get_ai_chat_response(user, user_message):
     try:
         # 1. Gọi Gemini 2.5 Flash
         response = client.models.generate_content(
-            model="gemini-2.5-flash",
+            model="gemini-flash-latest",
             contents=user_message,
         )
         ai_reply = response.text
@@ -110,3 +110,67 @@ def get_ai_chat_response(user, user_message):
         print(str(e))
         print("=========================================")
         return {"status": "error", "message": str(e)}
+
+def generate_bio_with_ai(profile):
+    try:
+        ext_info = getattr(profile, 'ext_info', None)
+        title = ext_info.professional_title if (ext_info and ext_info.professional_title) else "Freelancer"
+        
+        experience = profile.experience if hasattr(profile, 'experience') else []
+        education = profile.education if hasattr(profile, 'education') else []
+
+        exp_str = ', '.join([e.get('title', '') + ' tại ' + e.get('company', '') for e in experience])
+        edu_str = ', '.join([e.get('degree', '') for e in education])
+
+        prompt = f"""
+        Bạn là chuyên gia viết hồ sơ cá nhân (Bio) trên nền tảng kết nối việc làm.
+        Hãy đóng vai tôi để viết một đoạn giới thiệu bản thân thật ấn tượng, súc tích (khoảng 3-4 câu, tiếng Việt).
+        
+        Thông tin của tôi:
+        - Vị trí chuyên môn: {title}
+        - Lĩnh vực học vấn: {edu_str}
+        - Kinh nghiệm: {exp_str}
+
+        Lưu ý: Kết hợp các thông tin một cách chân thực và chuyên nghiệp. Chỉ trả về một đoạn text, tuyệt đối KHÔNG có lời chào, ngoặc kép, KHÔNG giải thích gì thêm.
+        """
+        
+        response = client.models.generate_content(
+            model="gemini-flash-latest",
+            contents=prompt,
+        )
+        bio_text = response.text.replace('"', '').replace('```', '').replace('json', '').strip()
+        return {"status": "success", "bio": bio_text}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+def suggest_skills_with_ai(profile):
+    try:
+        ext_info = getattr(profile, 'ext_info', None)
+        title = ext_info.professional_title if (ext_info and ext_info.professional_title) else ""
+        bio = profile.bio if profile.bio else ""
+
+        if not title and not bio:
+            return {"status": "success", "skills": ["Javascript", "Figma", "Marketing"]} # fallback mặc định nếu hồ sơ trắng
+
+        prompt = f"""
+        Dựa vào Vị trí: "{title}" và Giới thiệu: "{bio}".
+        Hãy đưa ra 5 Kỹ năng phù hợp chuyên môn nhất (ngôn ngữ tiếng Anh hoặc tiếng Việt thông dụng như Python, UI Design, Marketing).
+        Trình bày theo format JSON Array duy nhất. VD: ["Skill 1", "Skill 2"]
+        Không kèm Markdown.
+        """
+        
+        response = client.models.generate_content(
+            model="gemini-flash-latest",
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+            )
+        )
+        
+        skills = json.loads(response.text)
+        if not isinstance(skills, list):
+            skills = []
+            
+        return {"status": "success", "skills": skills[:5]}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}

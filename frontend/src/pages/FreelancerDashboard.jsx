@@ -80,6 +80,34 @@ function FreelancerDashboard() {
     
     const skillsImproved = (profile?.experience?.length || 0) + (profile?.education?.length || 0);
 
+    const getLevelValue = (levelStr) => {
+        const levels = { 'intern': 1, 'fresher': 2, 'junior': 3, 'senior': 4, 'leader': 5, 'manager': 6 };
+        return levels[levelStr?.toLowerCase()] || 2;
+    };
+
+    const calculateMatchingScore = (job) => {
+        if (!profile) return 85;
+        const jobReqs = job.requirements || job.jobrequirement_set || [];
+        let skillScore = 70;
+        if (jobReqs.length > 0) {
+            const mySkills = (profile.skill_list || []).map(s => s.toLowerCase());
+            let tW = 0, mW = 0;
+            jobReqs.forEach(req => {
+                const w = req.weight || 2;
+                tW += w;
+                const sN = (typeof req.skill === 'object' ? req.skill.name : req.skill).toLowerCase();
+                if (mySkills.some(ms => ms.includes(sN) || sN.includes(ms))) mW += w;
+            });
+            skillScore = (mW / tW) * 70;
+        }
+        const jdMin = Math.min(...(job.experience_level || 'Junior').split(',').map(l => getLevelValue(l.trim())));
+        const flVal = getLevelValue(profile.experience_level || 'Intern');
+        let expScore = 0;
+        if ((jdMin - flVal) <= 0) expScore = 30;
+        else if ((jdMin - flVal) === 1) expScore = 15;
+        return Math.round(skillScore + expScore);
+    };
+
     // Tính toán vòng cung cho AI Overall Score
     const overallScore = profile?.ai_score || 87;
     const calculateDashOffset = (score) => {
@@ -104,7 +132,11 @@ function FreelancerDashboard() {
                         <span className="material-symbols-outlined">dark_mode</span>
                     </button>
                     <div className="h-8 w-[1px] bg-outline-variant/30 mx-2"></div>
-                    <span className="text-sm font-medium tracking-tight text-teal-600">Freelancer</span>
+                    <span className="text-sm font-medium tracking-tight text-teal-600">
+                        {profile?.user_info?.last_name || profile?.user_info?.first_name 
+                            ? `${profile.user_info.last_name || ''} ${profile.user_info.first_name || ''}`.trim() 
+                            : profile?.full_name || 'Freelancer'}
+                    </span>
                     <img
                         alt="User Avatar"
                         className="w-10 h-10 rounded-full object-cover ring-2 ring-primary/10"
@@ -135,10 +167,10 @@ function FreelancerDashboard() {
                         <span className="material-symbols-outlined">psychology</span>
                         <span className="text-sm font-semibold">My AI Skills</span>
                     </a>
-                    <a className="flex items-center gap-3 px-6 py-3 text-slate-500 hover:bg-slate-200/50 transition-all duration-300 ease-in-out" href="#">
-                        <span className="material-symbols-outlined">work</span>
+                    <Link className="flex items-center gap-3 px-6 py-3 text-slate-500 hover:bg-slate-200/50 transition-all duration-300 ease-in-out" to="/find-jobs">
+                        <span className="material-symbols-outlined">search</span>
                         <span className="text-sm font-semibold">Find Jobs</span>
-                    </a>
+                    </Link>
                     <a className="flex items-center gap-3 px-6 py-3 text-slate-500 hover:bg-slate-200/50 transition-all duration-300 ease-in-out" href="#">
                         <span className="material-symbols-outlined">description</span>
                         <span className="text-sm font-semibold">Applications</span>
@@ -147,10 +179,10 @@ function FreelancerDashboard() {
                         <span className="material-symbols-outlined">school</span>
                         <span className="text-sm font-semibold">Learning</span>
                     </a>
-                    <a className="flex items-center gap-3 px-6 py-3 text-slate-500 hover:bg-slate-200/50 transition-all duration-300 ease-in-out" href="#">
+                    <Link className="flex items-center gap-3 px-6 py-3 text-slate-500 hover:bg-slate-200/50 transition-all duration-300 ease-in-out" to="/ai-chat">
                         <span className="material-symbols-outlined">smart_toy</span>
                         <span className="text-sm font-semibold">AI Chat</span>
-                    </a>
+                    </Link>
                     <Link className="flex items-center gap-3 px-6 py-3 text-slate-500 hover:bg-slate-200/50 transition-all duration-300 ease-in-out" to="/profile">
                         <span className="material-symbols-outlined">account_circle</span>
                         <span className="text-sm font-semibold">Profile</span>
@@ -180,7 +212,7 @@ function FreelancerDashboard() {
                         <p className="label-sm text-primary font-bold tracking-widest uppercase mb-2">Welcome back</p>
                         <h1 className="text-4xl font-extrabold tracking-tight text-on-surface">
                             {/* DÙNG DỮ LIỆU TỪ API, FALLBACK VỀ USERNAME */}
-                            Chào {profile?.full_name || profile?.user_info?.first_name || username}
+                            Chào {profile?.user_info?.first_name || profile?.full_name || username}
                         </h1>
                     </header>
 
@@ -298,18 +330,23 @@ function FreelancerDashboard() {
                             <div className="space-y-4">
 
                                 {/* MAP DỮ LIỆU JOB TỪ DATABASE VỚI ĐÚNG UI THIẾT KẾ CỦA CARD 1 */}
-                                {recommendedJobs.length > 0 ? recommendedJobs.map((job) => (
-                                    <div key={job.id} className="bg-surface-container-lowest p-6 rounded-lg shadow-sm hover:shadow-md transition-shadow group">
-                                        <div className="flex justify-between items-start mb-4">
-                                            <div>
-                                                <h4 className="font-bold text-on-surface group-hover:text-primary transition-colors line-clamp-1">{job.title}</h4>
-                                                <p className="text-xs text-on-surface-variant font-medium mt-1">Ngân sách: {Number(job.budget).toLocaleString('vi-VN')} VNĐ</p>
+                                {recommendedJobs.length > 0 ? recommendedJobs.map((job) => {
+                                    const mScore = calculateMatchingScore(job);
+                                    return (
+                                        <div key={job.id} className="bg-surface-container-lowest p-6 rounded-lg shadow-sm hover:shadow-md transition-shadow group">
+                                            <div className="flex justify-between items-start mb-4">
+                                                <div>
+                                                    <h4 className="font-bold text-on-surface group-hover:text-primary transition-colors line-clamp-1">{job.title}</h4>
+                                                    <p className="text-xs text-on-surface-variant font-medium mt-1">Ngân sách: {Number(job.budget).toLocaleString('vi-VN')} VNĐ</p>
+                                                </div>
+                                                <div className={`px-2.5 py-1 rounded-full text-[10px] font-black tracking-tighter ${
+                                                    mScore >= 80 ? 'bg-emerald-500 text-white' : 
+                                                    mScore >= 50 ? 'bg-amber-100 text-amber-700' : 
+                                                    'bg-rose-100 text-rose-700'
+                                                }`}>
+                                                    {mScore}% Match
+                                                </div>
                                             </div>
-                                            <div className="bg-primary/10 text-primary px-2.5 py-1 rounded-full text-[10px] font-black tracking-tighter">
-                                                {/* Giả lập số match từ 80-98 để UI đẹp */}
-                                                {Math.floor(Math.random() * 18 + 80)}% MATCH
-                                            </div>
-                                        </div>
                                         <div className="flex items-center gap-4 mb-6">
                                             <div className="flex items-center gap-1 text-on-surface-variant">
                                                 <span className="material-symbols-outlined text-sm">payments</span>
@@ -321,8 +358,9 @@ function FreelancerDashboard() {
                                             </div>
                                         </div>
                                         <button className="w-full py-3 bg-gradient-to-r from-primary to-primary-container text-white font-bold text-sm rounded-full active:scale-95 transition-transform">Apply Now</button>
-                                    </div>
-                                )) : (
+                                        </div>
+                                    );
+                                }) : (
                                     <p className="text-sm text-slate-500 text-center py-4">Đang tìm kiếm công việc phù hợp...</p>
                                 )}
 
