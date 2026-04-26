@@ -50,6 +50,23 @@ const JobApplicants = () => {
         }
     };
 
+    const handleStatusUpdate = async (appId, newStatus) => {
+        const confirmMsg = newStatus === 'Accepted' ? "Bạn có chắc chắn muốn CHẤP NHẬN ứng viên này?" : "Bạn có chắc chắn muốn TỪ CHỐI ứng viên này?";
+        if (!window.confirm(confirmMsg)) return;
+
+        try {
+            await api.post(`applications/${appId}/update_status/`, { status: newStatus });
+            // Cập nhật lại state local để UI thay đổi ngay lập tức
+            setApplications(prev => prev.map(app => 
+                app.id === appId ? { ...app, status: newStatus } : app
+            ));
+            alert(`Đã ${newStatus === 'Accepted' ? 'chấp nhận' : 'từ chối'} ứng viên thành công!`);
+        } catch (error) {
+            console.error("Lỗi khi cập nhật trạng thái:", error);
+            alert("Cập nhật trạng thái thất bại. Vui lòng thử lại.");
+        }
+    };
+
     if (loading) return (
         <div className="min-h-screen flex items-center justify-center bg-slate-50 text-teal-600 font-bold">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600 mr-4"></div>
@@ -62,8 +79,16 @@ const JobApplicants = () => {
              {/* TopNavBar */}
              <nav className="fixed top-0 w-full z-50 flex justify-between items-center px-8 h-16 bg-white/80 backdrop-blur-xl shadow-sm border-b border-slate-200">
                 <span className="text-xl font-black tracking-tight text-teal-700">FreelanceAI</span>
-                <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-teal-50 bg-slate-100">
-                    <img alt="Company" className="w-full h-full object-cover" src={company?.logo || "https://lh3.googleusercontent.com/default-user"} />
+                <div className="flex items-center gap-4">
+                    <button 
+                        onClick={() => navigate('/notifications')}
+                        className="p-2 text-slate-600 hover:bg-teal-50/50 rounded-full transition-all"
+                    >
+                        <span className="material-symbols-outlined">notifications</span>
+                    </button>
+                    <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-teal-50 bg-slate-100">
+                        <img alt="Company" className="w-full h-full object-cover" src={company?.logo || "https://lh3.googleusercontent.com/default-user"} />
+                    </div>
                 </div>
             </nav>
 
@@ -121,19 +146,47 @@ const JobApplicants = () => {
                                             </span>
                                         ))}
                                     </div>
-                                    <div className="w-full pt-6 flex gap-3">
-                                        <button 
-                                            onClick={() => navigate(`/applicant-profile/${app.freelancer_info?.id}`)}
-                                            className="flex-1 py-3 bg-slate-900 text-white rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-slate-800 transition-colors shadow-lg"
-                                        >
-                                            <span className="material-symbols-outlined text-sm">visibility</span> Hồ sơ
-                                        </button>
-                                        <button 
-                                            className="flex items-center justify-center w-12 h-12 bg-teal-50 text-teal-700 rounded-xl hover:bg-teal-100 transition-colors"
-                                            title="Gửi tin nhắn"
-                                        >
-                                            <span className="material-symbols-outlined">chat</span>
-                                        </button>
+                                    <div className="w-full pt-6 space-y-3">
+                                        <div className="flex gap-3">
+                                            <button 
+                                                onClick={() => navigate(`/applicant-profile/${app.freelancer_info?.id}`)}
+                                                className="flex-1 py-3 bg-slate-900 text-white rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-slate-800 transition-colors shadow-lg"
+                                            >
+                                                <span className="material-symbols-outlined text-sm">visibility</span> Hồ sơ
+                                            </button>
+                                            <button 
+                                                className="flex items-center justify-center w-12 h-12 bg-teal-50 text-teal-700 rounded-xl hover:bg-teal-100 transition-colors"
+                                                title="Gửi tin nhắn"
+                                            >
+                                                <span className="material-symbols-outlined">chat</span>
+                                            </button>
+                                        </div>
+
+                                        {/* Status Actions */}
+                                        <div className="flex gap-2">
+                                            {app.status === 'Pending' ? (
+                                                <>
+                                                    <button 
+                                                        onClick={() => handleStatusUpdate(app.id, 'Accepted')}
+                                                        className="flex-1 py-2.5 bg-emerald-500 text-white rounded-xl font-bold text-xs uppercase tracking-wider hover:bg-emerald-600 transition-colors shadow-sm"
+                                                    >
+                                                        Chấp nhận
+                                                    </button>
+                                                    <button 
+                                                        onClick={() => handleStatusUpdate(app.id, 'Rejected')}
+                                                        className="flex-1 py-2.5 bg-rose-500 text-white rounded-xl font-bold text-xs uppercase tracking-wider hover:bg-rose-600 transition-colors shadow-sm"
+                                                    >
+                                                        Từ chối
+                                                    </button>
+                                                </>
+                                            ) : (
+                                                <div className={`w-full py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider text-center border ${
+                                                    app.status === 'Accepted' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-rose-50 text-rose-600 border-rose-100'
+                                                }`}>
+                                                    {app.status === 'Accepted' ? 'Đã chấp nhận' : 'Đã từ chối'}
+                                                </div>
+                                            )}
+                                        </div>
                                     </div>
                                 </div>
                             </div>

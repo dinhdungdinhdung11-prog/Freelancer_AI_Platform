@@ -86,7 +86,11 @@ function PublicCompanyProfile() {
                         <div className="space-y-4">
                             {company.jobs && company.jobs.length > 0 ? (
                                 company.jobs.map(job => (
-                                    <div key={job.id} className="bg-white p-6 rounded-2xl border border-slate-200 hover:border-teal-400 hover:shadow-lg hover:shadow-teal-900/5 transition-all cursor-pointer group">
+                                    <div 
+                                        key={job.id} 
+                                        onClick={() => navigate(`/jobs/${job.id}`)}
+                                        className="bg-white p-6 rounded-2xl border border-slate-200 hover:border-teal-400 hover:shadow-lg hover:shadow-teal-900/5 transition-all cursor-pointer group"
+                                    >
                                         <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
                                             <div>
                                                 <h3 className="font-bold text-lg text-slate-900 group-hover:text-teal-700 transition-colors">{job.title}</h3>

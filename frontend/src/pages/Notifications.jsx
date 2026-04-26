@@ -8,8 +8,10 @@ function Notifications() {
     const userId = localStorage.getItem('user_id');
 
     const [company, setCompany] = useState(null);
-    const [notifications, setNotifications] = useState([]); // STATE LƯU THÔNG BÁO THẬT
+    const [freelancer, setFreelancer] = useState(null);
+    const [notifications, setNotifications] = useState([]); 
     const [loading, setLoading] = useState(true);
+    const role = localStorage.getItem('user_role');
 
     const handleLogout = (e) => {
         if (e) e.preventDefault();
@@ -19,7 +21,6 @@ function Notifications() {
         }
     };
 
-    // HÀM TÍNH THỜI GIAN (Time Ago)
     const timeAgo = (dateString) => {
         const date = new Date(dateString);
         const now = new Date();
@@ -32,7 +33,6 @@ function Notifications() {
         return `${Math.floor(diffInSeconds / 86400)} ngày trước`;
     };
 
-    // HÀM CHỌN ICON VÀ MÀU SẮC DỰA VÀO LOẠI THÔNG BÁO
     const getNotificationStyle = (type) => {
         switch (type) {
             case 'match':
@@ -51,19 +51,22 @@ function Notifications() {
     useEffect(() => {
         const fetchData = async () => {
             try {
-                // Gọi API lấy Company và Notifications cùng lúc
-                const [companyRes, notifRes] = await Promise.all([
+                const [companyRes, freelancerRes, notifRes] = await Promise.all([
                     api.get('companies/'),
-                    api.get('notifications/') // Đảm bảo backend đã có API này
+                    api.get('freelancers/'),
+                    api.get('notifications/')
                 ]);
 
-                // 1. Tìm Company của User
-                const allCompanies = companyRes.data.results || companyRes.data;
-                const currentCompany = allCompanies.find(c => String(c.user) === String(userId));
-                if (currentCompany) setCompany(currentCompany);
+                if (role === 'client') {
+                    const allCompanies = companyRes.data.results || companyRes.data;
+                    const currentCompany = allCompanies.find(c => String(c.user) === String(userId));
+                    if (currentCompany) setCompany(currentCompany);
+                } else {
+                    const allFreelancers = freelancerRes.data.results || freelancerRes.data;
+                    const currentFreelancer = allFreelancers.find(f => String(f.user) === String(userId));
+                    if (currentFreelancer) setFreelancer(currentFreelancer);
+                }
 
-                // 2. Lấy danh sách thông báo của User này
-                // (Nếu API backend đã lọc theo request.user thì không cần filter thêm ở đây)
                 const allNotifs = notifRes.data.results || notifRes.data;
                 setNotifications(allNotifs);
 
@@ -76,7 +79,7 @@ function Notifications() {
 
         if (userId) fetchData();
         else setLoading(false);
-    }, [userId]);
+    }, [userId, role]);
 
     // HÀM ĐÁNH DẤU ĐÃ ĐỌC (Mark as read)
     const markAsRead = async (id) => {
@@ -105,7 +108,12 @@ function Notifications() {
             {/* TopNavBar Đồng bộ */}
             <nav className="fixed top-0 w-full z-50 flex justify-between items-center px-8 h-16 bg-white/80 backdrop-blur-xl shadow-sm border-b border-outline-variant/20">
                 <div className="flex items-center gap-8">
-                    <span className="text-xl font-black tracking-tight text-teal-700">FreelanceAI</span>
+                    <span 
+                        onClick={() => navigate(role === 'client' ? '/client' : '/freelancer')}
+                        className="text-xl font-black tracking-tight text-teal-700 cursor-pointer"
+                    >
+                        FreelanceAI
+                    </span>
                     <div className="hidden md:flex items-center bg-surface-container-low px-4 py-2 rounded-full w-96">
                         <span className="material-symbols-outlined text-outline mr-2">search</span>
                         <input className="bg-transparent border-none focus:ring-0 text-sm w-full" placeholder="Tìm kiếm công việc, freelancer..." type="text" />
@@ -119,19 +127,33 @@ function Notifications() {
                         )}
                     </button>
                     <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-primary-container/20 bg-slate-100">
-                        <img alt="Company Profile" className="w-full h-full object-cover" src={company?.logo || "https://lh3.googleusercontent.com/aida-public/AB6AXuDO4Wlc04yb3coKIQc89GymGX6-k8onAe0bPNWzoZi3-xZPhqAJJpPJo1ABSIgH2TNKtH2VlwEL8pziNIK3I-9AU0ycJIN6rTwhw7H366dFKBuoABlLJVvRmoqDIRqINqypikAiyGFRE1PfJ3MOuAowutjUQZJO4uF0wqKV4bgqLxYzYsOUzsMn7WTjd38419RwpAV1wlVDqoDuZNMpas9OmT2wxrfVvhkpfArBdmKhOgnqrop4d6Rp5FLfTruv-4NlxLwU63en-FJy"} />
+                        <img 
+                            alt="Profile" 
+                            className="w-full h-full object-cover" 
+                            src={(role === 'client' ? company?.logo : freelancer?.avatar) || "https://lh3.googleusercontent.com/a/default-user"} 
+                        />
                     </div>
                 </div>
             </nav>
 
-            <ClientSidebar companyName={company?.company_name} handleLogout={handleLogout} />
-
-            <main className="md:ml-64 pt-24 pb-20 px-6 md:px-10 max-w-7xl mx-auto flex flex-col lg:flex-row gap-10">
+            {role === 'client' && <ClientSidebar companyName={company?.company_name} handleLogout={handleLogout} />}
+            
+            <main className={`${role === 'client' ? 'md:ml-64' : ''} pt-24 pb-20 px-6 md:px-10 max-w-7xl mx-auto flex flex-col lg:flex-row gap-10`}>
                 {/* Left Column: Notifications */}
                 <div className="flex-1">
                     <div className="mb-10">
                         <div className="flex items-center justify-between mb-8">
-                            <h1 className="text-3xl font-extrabold tracking-tight text-on-surface">Thông báo</h1>
+                            <div className="flex items-center gap-4">
+                                {role !== 'client' && (
+                                    <button 
+                                        onClick={() => navigate('/freelancer')}
+                                        className="p-2 hover:bg-slate-100 rounded-full transition-colors"
+                                    >
+                                        <span className="material-symbols-outlined">arrow_back</span>
+                                    </button>
+                                )}
+                                <h1 className="text-3xl font-extrabold tracking-tight text-on-surface">Thông báo</h1>
+                            </div>
                             <button onClick={markAllAsRead} className="text-primary font-semibold text-sm hover:underline flex items-center gap-1">
                                 <span className="material-symbols-outlined text-sm">done_all</span> Mark all as read
                             </button>

@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import api from '../api';
 
 function Profile() {
+  const navigate = useNavigate();
   const [profileId, setProfileId] = useState(null);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -220,7 +221,12 @@ function Profile() {
         </div>
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-slate-500 p-2 hover:bg-teal-50/50 rounded-full cursor-pointer">notifications</span>
+            <span 
+              onClick={() => navigate('/notifications')}
+              className="material-symbols-outlined text-slate-500 p-2 hover:bg-teal-50/50 rounded-full cursor-pointer"
+            >
+              notifications
+            </span>
             <span className="material-symbols-outlined text-slate-500 p-2 hover:bg-teal-50/50 rounded-full cursor-pointer">settings</span>
           </div>
           <button 

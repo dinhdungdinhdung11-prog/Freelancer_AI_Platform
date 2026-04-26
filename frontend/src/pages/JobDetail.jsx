@@ -166,7 +166,12 @@ const JobDetail = () => {
                     </div>
                 </div>
                 <div className="flex items-center gap-4">
-                    <button className="material-symbols-outlined p-2 hover:bg-slate-100 rounded-full transition-colors text-slate-500">notifications</button>
+                    <button 
+                        onClick={() => navigate('/notifications')}
+                        className="material-symbols-outlined p-2 hover:bg-slate-100 rounded-full transition-colors text-slate-500"
+                    >
+                        notifications
+                    </button>
                     <img
                         src={freelancerProfile?.avatar || "https://lh3.googleusercontent.com/a/default-user"}
                         alt="Profile"

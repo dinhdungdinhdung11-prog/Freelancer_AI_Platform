@@ -125,8 +125,14 @@ function FreelancerDashboard() {
                     <div className="hidden md:flex ml-8 gap-6"></div>
                 </div>
                 <div className="flex items-center gap-4">
-                    <button className="p-2 text-slate-500 hover:bg-teal-50/50 rounded-full transition-colors active:scale-95 duration-200">
+                    <button 
+                        onClick={() => navigate('/notifications')}
+                        className="p-2 text-slate-500 hover:bg-teal-50/50 rounded-full transition-colors active:scale-95 duration-200 relative"
+                    >
                         <span className="material-symbols-outlined">notifications</span>
+                        {notifications.filter(n => !n.is_read).length > 0 && (
+                            <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-rose-500 rounded-full border border-white"></span>
+                        )}
                     </button>
                     <button className="p-2 text-slate-500 hover:bg-teal-50/50 rounded-full transition-colors active:scale-95 duration-200">
                         <span className="material-symbols-outlined">dark_mode</span>

@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import api from '../api';
 
 const FindJobs = () => {
+  const navigate = useNavigate();
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [freelancerProfile, setFreelancerProfile] = useState(null);
@@ -198,9 +199,15 @@ const FindJobs = () => {
           </div>
         </div>
         <div className="flex items-center gap-4">
-          <button className="material-symbols-outlined text-on-surface-variant hover:bg-slate-50/50 p-2 rounded-full transition-all active:scale-95">notifications</button>
+          <button 
+            onClick={() => navigate('/notifications')}
+            className="material-symbols-outlined text-on-surface-variant hover:bg-slate-50/50 p-2 rounded-full transition-all active:scale-95 relative"
+          >
+            notifications
+            {/* Logic check unread would go here if we fetched it, for now we keep it simple or just navigate */}
+          </button>
           <div className="h-9 w-9 rounded-full bg-surface-container-highest overflow-hidden border border-outline-variant/20">
-            <img alt="User avatar" className="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuACzrHpRmUxOk2ASQDWIMuB6WimGvvqCU__6PKPyI_HwgpKN7CGeEvNJeYvzHTDk2swZVkLd2WEDnpwicOq7ZSdknYVfg-k4A6uviIL2WFG99LbtN1DAkMcCjdCct4t-sEOG09ihkT2uX4EHq0WD8ATHns0t68USjMGikoKHOmpVqjhXK_SAVFCbENrrTu_TQHqK8SEr1ZhKdk03VxGjd4QZDR48c2YzuV4RN88pSqruX9mosHUE5CJihz9g4eF8eDanxi_1sASbAVP" />
+            <img alt="User avatar" className="w-full h-full object-cover" src={freelancerProfile?.avatar || "https://lh3.googleusercontent.com/a/default-user"} />
           </div>
           <Link to="/profile" className="bg-[#006b5c] text-white px-6 py-2 rounded-full font-medium active:scale-95 transition-all shadow-md hover:shadow-lg">Profile</Link>
         </div>

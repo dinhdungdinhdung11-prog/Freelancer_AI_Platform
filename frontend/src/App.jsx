@@ -100,12 +100,12 @@ function App() {
           </ProtectedRoute>
         } />
         <Route path="/notifications" element={
-          <ProtectedRoute allowedRole="client">
+          <ProtectedRoute>
             <Notifications />
           </ProtectedRoute>
         } />
         <Route path="/ai-chat" element={
-          <ProtectedRoute allowedRole="client">
+          <ProtectedRoute>
             <AIChat />
           </ProtectedRoute>
         } />

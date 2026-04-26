@@ -58,3 +58,19 @@ class JobViewSet(viewsets.ModelViewSet):
 class ApplicationViewSet(viewsets.ModelViewSet):
     queryset = Application.objects.all().order_by('-matching_score')
     serializer_class = ApplicationSerializer
+
+    @action(detail=True, methods=['post'])
+    def update_status(self, request, pk=None):
+        application = self.get_object()
+        new_status = request.data.get('status')
+        
+        if new_status not in ['Accepted', 'Rejected', 'Pending']:
+            return Response({"error": "Trạng thái không hợp lệ"}, status=status.HTTP_400_BAD_REQUEST)
+        
+        application.status = new_status
+        application.save()
+        
+        return Response({
+            "message": f"Cập nhật trạng thái thành công: {new_status}",
+            "status": new_status
+        }, status=status.HTTP_200_OK)
