@@ -16,10 +16,8 @@ class FreelancerSkillSerializer(serializers.ModelSerializer):
         fields = ['id', 'freelancer', 'skill', 'skill_name', 'category', 'level', 'is_ai_extracted']
 
 class JobRequirementSerializer(serializers.ModelSerializer):
-    skill = serializers.SlugRelatedField(
-        slug_field='name',
-        queryset=Skill.objects.all()
-    )
+    # Dùng CharField để nhận text tên kỹ năng từ frontend gửi lên
+    skill = serializers.CharField()
 
     class Meta:
         model = JobRequirement
@@ -30,13 +28,39 @@ class JobSerializer(serializers.ModelSerializer):
     
     # Required=False để phòng trường hợp Job không có kỹ năng nào
     requirements = JobRequirementSerializer(source='jobrequirement_set', many=True, required=False)
+    application_count = serializers.IntegerField(source='applications.count', read_only=True)
 
     class Meta:
         model = Job
         fields = [
             'id', 'client', 'company', 'title', 'description', 
-            'budget', 'created_at', 'is_active', 'requirements'
+            'budget', 'created_at', 'is_active', 'requirements',
+            'project_type', 'deadline', 'duration', 'location', 'category',
+            'experience_level', 'application_count'
         ]
+        read_only_fields = ['client']
+
+    def create(self, validated_data):
+        # Tách mảng requirements ra khỏi dữ liệu
+        requirements_data = validated_data.pop('jobrequirement_set', [])
+        
+        # Tạo Job (client sẽ được truyền từ perform_create của ViewSet)
+        job = Job.objects.create(**validated_data)
+
+        # Xử lý Kỹ năng
+        for req_data in requirements_data:
+            skill_name = req_data['skill'] # skill_name là string trực tiếp
+            weight = req_data.get('weight', 1.0)
+            
+            # Tìm hoặc tạo mới Skill nếu chưa có trong hệ thống
+            skill_obj, _ = Skill.objects.get_or_create(
+                name__iexact=skill_name,
+                defaults={'name': skill_name, 'category': 'Technical'}
+            )
+            
+            JobRequirement.objects.create(job=job, skill=skill_obj, weight=weight)
+
+        return job
 
     def update(self, instance, validated_data):
         # Tách mảng requirements ra khỏi dữ liệu gửi lên
@@ -52,10 +76,18 @@ class JobSerializer(serializers.ModelSerializer):
             
             # Tạo lại danh sách yêu cầu mới
             for req_data in requirements_data:
+                skill_name = req_data['skill']
+                weight = req_data.get('weight', 1.0)
+                
+                skill_obj, _ = Skill.objects.get_or_create(
+                    name__iexact=skill_name,
+                    defaults={'name': skill_name, 'category': 'Technical'}
+                )
+                
                 JobRequirement.objects.create(
                     job=instance,
-                    skill=req_data['skill'],
-                    weight=req_data.get('weight', 1.0)
+                    skill=skill_obj,
+                    weight=weight
                 )
 
         return instance

@@ -10,6 +10,10 @@ import PostJob from './pages/PostJob';
 import MyJobs from './pages/MyJobs';
 import Notifications from './pages/Notifications';
 import AIChat from './pages/AIChat';
+import FindJobs from './pages/FindJobs';
+import JobDetail from './pages/JobDetail';
+import JobApplicants from './pages/JobApplicants';
+import PublicFreelancerProfile from './pages/PublicFreelancerProfile';
 import './App.css';
 
 // 🛡️ BẢO VỆ ROUTE (Đã được vá lỗi chống lặp vô hạn)
@@ -53,6 +57,16 @@ function App() {
             <Profile />
           </ProtectedRoute>
         } />
+        <Route path="/find-jobs" element={
+          <ProtectedRoute>
+            <FindJobs />
+          </ProtectedRoute>
+        } />
+        <Route path="/jobs/:id" element={
+          <ProtectedRoute>
+            <JobDetail />
+          </ProtectedRoute>
+        } />
 
         {/* PROTECTED ROUTES: Dành riêng cho CLIENT */}
         <Route path="/client" element={
@@ -75,13 +89,23 @@ function App() {
             <MyJobs />
           </ProtectedRoute>
         } />
-        <Route path="/notifications" element={
+        <Route path="/job-applicants/:id" element={
           <ProtectedRoute allowedRole="client">
+            <JobApplicants />
+          </ProtectedRoute>
+        } />
+        <Route path="/applicant-profile/:id" element={
+          <ProtectedRoute allowedRole="client">
+            <PublicFreelancerProfile />
+          </ProtectedRoute>
+        } />
+        <Route path="/notifications" element={
+          <ProtectedRoute>
             <Notifications />
           </ProtectedRoute>
         } />
         <Route path="/ai-chat" element={
-          <ProtectedRoute allowedRole="client">
+          <ProtectedRoute>
             <AIChat />
           </ProtectedRoute>
         } />

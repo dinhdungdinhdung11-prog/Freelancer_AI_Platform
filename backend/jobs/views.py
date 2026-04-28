@@ -16,6 +16,16 @@ class JobViewSet(viewsets.ModelViewSet):
     queryset = Job.objects.all().order_by('-created_at')
     serializer_class = JobSerializer
 
+    def perform_create(self, serializer):
+        # Tự động gán Client cho tin tuyển dụng mới bằng Profile của User đang đăng nhập
+        from accounts.models import CompanyProfile
+        from rest_framework.exceptions import ValidationError
+        try:
+            company = CompanyProfile.objects.get(user=self.request.user)
+            serializer.save(client=company)
+        except CompanyProfile.DoesNotExist:
+            raise ValidationError({"detail": "Chỉ tài khoản Nhà tuyển dụng mới có quyền đăng tin. Vui lòng cập nhật hồ sơ công ty."})
+
     # Kích hoạt API: POST /api/jobs/{id}/calculate_match/
     @action(detail=True, methods=['post'])
     def calculate_match(self, request, pk=None):
@@ -48,3 +58,19 @@ class JobViewSet(viewsets.ModelViewSet):
 class ApplicationViewSet(viewsets.ModelViewSet):
     queryset = Application.objects.all().order_by('-matching_score')
     serializer_class = ApplicationSerializer
+
+    @action(detail=True, methods=['post'])
+    def update_status(self, request, pk=None):
+        application = self.get_object()
+        new_status = request.data.get('status')
+        
+        if new_status not in ['Accepted', 'Rejected', 'Pending']:
+            return Response({"error": "Trạng thái không hợp lệ"}, status=status.HTTP_400_BAD_REQUEST)
+        
+        application.status = new_status
+        application.save()
+        
+        return Response({
+            "message": f"Cập nhật trạng thái thành công: {new_status}",
+            "status": new_status
+        }, status=status.HTTP_200_OK)

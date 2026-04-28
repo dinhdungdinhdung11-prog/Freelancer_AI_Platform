@@ -27,6 +27,7 @@ class FreelancerProfile(models.Model):
     ai_summary_report = models.TextField(null=True, blank=True) 
     experience = models.JSONField(default=list, blank=True)
     education = models.JSONField(default=list, blank=True)
+    experience_level = models.CharField(max_length=50, default='Junior', blank=True, null=True)
 
     def __str__(self):
         return self.full_name
@@ -36,6 +37,19 @@ class Industry(models.Model):
 
     def __str__(self):
         return self.name
+
+class ExtFreelancerInfo(models.Model):
+    # Prefix EXT_ để nhận diện đây là bảng phụ, độc lập
+    profile = models.OneToOneField(FreelancerProfile, on_delete=models.CASCADE, related_name='ext_info')
+    professional_title = models.CharField(max_length=255, blank=True, null=True)
+    hourly_rate = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    location = models.CharField(max_length=255, blank=True, null=True)
+
+    class Meta:
+        db_table = 'ext_freelancer_info'
+
+    def __str__(self):
+        return f"Ext info for {self.profile.full_name}"
 
 class CompanyProfile(models.Model):
     # Lựa chọn cho Quy mô công ty

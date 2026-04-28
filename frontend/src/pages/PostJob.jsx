@@ -17,13 +17,24 @@ function PostJob() {
         description: '',
         budget: 15000000,
         is_active: true,
-        // Các trường mở rộng (Hiện tại UI có, Django chưa có - có thể thêm vào Model sau)
         project_type: 'Trọn gói',
         deadline: '',
         duration: 'Dưới 1 tháng',
-        headcount: 1,
-        location: ''
+        location: '',
+        experience_levels: ['Junior'],
+        categories: []
     });
+
+    const expLevelsList = ['Intern', 'Fresher', 'Junior', 'Senior', 'Leader', 'Manager'];
+    const specializationMapping = {
+        "Frontend Development": ["React", "Vue", "Angular", "HTML", "CSS", "Tailwind CSS", "JavaScript", "TypeScript", "Next.js"],
+        "Backend Development": ["Django", "Python", "Node.js", "Express", "PostgreSQL", "MongoDB", "MySQL", "PHP", "Laravel", "Ruby", "Rails", "Java", "Spring Boot"],
+        "Fullstack": ["MERN", "MEAN", "Next.js", "Fullstack"],
+        "Mobile (iOS/Android)": ["Flutter", "React Native", "Swift", "Kotlin", "iOS", "Android", "Xamarin", "Dart"],
+        "DevOps / Cloud": ["Docker", "Kubernetes", "AWS", "Azure", "GCP", "CI/CD", "Terraform", "Jenkins"],
+        "Data / AI / Machine Learning": ["TensorFlow", "PyTorch", "Scikit-Learn", "Numpy", "Pandas", "SQL", "Big Data", "Machine Learning", "AI"],
+        "UI/UX Design": ["Figma", "Adobe XD", "Sketch", "UI Design", "UX Design", "User Interface", "User Experience"]
+    };
 
     // State quản lý mảng Kỹ năng (Tương ứng với Job Requirements)
     const [skills, setSkills] = useState(['React', 'Tailwind CSS']);
@@ -62,21 +73,51 @@ function PostJob() {
     const handleAddSkill = (e) => {
         if (e.key === 'Enter' && skillInput.trim() !== '') {
             e.preventDefault();
-            if (!skills.includes(skillInput.trim())) {
-                setSkills([...skills, skillInput.trim()]);
+            const newSkill = skillInput.trim();
+            if (!skills.includes(newSkill)) {
+                const updatedSkills = [...skills, newSkill];
+                setSkills(updatedSkills);
+                autoMapCategories(updatedSkills);
             }
             setSkillInput('');
         }
     };
 
+    const autoMapCategories = (currentSkills) => {
+        const detectedCategories = new Set();
+        currentSkills.forEach(skill => {
+            for (const [cat, skillList] of Object.entries(specializationMapping)) {
+                if (skillList.some(s => s.toLowerCase() === skill.toLowerCase())) {
+                    detectedCategories.add(cat);
+                }
+            }
+        });
+        setFormData(prev => ({ ...prev, categories: Array.from(detectedCategories) }));
+    };
+
+    const toggleExpLevel = (level) => {
+        setFormData(prev => {
+            const current = prev.experience_levels;
+            if (current.includes(level)) {
+                return { ...prev, experience_levels: current.filter(l => l !== level) };
+            } else {
+                return { ...prev, experience_levels: [...current, level] };
+            }
+        });
+    };
+
     const addSuggestedSkill = (skill) => {
         if (!skills.includes(skill)) {
-            setSkills([...skills, skill]);
+            const updatedSkills = [...skills, skill];
+            setSkills(updatedSkills);
+            autoMapCategories(updatedSkills);
         }
     };
 
     const removeSkill = (skillToRemove) => {
-        setSkills(skills.filter(s => s !== skillToRemove));
+        const updatedSkills = skills.filter(s => s !== skillToRemove);
+        setSkills(updatedSkills);
+        autoMapCategories(updatedSkills);
     };
 
     // SUBMIT LÊN DJANGO
@@ -94,17 +135,17 @@ function PostJob() {
                 description: formData.description,
                 budget: formData.budget,
                 is_active: true,
-                // Ghi chú: Để lưu được mảng skills này, backend Serializer của Job 
-                // cần được viết hàm create() tùy chỉnh để xử lý bảng JobRequirement.
+                project_type: formData.project_type,
+                deadline: formData.deadline,
+                duration: formData.duration,
+                location: formData.location,
+                experience_level: formData.experience_levels.join(', '),
+                category: formData.categories.join(', ') || 'General IT',
                 requirements: skills.map(s => ({ skill: s, weight: 1.0 }))
             };
 
             await api.post('jobs/', payload);
-
-            // Hiển thị Modal thành công
             setShowModal(true);
-
-            // Tự động chuyển về Dashboard sau 3 giây
             setTimeout(() => {
                 setShowModal(false);
                 navigate('/client');
@@ -115,6 +156,11 @@ function PostJob() {
             alert("Có lỗi xảy ra khi đăng tin. Vui lòng kiểm tra Console F12.");
         }
     };
+
+    // --- 4. LOGIC AI MÔ PHỎNG ---
+    const potentialCandidates = Math.max(3, 22 - (skills.length * 1) + (formData.budget > 10000000 ? 5 : 0));
+    const matchScore = Math.min(99, 65 + (skills.length * 4) + (formData.description.length > 100 ? 10 : 0));
+
 
     return (
         <div className="bg-surface text-on-surface antialiased min-h-screen font-body">
@@ -204,12 +250,23 @@ function PostJob() {
                                     />
                                 </div>
                                 <div className="p-4 bg-surface-container-low rounded-xl border border-primary/10">
-                                    <div className="flex items-center gap-2 mb-3">
-                                        <span className="material-symbols-outlined text-primary text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
-                                        <span className="text-xs font-bold text-primary">GỢI Ý TỪ AI</span>
+                                    <div className="flex items-center justify-between mb-3">
+                                        <div className="flex items-center gap-2">
+                                            <span className="material-symbols-outlined text-primary text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
+                                            <span className="text-xs font-bold text-primary italic uppercase tracking-wider">Hệ thống gợi ý Tự động xếp chuyên ngành:</span>
+                                        </div>
+                                        {formData.categories.length > 0 && (
+                                            <div className="flex flex-wrap gap-2">
+                                                {formData.categories.map(cat => (
+                                                    <span key={cat} className="px-2 py-0.5 bg-emerald-100 text-emerald-700 text-[10px] font-bold rounded border border-emerald-200">
+                                                        {cat}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        )}
                                     </div>
                                     <div className="flex flex-wrap gap-2">
-                                        {['Node.js', 'TypeScript', 'Next.js', 'Django', 'UI Design'].map(s => (
+                                        {['Node.js', 'TypeScript', 'Next.js', 'Django', 'UI Design', 'Figma', 'PostgreSQL'].map(s => (
                                             <button key={s} onClick={() => addSuggestedSkill(s)} type="button" className="px-3 py-1 bg-white border border-outline-variant/20 rounded-full text-xs font-medium hover:border-primary hover:text-primary transition-colors">
                                                 + {s}
                                             </button>
@@ -218,19 +275,106 @@ function PostJob() {
                                 </div>
                             </section>
 
-                            {/* Section 4: Budget */}
-                            <section className="bg-surface-container-lowest p-8 rounded-lg shadow-sm border border-slate-100 space-y-10">
-                                <div>
-                                    <label className="block text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-6">Ngân sách dự kiến (VND)</label>
-                                    <div className="flex items-center gap-4">
-                                        <input
-                                            name="budget"
-                                            value={formData.budget}
+                            {/* Section 4: Experience Level (Multi-select) */}
+                            <section className="bg-surface-container-lowest p-8 rounded-lg shadow-sm border border-slate-100">
+                                <label className="block text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-4">Cấp độ kinh nghiệm mong muốn</label>
+                                <div className="flex flex-wrap gap-3">
+                                    {expLevelsList.map(level => {
+                                        const isSelected = formData.experience_levels.includes(level);
+                                        return (
+                                            <button
+                                                key={level}
+                                                type="button"
+                                                onClick={() => toggleExpLevel(level)}
+                                                className={`px-5 py-2 rounded-full text-sm font-bold border transition-all ${
+                                                    isSelected 
+                                                    ? 'bg-primary text-white border-primary shadow-md scale-105' 
+                                                    : 'bg-white text-slate-600 border-slate-200 hover:border-primary'
+                                                }`}
+                                            >
+                                                {level}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                                <p className="mt-3 text-[10px] text-slate-400 font-medium">* Bạn có thể chọn nhiều cấp độ phù hợp cho dự án này.</p>
+                            </section>
+
+                            {/* Section 4: Project Details (New) */}
+                            <section className="bg-surface-container-lowest p-8 rounded-lg shadow-sm border border-slate-100">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                                    <div>
+                                        <label className="block text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-4">Loại dự án</label>
+                                        <select 
+                                            name="project_type"
+                                            value={formData.project_type}
                                             onChange={handleInputChange}
-                                            className="w-full bg-surface-container-low border-none focus:ring-2 focus:ring-primary rounded-lg font-bold text-lg px-6 py-4"
-                                            type="number"
+                                            className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-primary"
+                                        >
+                                            <option>Trọn gói (Fixed price)</option>
+                                            <option>Theo giờ (Hourly)</option>
+                                            <option>Dài hạn (Retainer)</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-4">Thời gian dự kiến</label>
+                                        <select 
+                                            name="duration"
+                                            value={formData.duration}
+                                            onChange={handleInputChange}
+                                            className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-primary"
+                                        >
+                                            <option>Dưới 1 tháng</option>
+                                            <option>1 - 3 tháng</option>
+                                            <option>3 - 6 tháng</option>
+                                            <option>Trên 6 tháng</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </section>
+
+
+                            {/* Section 5: Budget & Deadline */}
+                            <section className="bg-surface-container-lowest p-8 rounded-lg shadow-sm border border-slate-100">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+                                    <div>
+                                        <label className="block text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-4">Ngân sách dự kiến (VND)</label>
+                                        <div className="flex items-center gap-3">
+                                            <div className="relative flex-1">
+                                                <span className="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-on-surface-variant">₫</span>
+                                                <input
+                                                    name="budget"
+                                                    value={formData.budget}
+                                                    onChange={handleInputChange}
+                                                    className="w-full bg-surface-container-low border-none focus:ring-2 focus:ring-primary rounded-xl font-bold text-lg pl-10 pr-4 py-3"
+                                                    type="number"
+                                                />
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-4">Hạn chót ứng tuyển</label>
+                                        <input
+                                            name="deadline"
+                                            value={formData.deadline}
+                                            onChange={handleInputChange}
+                                            className="w-full bg-surface-container-low border-none focus:ring-2 focus:ring-primary rounded-xl px-4 py-3 text-sm font-medium"
+                                            type="date"
                                         />
-                                        <span className="text-lg font-bold text-outline uppercase">VNĐ</span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-4">Vị trí địa lý (Nếu cần)</label>
+                                    <div className="relative">
+                                        <span className="absolute left-4 top-1/2 -translate-y-1/2 material-symbols-outlined text-outline">location_on</span>
+                                        <input
+                                            name="location"
+                                            placeholder="Ví dụ: TP. Hồ Chí Minh hoặc Remote"
+                                            value={formData.location}
+                                            onChange={handleInputChange}
+                                            className="w-full bg-surface-container-low border-none focus:ring-2 focus:ring-primary rounded-xl pl-12 pr-4 py-3 text-sm"
+                                            type="text"
+                                        />
                                     </div>
                                 </div>
                             </section>
@@ -254,30 +398,30 @@ function PostJob() {
                     <aside className="w-full lg:w-80 hidden lg:block">
                         <div className="sticky top-24 space-y-6">
                             {/* Match Simulation */}
-                            <div className="bg-on-surface text-surface rounded-lg p-6 shadow-xl relative overflow-hidden">
+                            <div className="bg-on-surface text-surface rounded-lg p-6 shadow-xl relative overflow-hidden ring-4 ring-emerald-500/10">
                                 <div className="relative z-10">
-                                    <h3 className="text-sm font-bold opacity-80 mb-1">Match Simulation Preview</h3>
+                                    <h3 className="text-sm font-bold opacity-80 mb-1">Mô phỏng AI Matcher</h3>
                                     <div className="flex items-end gap-2 mb-6">
-                                        <span className="text-4xl font-black text-primary-fixed">15</span>
+                                        <span className="text-4xl font-black text-primary-fixed">{potentialCandidates}</span>
                                         <span className="text-xs font-bold mb-1 opacity-80 text-surface-variant">ứng viên tiềm năng</span>
                                     </div>
                                     <div className="space-y-3 mb-6">
                                         <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider opacity-80">
                                             <span>Độ khớp hệ thống</span>
-                                            <span className="text-primary-fixed">85%</span>
+                                            <span className="text-primary-fixed">{matchScore}%</span>
                                         </div>
                                         <div className="h-1.5 w-full bg-white/20 rounded-full overflow-hidden">
-                                            <div className="h-full bg-primary-fixed" style={{ width: '85%' }}></div>
+                                            <div className="h-full bg-primary-fixed transition-all duration-700 ease-out" style={{ width: `${matchScore}%` }}></div>
                                         </div>
                                     </div>
                                     <div className="flex items-center justify-between">
                                         <div className="flex -space-x-2">
-                                            <img className="w-8 h-8 rounded-full border-2 border-on-surface object-cover" alt="FL 1" src="https://ui-avatars.com/api/?name=A&background=random" />
-                                            <img className="w-8 h-8 rounded-full border-2 border-on-surface object-cover" alt="FL 2" src="https://ui-avatars.com/api/?name=B&background=random" />
-                                            <img className="w-8 h-8 rounded-full border-2 border-on-surface object-cover" alt="FL 3" src="https://ui-avatars.com/api/?name=C&background=random" />
-                                            <div className="w-8 h-8 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center text-[10px] font-black border-2 border-on-surface">+12</div>
+                                            <img className="w-8 h-8 rounded-full border-2 border-on-surface object-cover" alt="FL 1" src="https://i.pravatar.cc/150?u=a" />
+                                            <img className="w-8 h-8 rounded-full border-2 border-on-surface object-cover" alt="FL 2" src="https://i.pravatar.cc/150?u=b" />
+                                            <img className="w-8 h-8 rounded-full border-2 border-on-surface object-cover" alt="FL 3" src="https://i.pravatar.cc/150?u=c" />
+                                            <div className="w-8 h-8 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center text-[10px] font-black border-2 border-on-surface">+{potentialCandidates - 3}</div>
                                         </div>
-                                        <span className="material-symbols-outlined text-primary-fixed">trending_up</span>
+                                        <span className="material-symbols-outlined text-primary-fixed animate-bounce">trending_up</span>
                                     </div>
                                 </div>
                             </div>

@@ -30,3 +30,16 @@ def notify_profile_update(sender, instance, created, **kwargs):
             user=instance.user, 
             message="Hồ sơ doanh nghiệp của bạn đã được cập nhật thành công."
         )
+
+# 4. THÔNG BÁO KHI TRẠNG THÁI ỨNG TUYỂN THAY ĐỔI (Accepted/Rejected)
+@receiver(post_save, sender=Application)
+def notify_application_status_update(sender, instance, created, **kwargs):
+    # Chỉ thông báo khi cập nhật (không phải tạo mới) và status khác Pending
+    if not created and instance.status in ['Accepted', 'Rejected']:
+        status_text = "được CHẤP NHẬN" if instance.status == 'Accepted' else "bị TỪ CHỐI"
+        Notification.objects.create(
+            user=instance.freelancer.user,
+            notification_type='application',
+            title="Cập nhật trạng thái ứng tuyển",
+            message=f"Đơn ứng tuyển của bạn cho công việc '{instance.job.title}' đã {status_text}."
+        )

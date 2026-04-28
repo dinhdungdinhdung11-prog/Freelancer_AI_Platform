@@ -298,10 +298,13 @@ function MyJobs() {
                                     {/* CỘT PHẢI */}
                                     <aside className="lg:col-span-4 space-y-4">
                                         {!isEditing && (
-                                            <div className="bg-gradient-to-br from-primary to-teal-700 p-6 rounded-2xl text-white shadow-lg shadow-teal-900/20 text-center">
+                                            <div className="bg-gradient-to-br from-primary to-teal-700 p-6 rounded-2xl text-black shadow-lg shadow-teal-900/20 text-center">
                                                 <h3 className="text-sm font-bold opacity-80 uppercase tracking-widest mb-4">Lượt ứng tuyển</h3>
-                                                <div className="text-5xl font-black mb-6">0</div>
-                                                <button className="w-full py-3 bg-white text-primary font-black rounded-xl hover:bg-teal-50 transition-colors shadow-md flex items-center justify-center gap-2">
+                                                <div className="text-5xl font-black mb-6">{job.application_count || 0}</div>
+                                                <button
+                                                    onClick={() => navigate(`/job-applicants/${job.id}`)}
+                                                    className="w-full py-3 bg-white text-black font-black rounded-xl hover:bg-teal-50 transition-colors shadow-md flex items-center justify-center gap-2"
+                                                >
                                                     Xem ứng viên <span className="material-symbols-outlined text-sm">arrow_forward</span>
                                                 </button>
                                             </div>
