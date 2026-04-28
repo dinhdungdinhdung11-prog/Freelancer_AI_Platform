@@ -1,10 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useGoogleLogin } from '@react-oauth/google';
-import api from '../api'; // Import api đã cấu hình
+import api from '../api';
 
 function Login() {
-    // KHAI BÁO ĐẦY ĐỦ CÁC STATE
     const [role, setRole] = useState('freelancer');
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
@@ -12,15 +11,6 @@ function Login() {
     const [errorMsg, setErrorMsg] = useState('');
 
     const navigate = useNavigate();
-
-    // Nếu đã có token thì đẩy thẳng vào hệ thống (tránh ấn back bị kẹt ngoài login)
-    useEffect(() => {
-        const token = localStorage.getItem('access_token');
-        const userRole = localStorage.getItem('user_role');
-        if (token && userRole) {
-            navigate(`/${userRole}`, { replace: true });
-        }
-    }, [navigate]);
 
     const googleLogin = useGoogleLogin({
         onSuccess: async (tokenResponse) => {
@@ -49,8 +39,7 @@ function Login() {
                     return;
                 }
 
-                // Lưu lại và điều hướng
-                localStorage.setItem('access_token', access || res.data.access);
+                localStorage.setItem('access_token', access);
                 localStorage.setItem('user_role', safeRole || role.toLowerCase());
                 localStorage.setItem('username', responseUsername || '');
                 if (user_id) localStorage.setItem('user_id', user_id);
@@ -83,19 +72,15 @@ function Login() {
                 password: password
             });
 
-            // 1. Lấy dữ liệu thực từ Database trả về
             const { access, role: userRole, username: responseUsername, user_id } = response.data;
             const safeRole = userRole ? String(userRole).toLowerCase() : '';
 
-            // 2. BƯỚC KIỂM TRA QUAN TRỌNG:
-            // So sánh cái Tab bạn đang chọn (biến role) với cái Role thật trong DB (safeRole)
             if (safeRole !== role) {
                 setErrorMsg(`Tài khoản này không phải là ${role === 'freelancer' ? 'Freelancer' : 'Client'}. Vui lòng chọn đúng vai trò!`);
                 setLoading(false);
-                return; // Dừng lại luôn, không cho đăng nhập tiếp
+                return;
             }
 
-            // 3. Nếu khớp rồi thì mới lưu và cho vào Dashboard
             localStorage.setItem('access_token', access);
             localStorage.setItem('user_role', safeRole);
             localStorage.setItem('username', responseUsername);
@@ -116,91 +101,121 @@ function Login() {
     };
 
     return (
-        <div className="min-h-screen flex flex-col items-center justify-center p-6 antialiased text-on-surface" style={{ backgroundColor: '#f4fbf7', backgroundImage: 'radial-gradient(at 0% 0%, rgba(0, 107, 92, 0.05) 0px, transparent 50%), radial-gradient(at 100% 100%, rgba(67, 85, 185, 0.05) 0px, transparent 50%)' }}>
-            <main className="w-full max-w-[440px] flex flex-col items-center">
-                <div className="mb-10 text-center">
-                    <h1 className="text-3xl font-black tracking-tighter text-primary mb-3">FreelanceAI</h1>
-                    <p className="text-on-surface-variant text-lg max-w-[320px] mx-auto leading-relaxed">
-                        Kết nối việc làm Freelance với AI phân tích kỹ năng
+        <div className="min-h-screen flex flex-col items-center justify-center p-6 antialiased text-on-surface relative overflow-hidden bg-slate-950">
+            {/* Animated Mesh Gradient Background */}
+            <div className="absolute inset-0 z-0">
+                <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-emerald-500/20 rounded-full blur-[120px] animate-pulse"></div>
+                <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-blue-500/20 rounded-full blur-[120px] animate-pulse" style={{ animationDelay: '2s' }}></div>
+            </div>
+
+            {/* Floating Shapes */}
+            <div className="absolute top-20 left-20 w-32 h-32 border border-emerald-500/10 rounded-3xl rotate-12 animate-bounce opacity-20 hidden md:block"></div>
+            <div className="absolute bottom-20 right-20 w-40 h-40 border border-blue-500/10 rounded-full animate-bounce opacity-20 hidden md:block" style={{ animationDelay: '1s' }}></div>
+
+            <main className="w-full max-w-[460px] flex flex-col items-center relative z-10">
+                <div className="mb-10 text-center animate-fade-in-down">
+                    <h1 className="text-5xl font-black tracking-tighter text-white mb-4 drop-shadow-xl">
+                        Freelance<span className="text-emerald-400">AI</span>
+                    </h1>
+                    <p className="text-slate-400 text-lg max-w-[340px] mx-auto leading-relaxed font-medium">
+                        Elevate your career with <span className="text-emerald-400 font-bold">AI-driven</span> matching
                     </p>
                 </div>
 
-                <div className="w-full bg-surface-container-lowest rounded-lg p-8 border border-outline-variant/10" style={{ boxShadow: '0 32px 64px -12px rgba(22, 29, 27, 0.06)' }}>
-                    {/* Tabs */}
-                    <div className="flex p-1 bg-surface-container-low rounded-full mb-6 relative">
-                        <button onClick={() => setRole('freelancer')} type="button" className={`flex-1 py-2.5 text-sm rounded-full transition-all duration-300 z-10 ${role === 'freelancer' ? 'font-bold bg-primary text-white shadow-sm' : 'font-medium text-on-surface-variant hover:text-primary'}`}>
+                <div className="w-full bg-white/5 backdrop-blur-3xl rounded-[2.5rem] p-10 border border-white/10 shadow-2xl" 
+                     style={{ boxShadow: '0 40px 100px -20px rgba(0, 0, 0, 0.5)' }}>
+                    
+                    {/* Role Selection Tabs */}
+                    <div className="flex p-1.5 bg-white/5 rounded-full mb-8 relative border border-white/5">
+                        <button 
+                            onClick={() => setRole('freelancer')} 
+                            type="button" 
+                            className={`flex-1 py-3 text-sm rounded-full transition-all duration-500 z-10 ${
+                                role === 'freelancer' 
+                                ? 'font-bold bg-white text-slate-900 shadow-xl' 
+                                : 'font-medium text-slate-400 hover:text-white'
+                            }`}
+                        >
                             Freelancer
                         </button>
-                        <button onClick={() => setRole('client')} type="button" className={`flex-1 py-2.5 text-sm rounded-full transition-all duration-300 z-10 ${role === 'client' ? 'font-bold bg-primary text-white shadow-sm' : 'font-medium text-on-surface-variant hover:text-primary'}`}>
+                        <button 
+                            onClick={() => setRole('client')} 
+                            type="button" 
+                            className={`flex-1 py-3 text-sm rounded-full transition-all duration-500 z-10 ${
+                                role === 'client' 
+                                ? 'font-bold bg-white text-slate-900 shadow-xl' 
+                                : 'font-medium text-slate-400 hover:text-white'
+                            }`}
+                        >
                             Client
                         </button>
                     </div>
 
                     {errorMsg && (
-                        <div className="mb-4 p-3 bg-red-100 text-red-700 text-sm rounded-lg text-center font-semibold">
+                        <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 text-red-400 text-sm rounded-2xl text-center font-bold">
                             {errorMsg}
                         </div>
                     )}
 
                     <form className="space-y-6" onSubmit={handleLogin}>
-                        <div className="space-y-2">
-                            <label className="block text-xs font-bold uppercase tracking-wider text-on-surface-variant px-1">Tên đăng nhập</label>
+                        <div className="space-y-3">
+                            <label className="block text-[10px] font-black uppercase tracking-[0.2em] text-slate-500 px-1">Tên đăng nhập</label>
                             <div className="relative group">
-                                <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-outline group-focus-within:text-primary transition-colors">person</span>
+                                <span className="material-symbols-outlined absolute left-5 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-emerald-400 transition-colors">person</span>
                                 <input
                                     value={username}
                                     onChange={(e) => setUsername(e.target.value)}
-                                    className="w-full pl-12 pr-4 py-4 bg-surface rounded-full border-none ring-1 ring-outline-variant/30 focus:ring-2 focus:ring-primary outline-none transition-all placeholder:text-outline"
-                                    placeholder="Ví dụ: luan_freelancer" type="text" required
+                                    className="w-full pl-14 pr-6 py-4 bg-white/5 rounded-2xl border border-white/5 focus:border-emerald-500/50 focus:bg-white/10 outline-none transition-all text-white placeholder:text-slate-600 font-medium"
+                                    placeholder="Username" type="text" required
                                 />
                             </div>
                         </div>
 
-                        <div className="space-y-2">
+                        <div className="space-y-3">
                             <div className="flex justify-between items-center px-1">
-                                <label className="block text-xs font-bold uppercase tracking-wider text-on-surface-variant">Mật khẩu</label>
-                                <a className="text-xs font-bold text-primary hover:text-primary-container transition-colors" href="#">Quên mật khẩu?</a>
+                                <label className="block text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">Mật khẩu</label>
+                                <a className="text-[10px] font-black uppercase tracking-widest text-emerald-400 hover:text-emerald-300 transition-colors" href="#">Quên?</a>
                             </div>
                             <div className="relative group">
-                                <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-outline group-focus-within:text-primary transition-colors">lock</span>
+                                <span className="material-symbols-outlined absolute left-5 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-emerald-400 transition-colors">lock</span>
                                 <input
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
-                                    className="w-full pl-12 pr-12 py-4 bg-surface rounded-full border-none ring-1 ring-outline-variant/30 focus:ring-2 focus:ring-primary outline-none transition-all placeholder:text-outline"
+                                    className="w-full pl-14 pr-14 py-4 bg-white/5 rounded-2xl border border-white/5 focus:border-emerald-500/50 focus:bg-white/10 outline-none transition-all text-white placeholder:text-slate-600 font-medium"
                                     placeholder="••••••••" type="password" required
                                 />
                             </div>
                         </div>
 
-                        <button disabled={loading} type="submit" className="w-full py-4 rounded-full bg-gradient-to-r from-primary to-primary-container text-teal-700 font-bold text-lg shadow-lg hover:scale-[1.02] active:scale-95 transition-all duration-300 disabled:opacity-70">
-                            {loading ? 'Đang xác thực...' : `Đăng nhập ${role === 'freelancer' ? 'Freelancer' : 'Client'}`}
+                        <button disabled={loading} type="submit" className="w-full py-4 rounded-2xl bg-emerald-500 text-slate-950 font-black text-lg shadow-xl shadow-emerald-500/20 hover:bg-emerald-400 hover:-translate-y-1 active:translate-y-0 active:scale-95 transition-all duration-300 disabled:opacity-50">
+                            {loading ? 'Processing...' : `Sign In`}
                         </button>
                     </form>
 
-                    <div className="relative my-8">
+                    <div className="relative my-10">
                         <div className="absolute inset-0 flex items-center">
-                            <div className="w-full border-t border-outline-variant/30"></div>
+                            <div className="w-full border-t border-white/5"></div>
                         </div>
-                        <div className="relative flex justify-center text-xs uppercase tracking-widest font-bold">
-                            <span className="px-4 bg-white text-outline">hoặc</span>
+                        <div className="relative flex justify-center text-[10px] uppercase tracking-[0.3em] font-black">
+                            <span className="px-4 bg-slate-950 text-slate-600">OR</span>
                         </div>
                     </div>
 
                     <button 
                         onClick={() => googleLogin()}
                         disabled={loading}
-                        className="w-full flex items-center justify-center space-x-3 py-4 rounded-full border border-outline-variant bg-white hover:bg-surface transition-all duration-300 disabled:opacity-70"
+                        className="w-full flex items-center justify-center space-x-3 py-4 rounded-2xl border border-white/5 bg-white/5 hover:bg-white/10 transition-all duration-300 disabled:opacity-50 group"
                     >
-                        <img alt="Google" className="w-5 h-5" src="https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg" />
-                        <span className="font-bold text-on-surface">Tiếp tục với Google</span>
+                        <img alt="Google" className="w-5 h-5 group-hover:scale-110 transition-transform" src="https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg" />
+                        <span className="font-bold text-white">Continue with Google</span>
                     </button>
 
-                    <p className="mt-8 text-center text-sm font-medium text-on-surface-variant">
-                        Chưa có tài khoản? <Link to="/register" className="text-primary font-bold hover:underline ml-1">Đăng ký</Link>
+                    <p className="mt-10 text-center text-sm font-medium text-slate-500">
+                        Don't have an account? <Link to="/register" className="text-emerald-400 font-black hover:text-emerald-300 transition-colors ml-1">Create Account</Link>
                     </p>
                 </div>
             </main>
-            <div className="fixed bottom-0 left-0 w-full h-1 bg-gradient-to-r from-primary via-primary-container to-secondary opacity-20"></div>
+            <div className="fixed bottom-0 left-0 w-full h-1 bg-gradient-to-r from-emerald-500 to-blue-500 opacity-20"></div>
         </div>
     );
 }

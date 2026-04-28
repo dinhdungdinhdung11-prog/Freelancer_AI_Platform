@@ -14,6 +14,7 @@ import FindJobs from './pages/FindJobs';
 import JobDetail from './pages/JobDetail';
 import JobApplicants from './pages/JobApplicants';
 import PublicFreelancerProfile from './pages/PublicFreelancerProfile';
+import Chat from './pages/Chat';
 import './App.css';
 
 // 🛡️ BẢO VỆ ROUTE (Đã được vá lỗi chống lặp vô hạn)
@@ -58,12 +59,12 @@ function App() {
           </ProtectedRoute>
         } />
         <Route path="/find-jobs" element={
-          <ProtectedRoute>
+          <ProtectedRoute allowedRole="freelancer">
             <FindJobs />
           </ProtectedRoute>
         } />
         <Route path="/jobs/:id" element={
-          <ProtectedRoute>
+          <ProtectedRoute allowedRole="freelancer">
             <JobDetail />
           </ProtectedRoute>
         } />
@@ -110,6 +111,11 @@ function App() {
           </ProtectedRoute>
         } />
 
+        <Route path="/chat" element={
+          <ProtectedRoute>
+            <Chat />
+          </ProtectedRoute>
+        } />
         <Route path="/public-profile/:id" element={<PublicCompanyProfile />} />
 
         {/* Đường dẫn linh tinh (404) đẩy về trang chủ */}

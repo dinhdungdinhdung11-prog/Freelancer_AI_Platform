@@ -22,4 +22,17 @@ api.interceptors.request.use(
     }
 );
 
+// Interceptor: Xử lý lỗi từ Server trả về (Tự động Logout khi Token lỗi)
+api.interceptors.response.use(
+    (response) => response,
+    (error) => {
+        if (error.response?.status === 401) {
+            console.error("Token invalid or expired. Logging out...");
+            localStorage.clear();
+            window.location.href = '/';
+        }
+        return Promise.reject(error);
+    }
+);
+
 export default api;

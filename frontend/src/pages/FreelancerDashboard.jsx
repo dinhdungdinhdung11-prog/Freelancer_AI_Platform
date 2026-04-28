@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import ReviewModal from '../components/ReviewModal';
 import api from '../api';
 
 function FreelancerDashboard() {
@@ -28,7 +29,15 @@ function FreelancerDashboard() {
     const [jobs, setJobs] = useState([]);
     const [applications, setApplications] = useState([]);
     const [notifications, setNotifications] = useState([]);
+    const [companies, setCompanies] = useState([]); // THÊM STATE
     const [loading, setLoading] = useState(true);
+
+    const [reviewModal, setReviewModal] = useState({
+        isOpen: false,
+        job: null,
+        revieweeId: null,
+        revieweeName: ''
+    });
 
     const username = localStorage.getItem('username') || 'Freelancer';
     const userId = localStorage.getItem('user_id');
@@ -38,11 +47,12 @@ function FreelancerDashboard() {
         const fetchDashboardData = async () => {
             try {
                 // Fetch song song 4 endpoints
-                const [profileRes, jobsRes, appsRes, notifRes] = await Promise.all([
+                const [profileRes, jobsRes, appsRes, notifRes, companiesRes] = await Promise.all([
                     api.get('freelancers/'),
                     api.get('jobs/'),
                     api.get('applications/').catch(() => ({ data: { results: [] } })),
-                    api.get('notifications/').catch(() => ({ data: { results: [] } }))
+                    api.get('notifications/').catch(() => ({ data: { results: [] } })),
+                    api.get('companies/').catch(() => ({ data: { results: [] } }))
                 ]);
 
                 const allProfiles = profileRes.data.results || profileRes.data;
@@ -55,6 +65,7 @@ function FreelancerDashboard() {
                 setJobs((jobsRes.data.results || jobsRes.data).filter(job => job.is_active));
                 setApplications(appsRes.data.results || appsRes.data || []);
                 setNotifications(notifRes.data.results || notifRes.data || []);
+                setCompanies(companiesRes.data.results || companiesRes.data || []);
             } catch (error) {
                 console.error("❌ Lỗi khi tải dữ liệu Dashboard:", error);
             } finally {
@@ -181,6 +192,10 @@ function FreelancerDashboard() {
                         <span className="material-symbols-outlined">description</span>
                         <span className="text-sm font-semibold">Applications</span>
                     </a>
+                    <Link className="flex items-center gap-3 px-6 py-3 text-slate-500 hover:bg-slate-200/50 transition-all duration-300 ease-in-out" to="/chat">
+                        <span className="material-symbols-outlined">chat</span>
+                        <span className="text-sm font-semibold">Messages</span>
+                    </Link>
                     <a className="flex items-center gap-3 px-6 py-3 text-slate-500 hover:bg-slate-200/50 transition-all duration-300 ease-in-out" href="#">
                         <span className="material-symbols-outlined">school</span>
                         <span className="text-sm font-semibold">Learning</span>
@@ -414,38 +429,87 @@ function FreelancerDashboard() {
                             </div>
                         </div>
 
-                        {/* Recent Activity Feed */}
-                        <div className="lg:col-span-4 space-y-6">
-                            <h3 className="text-2xl font-black tracking-tight px-2">Recent Activity</h3>
-                            <div className="bg-surface-container-lowest p-8 rounded-lg shadow-sm space-y-6">
-                                {notifications.length > 0 ? notifications.slice(0, 3).map((notif) => (
-                                    <div key={notif.id} className="flex gap-4">
-                                        <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${notif.notification_type === 'match' ? 'bg-primary/10' : 'bg-secondary/10'}`}>
-                                            <span className={`material-symbols-outlined ${notif.notification_type === 'match' ? 'text-primary' : 'text-secondary'}`}>
-                                                {notif.notification_type === 'match' ? 'check_circle' : 'military_tech'}
-                                            </span>
+                        {/* Recent Activity Feed & Reviews */}
+                        <div className="lg:col-span-4 space-y-12">
+                            <section>
+                                <h3 className="text-2xl font-black tracking-tight px-2 mb-6">Recent Activity</h3>
+                                <div className="bg-surface-container-lowest p-8 rounded-lg shadow-sm space-y-6">
+                                    {notifications.length > 0 ? notifications.slice(0, 3).map((notif) => (
+                                        <div key={notif.id} className="flex gap-4">
+                                            <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${notif.notification_type === 'match' ? 'bg-primary/10' : 'bg-secondary/10'}`}>
+                                                <span className={`material-symbols-outlined ${notif.notification_type === 'match' ? 'text-primary' : 'text-secondary'}`}>
+                                                    {notif.notification_type === 'match' ? 'check_circle' : 'military_tech'}
+                                                </span>
+                                            </div>
+                                            <div>
+                                                <p className="text-sm font-bold text-on-surface">{notif.title}</p>
+                                                <p className="text-xs text-on-surface-variant">{notif.message}</p>
+                                                <span className="text-[10px] font-bold text-outline uppercase tracking-widest mt-1 block">
+                                                    {new Date(notif.created_at).toLocaleDateString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' })}
+                                                </span>
+                                            </div>
                                         </div>
-                                        <div>
-                                            <p className="text-sm font-bold text-on-surface">{notif.title}</p>
-                                            <p className="text-xs text-on-surface-variant">{notif.message}</p>
-                                            <span className="text-[10px] font-bold text-outline uppercase tracking-widest mt-1 block">
-                                                {new Date(notif.created_at).toLocaleDateString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' })}
-                                            </span>
-                                        </div>
-                                    </div>
-                                )) : (
-                                    <p className="text-sm text-slate-500 text-center py-4">Chưa có hoạt động nào gần đây.</p>
-                                )}
-                            </div>
+                                    )) : (
+                                        <p className="text-sm text-slate-500 text-center py-4">Chưa có hoạt động nào gần đây.</p>
+                                    )}
+                                </div>
+                            </section>
+
+                            <section>
+                                <h3 className="text-2xl font-black tracking-tight px-2 mb-6 flex items-center gap-2">
+                                    <span className="material-symbols-outlined text-amber-500">star</span>
+                                    Đánh giá Client
+                                </h3>
+                                <div className="space-y-4">
+                                    {myApplications.filter(app => app.status === 'Accepted').length > 0 ? (
+                                        myApplications.filter(app => app.status === 'Accepted').map(app => {
+                                            const jobObj = jobs.find(j => j.id === app.job);
+                                            const companyObj = companies.find(c => String(c.id) === String(jobObj?.client));
+                                            return (
+                                                <div key={app.id} className="bg-white p-6 rounded-2xl border border-slate-100 flex items-center justify-between shadow-sm">
+                                                    <div className="flex-1 min-w-0">
+                                                        <h4 className="font-bold text-slate-800 truncate">{companyObj?.company_name || 'Client'}</h4>
+                                                        <p className="text-xs text-slate-500 truncate">Dự án: {jobObj?.title}</p>
+                                                    </div>
+                                                    <button 
+                                                        onClick={() => setReviewModal({
+                                                            isOpen: true,
+                                                            job: jobObj,
+                                                            revieweeId: companyObj?.user,
+                                                            revieweeName: companyObj?.company_name
+                                                        })}
+                                                        className="ml-4 px-4 py-2 bg-amber-100 text-amber-700 font-bold rounded-full text-[10px] hover:bg-amber-200 transition-all uppercase tracking-wider"
+                                                    >
+                                                        Đánh giá
+                                                    </button>
+                                                </div>
+                                            );
+                                        })
+                                    ) : (
+                                        <p className="text-sm text-slate-400 italic px-2">Chưa có dự án nào cần đánh giá.</p>
+                                    )}
+                                </div>
+                            </section>
                         </div>
                     </div>
                 </div>
             </main>
 
             {/* FAB Action Button */}
+            {/* FAB Action Button */}
             <button className="fixed bottom-8 right-8 w-14 h-14 bg-primary text-white rounded-full shadow-2xl flex items-center justify-center hover:scale-110 active:scale-95 transition-all z-50">
                 <span className="material-symbols-outlined">smart_toy</span>
             </button>
+
+            {/* Review Modal */}
+            <ReviewModal 
+                isOpen={reviewModal.isOpen}
+                onClose={() => setReviewModal({ ...reviewModal, isOpen: false })}
+                job={reviewModal.job}
+                revieweeId={reviewModal.revieweeId}
+                revieweeName={reviewModal.revieweeName}
+                onSuccess={() => alert("Cảm ơn bạn đã đánh giá!")}
+            />
         </div>
     );
 }

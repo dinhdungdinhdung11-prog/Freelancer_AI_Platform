@@ -10,6 +10,7 @@ function PostJob() {
     // --- 1. STATE DỮ LIỆU ---
     const [company, setCompany] = useState(null);
     const [showModal, setShowModal] = useState(false);
+    const [loading, setLoading] = useState(false);
 
     // State lưu dữ liệu form (Khớp với Django Model)
     const [formData, setFormData] = useState({
@@ -121,22 +122,26 @@ function PostJob() {
     };
 
     // SUBMIT LÊN DJANGO
-    const handleSubmit = async () => {
+    const handleSubmit = async (e) => {
+        if (e) e.preventDefault();
+        
         // Ràng buộc dữ liệu cơ bản
         if (!formData.title || !formData.description) {
             alert("Vui lòng nhập đầy đủ Tiêu đề và Mô tả công việc!");
             return;
         }
 
+        setLoading(true);
+
         try {
             // Gói dữ liệu gửi lên Django
             const payload = {
                 title: formData.title,
                 description: formData.description,
-                budget: formData.budget,
+                budget: Number(formData.budget),
                 is_active: true,
                 project_type: formData.project_type,
-                deadline: formData.deadline,
+                deadline: formData.deadline || null,
                 duration: formData.duration,
                 location: formData.location,
                 experience_level: formData.experience_levels.join(', '),
@@ -153,7 +158,23 @@ function PostJob() {
 
         } catch (error) {
             console.error("Lỗi đăng tin:", error.response?.data || error.message);
-            alert("Có lỗi xảy ra khi đăng tin. Vui lòng kiểm tra Console F12.");
+            const errorData = error.response?.data;
+            let errorDetail = "";
+
+            if (typeof errorData === 'string') {
+                errorDetail = errorData;
+            } else if (errorData) {
+                errorDetail = Object.entries(errorData).map(([k, v]) => {
+                    const value = typeof v === 'object' ? JSON.stringify(v) : v;
+                    return `${k}: ${value}`;
+                }).join('\n');
+            } else {
+                errorDetail = error.message;
+            }
+
+            alert("Có lỗi xảy ra khi đăng tin:\n" + errorDetail);
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -384,9 +405,10 @@ function PostJob() {
                         <div className="mt-16 flex items-center gap-4">
                             <button
                                 onClick={handleSubmit}
-                                className="flex-1 py-4 rounded-full bg-primary text-white font-black text-lg shadow-lg shadow-primary/30 hover:bg-teal-800 hover:scale-[1.02] active:scale-95 transition-all"
+                                disabled={loading}
+                                className="flex-1 py-4 rounded-full bg-primary text-white font-black text-lg shadow-lg shadow-primary/30 hover:bg-teal-800 hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50"
                             >
-                                Đăng tin ngay
+                                {loading ? 'Đang xử lý...' : 'Đăng tin ngay'}
                             </button>
                             <button className="px-8 py-4 rounded-full bg-secondary-container text-on-secondary-container font-bold hover:bg-secondary-container/80 transition-all">
                                 Xem trước mô phỏng

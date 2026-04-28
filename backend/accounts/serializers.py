@@ -67,7 +67,8 @@ class FreelancerProfileSerializer(serializers.ModelSerializer):
             'id', 'user', 'user_info', 'full_name', 'avatar', 
             'bio', 'cv_url', 'portfolio_url', 'ai_summary_report',
             'experience', 'education', 'first_name', 'last_name',
-            'professional_title', 'hourly_rate', 'location', 'skills', 'skill_list'
+            'professional_title', 'hourly_rate', 'location', 'skills', 'skill_list',
+            'experience_level'
         ]
 
     def get_skill_list(self, obj):

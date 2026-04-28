@@ -1,8 +1,8 @@
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from .models import Skill, Job, Application
-from .serializers import SkillSerializer, JobSerializer, ApplicationSerializer
+from .models import Skill, Job, Application, SavedJob
+from .serializers import SkillSerializer, JobSerializer, ApplicationSerializer, SavedJobSerializer
 
 # Import hàm dịch vụ từ file services.py cùng thư mục
 from .services import calculate_and_save_matching_score
@@ -17,14 +17,15 @@ class JobViewSet(viewsets.ModelViewSet):
     serializer_class = JobSerializer
 
     def perform_create(self, serializer):
-        # Tự động gán Client cho tin tuyển dụng mới bằng Profile của User đang đăng nhập
         from accounts.models import CompanyProfile
         from rest_framework.exceptions import ValidationError
         try:
             company = CompanyProfile.objects.get(user=self.request.user)
             serializer.save(client=company)
         except CompanyProfile.DoesNotExist:
-            raise ValidationError({"detail": "Chỉ tài khoản Nhà tuyển dụng mới có quyền đăng tin. Vui lòng cập nhật hồ sơ công ty."})
+            raise ValidationError({"detail": "Employer profile not found. Please update company profile."})
+        except Exception as e:
+            raise e
 
     # Kích hoạt API: POST /api/jobs/{id}/calculate_match/
     @action(detail=True, methods=['post'])
@@ -74,3 +75,13 @@ class ApplicationViewSet(viewsets.ModelViewSet):
             "message": f"Cập nhật trạng thái thành công: {new_status}",
             "status": new_status
         }, status=status.HTTP_200_OK)
+
+class SavedJobViewSet(viewsets.ModelViewSet):
+    queryset = SavedJob.objects.all()
+    serializer_class = SavedJobSerializer
+
+    def get_queryset(self):
+        freelancer_id = self.request.query_params.get('freelancer_id')
+        if freelancer_id:
+            return self.queryset.filter(freelancer_id=freelancer_id)
+        return self.queryset

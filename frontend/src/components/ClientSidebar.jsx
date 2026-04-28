@@ -9,6 +9,7 @@ function ClientSidebar({ companyName, handleLogout }) {
         { name: 'Dashboard', icon: 'dashboard', path: '/client' },
         { name: 'Post a Job', icon: 'add_circle', path: '/post-job' },
         { name: 'My Jobs', icon: 'work', path: '/my-jobs' },
+        { name: 'Messages', icon: 'chat', path: '/chat' },
         { name: 'Company Profile', icon: 'domain', path: '/company' },
         { name: 'Talent Pool', icon: 'group', path: '#' },
         { name: 'AI Chat', icon: 'smart_toy', path: '/ai-chat' },

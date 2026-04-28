@@ -61,9 +61,17 @@ const PublicFreelancerProfile = () => {
                                     <h1 className="text-4xl font-black text-slate-900 mb-1">{profile.full_name}</h1>
                                     <p className="text-xl font-bold text-teal-600 uppercase tracking-wide">{profile.professional_title || 'Chuyên gia Freelance'}</p>
                                 </div>
-                                <div className="bg-teal-50 px-6 py-3 rounded-2xl border border-teal-100 flex items-center gap-2">
-                                    <span className="material-symbols-outlined text-teal-600">payments</span>
-                                    <span className="text-2xl font-black text-teal-900">{profile.hourly_rate || '30'} $/hr</span>
+                                <div className="flex flex-col gap-2">
+                                    <div className="bg-teal-50 px-6 py-3 rounded-2xl border border-teal-100 flex items-center gap-2">
+                                        <span className="material-symbols-outlined text-teal-600">payments</span>
+                                        <span className="text-xl font-black text-teal-900">{Number(profile.hourly_rate || 0).toLocaleString('vi-VN')} VNĐ/giờ</span>
+                                    </div>
+                                    <button 
+                                        onClick={() => navigate(`/chat?user_id=${profile.user}`)}
+                                        className="w-full py-3 bg-slate-900 text-white font-bold rounded-2xl flex items-center justify-center gap-2 hover:bg-slate-800 transition-colors shadow-lg"
+                                    >
+                                        <span className="material-symbols-outlined text-sm">chat</span> Nhắn tin
+                                    </button>
                                 </div>
                             </div>
                             <div className="flex flex-wrap items-center justify-center md:justify-start gap-6 text-slate-500 font-semibold">

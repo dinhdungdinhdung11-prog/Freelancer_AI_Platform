@@ -106,7 +106,7 @@ def get_ai_chat_response(user, user_message):
         return {"status": "success", "ai_response": ai_reply}
         
     except Exception as e:
-        print("====== LỖI AI GEMINI CHÍNH XÁC LÀ: ======")
+        print("====== AI GEMINI ERROR DETAIL: ======")
         print(str(e))
         print("=========================================")
         return {"status": "error", "message": str(e)}

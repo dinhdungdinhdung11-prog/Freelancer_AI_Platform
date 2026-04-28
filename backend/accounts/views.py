@@ -12,12 +12,8 @@ from .models import User
 # Import hàm AI từ service
 from ai_engine.services import process_cv_with_ai, generate_bio_with_ai, suggest_skills_with_ai
 
+import requests
 import uuid
-import urllib.request
-import urllib.error
-import json
-from google.oauth2 import id_token
-from google.auth.transport import requests as google_requests
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -33,18 +29,22 @@ class GoogleLoginView(APIView):
             return Response({'error': 'No token provided'}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
-            # Frontend gửi lên Access Token, thay vì kiểm tra ID Token ta sẽ gọi API của Google
-            req = urllib.request.Request('https://www.googleapis.com/oauth2/v3/userinfo')
-            req.add_header('Authorization', f'Bearer {token}')
+            # Gọi API Google UserInfo bằng requests (tin cậy hơn urllib)
+            response = requests.get(
+                'https://www.googleapis.com/oauth2/v3/userinfo',
+                headers={'Authorization': f'Bearer {token}'},
+                timeout=10
+            )
             
-            with urllib.request.urlopen(req) as response:
-                user_info = json.loads(response.read().decode())
+            if not response.ok:
+                return Response({'error': 'Xác thực Google thất bại hoặc Token không hợp lệ.'}, status=status.HTTP_400_BAD_REQUEST)
                 
+            user_info = response.json()
             email = user_info.get('email')
             full_name = user_info.get('name', '')
             
             if not email:
-                return Response({'error': 'Cannot retrieve email from Google'}, status=status.HTTP_400_BAD_REQUEST)
+                return Response({'error': 'Không thể lấy email từ Google.'}, status=status.HTTP_400_BAD_REQUEST)
             
             email = email.lower()
 
@@ -54,12 +54,12 @@ class GoogleLoginView(APIView):
             if action == 'register':
                 if user:
                     return Response({'error': 'Email này đã tồn tại. Vui lòng chuyển sang trang Đăng nhập.'}, status=status.HTTP_400_BAD_REQUEST)
-                # Tạo user mới nếu chưa tồn tại
+                
+                # Tạo user mới
                 base_username = email.split('@')[0]
                 random_suffix = str(uuid.uuid4())[:6]
                 username = f"{base_username}_{random_suffix}"
                 
-                # Đảm bảo role là text hợp lệ
                 role_upper = role_param.upper()
                 if role_upper not in [User.Role.FREELANCER, User.Role.CLIENT]:
                     role_upper = User.Role.FREELANCER
@@ -69,25 +69,27 @@ class GoogleLoginView(APIView):
                     email=email,
                     role=role_upper
                 )
-                user.set_unusable_password()  # Không dùng password vì là social login
+                user.set_unusable_password()
                 user.save()
                 
-                # Tạo profile tương ứng với role (logic copy từ serializer)
                 if role_upper == User.Role.FREELANCER:
-                    FreelancerProfile.objects.create(
-                        user=user,
-                        full_name=full_name
-                    )
+                    FreelancerProfile.objects.create(user=user, full_name=full_name)
                 elif role_upper == User.Role.CLIENT:
-                    CompanyProfile.objects.create(
-                        user=user,
-                        company_name=full_name
-                    )
+                    CompanyProfile.objects.create(user=user, company_name=full_name)
+                    
             elif action == 'login':
                 if not user:
                     return Response({'error': 'Tài khoản chưa tồn tại. Vui lòng đăng ký trước.'}, status=status.HTTP_400_BAD_REQUEST)
+                
+                # Kiểm tra vai trò của người dùng có khớp với vai trò đang chọn không
+                role_upper = role_param.upper()
+                if user.role != role_upper:
+                    actual_role = "Freelancer" if user.role == "FREELANCER" else "Client"
+                    return Response({
+                        'error': f'Tài khoản này đã được đăng ký với vai trò {actual_role}. Vui lòng chọn đúng vai trò để đăng nhập.'
+                    }, status=status.HTTP_403_FORBIDDEN)
 
-            # Tạo JWT Token cho tài khoản này
+            # Tạo JWT Token
             refresh = RefreshToken.for_user(user)
 
             return Response({
@@ -101,9 +103,8 @@ class GoogleLoginView(APIView):
                 }
             }, status=status.HTTP_200_OK)
 
-        except urllib.error.HTTPError as e:
-            # Invalid token
-            return Response({'error': 'Invalid Google token'}, status=status.HTTP_400_BAD_REQUEST)
+        except requests.exceptions.RequestException as e:
+            return Response({'error': f'Lỗi kết nối tới Google: {str(e)}'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         except Exception as e:
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 

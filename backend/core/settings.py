@@ -42,7 +42,9 @@ INSTALLED_APPS = [
     'accounts',
     'jobs',
     'ai_engine',
-    'notifications'
+    'notifications',
+    'interactions',
+    'chat'
 ]
 
 MIDDLEWARE = [
