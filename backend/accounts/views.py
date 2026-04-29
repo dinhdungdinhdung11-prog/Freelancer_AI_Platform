@@ -1,4 +1,4 @@
-from rest_framework import viewsets, status, generics
+from rest_framework import viewsets, status, generics, permissions
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -8,6 +8,7 @@ from .serializers import FreelancerProfileSerializer, CompanyProfileSerializer, 
 from rest_framework_simplejwt.views import TokenObtainPairView
 from .serializers import CustomTokenObtainPairSerializer
 from .models import User
+from .permissions import IsOwnerOrReadOnly
 
 # Import hàm AI từ service
 from ai_engine.services import process_cv_with_ai, generate_bio_with_ai, suggest_skills_with_ai
@@ -37,7 +38,13 @@ class GoogleLoginView(APIView):
             )
             
             if not response.ok:
-                return Response({'error': 'Xác thực Google thất bại hoặc Token không hợp lệ.'}, status=status.HTTP_400_BAD_REQUEST)
+                error_detail = response.json() if response.content else "No response body"
+                print(f"--- GOOGLE AUTH ERROR: {response.status_code} ---")
+                print(error_detail)
+                return Response({
+                    'error': 'Xác thực với Google thất bại.',
+                    'detail': error_detail
+                }, status=status.HTTP_401_UNAUTHORIZED)
                 
             user_info = response.json()
             email = user_info.get('email')
@@ -111,11 +118,16 @@ class GoogleLoginView(APIView):
 class FreelancerProfileViewSet(viewsets.ModelViewSet):
     queryset = FreelancerProfile.objects.all()
     serializer_class = FreelancerProfileSerializer
+    permission_classes = [permissions.IsAuthenticatedOrReadOnly, IsOwnerOrReadOnly]
 
     # API Custom: /api/freelancers/{id}/extract_cv/
     @action(detail=True, methods=['post'])
     def extract_cv(self, request, pk=None):
         profile = self.get_object()
+        
+        # Kiểm tra quyền: Chỉ chủ sở hữu mới được extract CV của chính mình
+        if profile.user != request.user:
+            return Response({"error": "Bạn không có quyền thực hiện hành động này."}, status=status.HTTP_403_FORBIDDEN)
         
         if not profile.cv_url:
             return Response({"error": "Chưa có CV để phân tích"}, status=status.HTTP_400_BAD_REQUEST)
@@ -138,6 +150,8 @@ class FreelancerProfileViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def generate_bio(self, request, pk=None):
         profile = self.get_object()
+        if profile.user != request.user:
+            return Response({"error": "Unauthorized"}, status=status.HTTP_403_FORBIDDEN)
         result = generate_bio_with_ai(profile)
         if result.get("status") == "success":
             return Response(result, status=status.HTTP_200_OK)
@@ -146,6 +160,8 @@ class FreelancerProfileViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def suggest_skills(self, request, pk=None):
         profile = self.get_object()
+        if profile.user != request.user:
+            return Response({"error": "Unauthorized"}, status=status.HTTP_403_FORBIDDEN)
         result = suggest_skills_with_ai(profile)
         if result.get("status") == "success":
             return Response(result, status=status.HTTP_200_OK)
@@ -154,6 +170,7 @@ class FreelancerProfileViewSet(viewsets.ModelViewSet):
 class CompanyProfileViewSet(viewsets.ModelViewSet):
     queryset = CompanyProfile.objects.all()
     serializer_class = CompanyProfileSerializer
+    permission_classes = [permissions.IsAuthenticatedOrReadOnly, IsOwnerOrReadOnly]
     
 class CustomTokenObtainPairView(TokenObtainPairView):
     serializer_class = CustomTokenObtainPairSerializer

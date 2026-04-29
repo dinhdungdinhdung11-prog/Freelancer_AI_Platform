@@ -33,7 +33,8 @@ const ChatPage = () => {
             if (existing) {
                 setSelectedUser({
                     id: existing.other_user_id,
-                    name: existing.other_user_name
+                    name: existing.other_user_name,
+                    avatar: existing.other_user_avatar
                 });
             } else {
                 // Nếu chưa có hội thoại, cần lấy tên user từ API freelancers hoặc companies
@@ -151,11 +152,19 @@ const ChatPage = () => {
                             conversations.map(convo => (
                                 <div 
                                     key={convo.other_user_id}
-                                    onClick={() => setSelectedUser({ id: convo.other_user_id, name: convo.other_user_name })}
+                                    onClick={() => setSelectedUser({ 
+                                        id: convo.other_user_id, 
+                                        name: convo.other_user_name,
+                                        avatar: convo.other_user_avatar 
+                                    })}
                                     className={`p-4 flex items-center gap-4 cursor-pointer hover:bg-slate-50 transition-all border-l-4 ${selectedUser?.id === convo.other_user_id ? 'bg-emerald-50/50 border-emerald-500' : 'border-transparent'}`}
                                 >
                                     <div className="relative">
-                                        <img src={`https://ui-avatars.com/api/?name=${convo.other_user_name}&background=random`} alt="Avatar" className="w-12 h-12 rounded-full object-cover shadow-sm" />
+                                        <img 
+                                            src={convo.other_user_avatar || `https://ui-avatars.com/api/?name=${convo.other_user_name}&background=random`} 
+                                            alt="Avatar" 
+                                            className="w-12 h-12 rounded-full object-cover shadow-sm border border-slate-100" 
+                                        />
                                         {convo.unread_count > 0 && (
                                             <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-[10px] font-bold w-5 h-5 flex items-center justify-center rounded-full border-2 border-white">
                                                 {convo.unread_count}
@@ -184,7 +193,11 @@ const ChatPage = () => {
                             {/* Chat Header */}
                             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-white">
                                 <div className="flex items-center gap-3">
-                                    <img src={`https://ui-avatars.com/api/?name=${selectedUser.name}&background=random`} alt="Avatar" className="w-10 h-10 rounded-full" />
+                                    <img 
+                                        src={selectedUser.avatar || `https://ui-avatars.com/api/?name=${selectedUser.name}&background=random`} 
+                                        alt="Avatar" 
+                                        className="w-10 h-10 rounded-full object-cover border border-slate-100" 
+                                    />
                                     <div>
                                         <h2 className="font-bold text-slate-800 leading-tight">{selectedUser.name}</h2>
                                         <div className="flex items-center gap-1.5">

@@ -173,4 +173,50 @@ def suggest_skills_with_ai(profile):
             
         return {"status": "success", "skills": skills[:5]}
     except Exception as e:
-        return {"status": "error", "message": str(e)}
+        return {"status": "error", "message": str(e)}
+
+def analyze_cv_strengths_weaknesses(freelancer_profile_id, cv_absolute_path):
+    """
+    Hàm đọc CV và phân tích điểm mạnh, điểm yếu, và lời khuyên sự nghiệp.
+    Sử dụng Gemini 2.5 Flash để xử lý tài liệu.
+    """
+    system_instruction = """
+    Bạn là chuyên gia tư vấn sự nghiệp (Career Coach) cao cấp và chuyên gia HR. 
+    Hãy đọc kỹ nội dung trong file CV/Hồ sơ đính kèm và thực hiện phân tích chuyên sâu.
+    
+    Yêu cầu cấu trúc phản hồi:
+    1. 🌟 **Tóm tắt chuyên môn**: (2-3 câu tổng quan nhất về ứng viên).
+    2. 💪 **Điểm mạnh nổi bật**: (Liệt kê 3-4 điểm mạnh về kỹ năng cứng, mềm hoặc kinh nghiệm dự án).
+    3. 🎯 **Điểm cần cải thiện**: (Những kỹ năng còn thiếu hoặc cách trình bày CV chưa tối ưu).
+    4. 🚀 **Lộ trình phát triển (Action Plan)**: (Gợi ý các công nghệ nên học thêm hoặc các chứng chỉ nên lấy).
+    
+    Lưu ý quan trọng:
+    - Trình bày bằng tiếng Việt.
+    - Ngôn ngữ chuyên nghiệp, mang tính xây dựng và khích lệ.
+    - Sử dụng định dạng Markdown (Emoji, Bullet points, Bold) để nội dung dễ đọc và đẹp mắt.
+    - Tuyệt đối không trả về JSON, hãy trả về văn bản Markdown thuần.
+    """
+    
+    cv_file_uploaded = None
+    try:
+        # 1. Tải file lên Gemini
+        cv_file_uploaded = client.files.upload(file=cv_absolute_path)
+        
+        # 2. Gọi AI phân tích
+        response = client.models.generate_content(
+            model="gemini-flash-latest", 
+            contents=[cv_file_uploaded, system_instruction]
+        )
+        
+        analysis_text = response.text
+        return {"status": "success", "analysis": analysis_text}
+
+    except Exception as e:
+        return {"status": "error", "message": f"Lỗi AI: {str(e)}"}
+    finally:
+        # 3. Dọn dẹp file
+        if cv_file_uploaded:
+            try:
+                client.files.delete(name=cv_file_uploaded.name)
+            except Exception:
+                pass

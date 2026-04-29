@@ -13,7 +13,7 @@ def get_level_value(level_str):
     }
     return levels.get(level_str.lower(), 2) # Mặc định là Fresher nếu không khớp
 
-def calculate_and_save_matching_score(freelancer_id, job_id):
+def calculate_and_save_matching_score(freelancer_id, job_id, save_application=True):
     """
     Tính toán Matching Score theo hệ trọng số:
     1. Kỹ năng (70%): (Tổng trọng số khớp / Tổng trọng số JD) * 70
@@ -77,11 +77,12 @@ def calculate_and_save_matching_score(freelancer_id, job_id):
     final_score = round(skill_score + exp_score, 0) # Làm tròn số nguyên như yêu cầu (65, 66, 62)
     if final_score > 100: final_score = 100
     
-    # Lưu kết quả
-    Application.objects.update_or_create(
-        job=job,
-        freelancer=freelancer,
-        defaults={'matching_score': final_score}
-    )
+    # Lưu kết quả nếu được yêu cầu
+    if save_application:
+        Application.objects.update_or_create(
+            job=job,
+            freelancer=freelancer,
+            defaults={'matching_score': final_score}
+        )
 
     return final_score

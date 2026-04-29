@@ -48,6 +48,9 @@ class Application(models.Model):
     status = models.CharField(max_length=20, default='Pending')
     matching_score = models.FloatField(default=0.0)
 
+    class Meta:
+        unique_together = ('job', 'freelancer')
+
 class SavedJob(models.Model):
     freelancer = models.ForeignKey('accounts.FreelancerProfile', on_delete=models.CASCADE, related_name='saved_jobs')
     job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name='saved_by')

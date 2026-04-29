@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import ReviewModal from '../components/ReviewModal';
+import FreelancerSidebar from '../components/FreelancerSidebar';
 import api from '../api';
 
 function FreelancerDashboard() {
@@ -30,6 +31,7 @@ function FreelancerDashboard() {
     const [applications, setApplications] = useState([]);
     const [notifications, setNotifications] = useState([]);
     const [companies, setCompanies] = useState([]); // THÊM STATE
+    const [wallet, setWallet] = useState(null); // THÊM STATE WALLET
     const [loading, setLoading] = useState(true);
 
     const [reviewModal, setReviewModal] = useState({
@@ -52,12 +54,13 @@ function FreelancerDashboard() {
                     api.get('jobs/'),
                     api.get('applications/').catch(() => ({ data: { results: [] } })),
                     api.get('notifications/').catch(() => ({ data: { results: [] } })),
-                    api.get('companies/').catch(() => ({ data: { results: [] } }))
+                    api.get('companies/').catch(() => ({ data: { results: [] } })),
+                    api.get('payments/wallet/').catch(() => ({ data: null }))
                 ]);
 
                 const allProfiles = profileRes.data.results || profileRes.data;
                 const myProfile = allProfiles.find(p => String(p.user) === String(userId));
-                
+
                 if (myProfile) {
                     setProfile(myProfile);
                 }
@@ -66,6 +69,7 @@ function FreelancerDashboard() {
                 setApplications(appsRes.data.results || appsRes.data || []);
                 setNotifications(notifRes.data.results || notifRes.data || []);
                 setCompanies(companiesRes.data.results || companiesRes.data || []);
+                setWallet(walletRes.data);
             } catch (error) {
                 console.error("❌ Lỗi khi tải dữ liệu Dashboard:", error);
             } finally {
@@ -81,46 +85,39 @@ function FreelancerDashboard() {
     // Dynamic computations for UI
     const myApplications = profile ? applications.filter(a => String(a.freelancer) === String(profile.id)) : [];
     const jobsApplied = myApplications.length;
-    const avgMatch = jobsApplied > 0 
-        ? Math.round(myApplications.reduce((acc, curr) => acc + (curr.matching_score || 0), 0) / jobsApplied) 
-        : (profile?.ai_score || 82);
-    
+    const avgMatch = jobsApplied > 0
+        ? Math.round(myApplications.reduce((acc, curr) => acc + (curr.matching_score || 0), 0) / jobsApplied)
+        : 0;
+
     // Filter jobs that haven't been applied to yet and limit to top 3
     const appliedJobIds = new Set(myApplications.map(a => a.job));
     const recommendedJobs = jobs.filter(j => !appliedJobIds.has(j.id)).slice(0, 3);
-    
-    const skillsImproved = (profile?.experience?.length || 0) + (profile?.education?.length || 0);
+
+    const skillsImproved = (profile?.work_experiences?.length || 0) + (profile?.educations?.length || 0) + (profile?.skill_list?.length || 0);
 
     const getLevelValue = (levelStr) => {
         const levels = { 'intern': 1, 'fresher': 2, 'junior': 3, 'senior': 4, 'leader': 5, 'manager': 6 };
         return levels[levelStr?.toLowerCase()] || 2;
     };
 
-    const calculateMatchingScore = (job) => {
-        if (!profile) return 85;
-        const jobReqs = job.requirements || job.jobrequirement_set || [];
-        let skillScore = 70;
-        if (jobReqs.length > 0) {
-            const mySkills = (profile.skill_list || []).map(s => s.toLowerCase());
-            let tW = 0, mW = 0;
-            jobReqs.forEach(req => {
-                const w = req.weight || 2;
-                tW += w;
-                const sN = (typeof req.skill === 'object' ? req.skill.name : req.skill).toLowerCase();
-                if (mySkills.some(ms => ms.includes(sN) || sN.includes(ms))) mW += w;
-            });
-            skillScore = (mW / tW) * 70;
+    const handleApply = async (jobId) => {
+        try {
+            const profileId = profile?.id;
+            if (!profileId) {
+                alert("Vui lòng cập nhật hồ sơ trước khi ứng tuyển.");
+                return;
+            }
+            const res = await api.post(`jobs/${jobId}/calculate_match/`, { freelancer_id: profileId });
+            alert(res.data.message || "Ứng tuyển thành công!");
+            fetchDashboardData(); // Tải lại dữ liệu để cập nhật danh sách và stats
+        } catch (error) {
+            console.error("Error applying:", error);
+            alert(error.response?.data?.error || "Có lỗi khi ứng tuyển.");
         }
-        const jdMin = Math.min(...(job.experience_level || 'Junior').split(',').map(l => getLevelValue(l.trim())));
-        const flVal = getLevelValue(profile.experience_level || 'Intern');
-        let expScore = 0;
-        if ((jdMin - flVal) <= 0) expScore = 30;
-        else if ((jdMin - flVal) === 1) expScore = 15;
-        return Math.round(skillScore + expScore);
     };
 
     // Tính toán vòng cung cho AI Overall Score
-    const overallScore = profile?.ai_score || 87;
+    const overallScore = profile?.ai_score || 0;
     const calculateDashOffset = (score) => {
         const circumference = 552.9; // 2 * pi * r (với r=88)
         return circumference - (circumference * score) / 100;
@@ -136,7 +133,7 @@ function FreelancerDashboard() {
                     <div className="hidden md:flex ml-8 gap-6"></div>
                 </div>
                 <div className="flex items-center gap-4">
-                    <button 
+                    <button
                         onClick={() => navigate('/notifications')}
                         className="p-2 text-slate-500 hover:bg-teal-50/50 rounded-full transition-colors active:scale-95 duration-200 relative"
                     >
@@ -150,8 +147,8 @@ function FreelancerDashboard() {
                     </button>
                     <div className="h-8 w-[1px] bg-outline-variant/30 mx-2"></div>
                     <span className="text-sm font-medium tracking-tight text-teal-600">
-                        {profile?.user_info?.last_name || profile?.user_info?.first_name 
-                            ? `${profile.user_info.last_name || ''} ${profile.user_info.first_name || ''}`.trim() 
+                        {profile?.user_info?.last_name || profile?.user_info?.first_name
+                            ? `${profile.user_info.last_name || ''} ${profile.user_info.first_name || ''}`.trim()
                             : profile?.full_name || 'Freelancer'}
                     </span>
                     <img
@@ -163,67 +160,7 @@ function FreelancerDashboard() {
             </nav>
 
             {/* SideNavBar */}
-            <aside className="h-screen w-64 fixed left-0 top-0 overflow-y-auto bg-slate-50 flex flex-col pt-20 pb-6 z-40 hidden md:flex border-r border-slate-200/50">
-                <div className="px-6 mb-8">
-                    <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 bg-primary-container rounded-xl flex items-center justify-center">
-                            <span className="material-symbols-outlined text-on-primary-container">psychology</span>
-                        </div>
-                        <div>
-                            <h2 className="text-sm font-bold tracking-tight text-on-surface">FreelanceAI</h2>
-                            <p className="text-[10px] text-on-surface-variant font-semibold uppercase tracking-wider">AI-Powered Workspace</p>
-                        </div>
-                    </div>
-                </div>
-                <nav className="flex-1 space-y-1">
-                    <Link className="flex items-center gap-3 px-6 py-3 text-slate-500 hover:bg-slate-200/50 transition-all duration-300 ease-in-out" to="/freelancer">
-                        <span className="material-symbols-outlined">dashboard</span>
-                        <span className="text-sm font-semibold">Dashboard</span>
-                    </Link>
-                    <a className="flex items-center gap-3 px-6 py-3 text-slate-500 hover:bg-slate-200/50 transition-all duration-300 ease-in-out" href="#">
-                        <span className="material-symbols-outlined">psychology</span>
-                        <span className="text-sm font-semibold">My AI Skills</span>
-                    </a>
-                    <Link className="flex items-center gap-3 px-6 py-3 text-slate-500 hover:bg-slate-200/50 transition-all duration-300 ease-in-out" to="/find-jobs">
-                        <span className="material-symbols-outlined">search</span>
-                        <span className="text-sm font-semibold">Find Jobs</span>
-                    </Link>
-                    <a className="flex items-center gap-3 px-6 py-3 text-slate-500 hover:bg-slate-200/50 transition-all duration-300 ease-in-out" href="#">
-                        <span className="material-symbols-outlined">description</span>
-                        <span className="text-sm font-semibold">Applications</span>
-                    </a>
-                    <Link className="flex items-center gap-3 px-6 py-3 text-slate-500 hover:bg-slate-200/50 transition-all duration-300 ease-in-out" to="/chat">
-                        <span className="material-symbols-outlined">chat</span>
-                        <span className="text-sm font-semibold">Messages</span>
-                    </Link>
-                    <a className="flex items-center gap-3 px-6 py-3 text-slate-500 hover:bg-slate-200/50 transition-all duration-300 ease-in-out" href="#">
-                        <span className="material-symbols-outlined">school</span>
-                        <span className="text-sm font-semibold">Learning</span>
-                    </a>
-                    <Link className="flex items-center gap-3 px-6 py-3 text-slate-500 hover:bg-slate-200/50 transition-all duration-300 ease-in-out" to="/ai-chat">
-                        <span className="material-symbols-outlined">smart_toy</span>
-                        <span className="text-sm font-semibold">AI Chat</span>
-                    </Link>
-                    <Link className="flex items-center gap-3 px-6 py-3 text-slate-500 hover:bg-slate-200/50 transition-all duration-300 ease-in-out" to="/profile">
-                        <span className="material-symbols-outlined">account_circle</span>
-                        <span className="text-sm font-semibold">Profile</span>
-                    </Link>
-                </nav>
-                <div className="px-6 mt-auto pt-6 border-t border-outline-variant/10 space-y-1">
-                    <a className="flex items-center gap-3 px-4 py-3 text-slate-500 hover:bg-slate-200/50 rounded-lg" href="#">
-                        <span className="material-symbols-outlined">settings</span>
-                        <span className="text-sm font-semibold">Settings</span>
-                    </a>
-                    <a
-                        href="#"
-                        onClick={handleLogout}
-                        className="flex items-center gap-3 px-4 py-3 text-error hover:bg-error-container/20 rounded-lg"
-                    >
-                        <span className="material-symbols-outlined">logout</span>
-                        <span className="text-sm font-semibold">Logout</span>
-                    </a>
-                </div>
-            </aside>
+            <FreelancerSidebar profile={profile} username={username} handleLogout={handleLogout} />
 
             {/* Main Content Canvas */}
             <main className="md:ml-64 pt-24 px-8 pb-12">
@@ -275,6 +212,19 @@ function FreelancerDashboard() {
                                     <div className="flex items-end gap-2">
                                         <p className="text-2xl font-black text-on-surface">{skillsImproved}</p>
                                         <span className="text-xs text-primary font-bold mb-1">Updated</span>
+                                    </div>
+                                </div>
+
+                                {/* Wallet Card */}
+                                <div className="bg-gradient-to-br from-teal-600 to-emerald-600 p-6 rounded-2xl shadow-lg cursor-pointer hover:scale-[1.02] transition-transform" onClick={() => navigate('/wallet')}>
+                                    <div className="flex justify-between items-start mb-4">
+                                        <p className="text-[10px] font-black text-black/70 uppercase tracking-widest">My Wallet</p>
+                                        <span className="material-symbols-outlined text-black text-sm">account_balance_wallet</span>
+                                    </div>
+                                    <p className="text-2xl font-black text-black">${parseFloat(wallet?.balance || 0).toFixed(2)}</p>
+                                    <div className="mt-4 flex items-center justify-between">
+                                        <span className="text-[10px] font-bold text-black/80">{wallet?.ai_credits || 0} AI Credits</span>
+                                        <span className="text-[10px] font-bold text-black bg-white/20 px-2 py-0.5 rounded">View Details</span>
                                     </div>
                                 </div>
                             </div>
@@ -352,7 +302,7 @@ function FreelancerDashboard() {
 
                                 {/* MAP DỮ LIỆU JOB TỪ DATABASE VỚI ĐÚNG UI THIẾT KẾ CỦA CARD 1 */}
                                 {recommendedJobs.length > 0 ? recommendedJobs.map((job) => {
-                                    const mScore = calculateMatchingScore(job);
+                                    const mScore = job.matching_score || 0;
                                     return (
                                         <div key={job.id} className="bg-surface-container-lowest p-6 rounded-lg shadow-sm hover:shadow-md transition-shadow group">
                                             <div className="flex justify-between items-start mb-4">
@@ -360,25 +310,37 @@ function FreelancerDashboard() {
                                                     <h4 className="font-bold text-on-surface group-hover:text-primary transition-colors line-clamp-1">{job.title}</h4>
                                                     <p className="text-xs text-on-surface-variant font-medium mt-1">Ngân sách: {Number(job.budget).toLocaleString('vi-VN')} VNĐ</p>
                                                 </div>
-                                                <div className={`px-2.5 py-1 rounded-full text-[10px] font-black tracking-tighter ${
-                                                    mScore >= 80 ? 'bg-emerald-500 text-white' : 
-                                                    mScore >= 50 ? 'bg-amber-100 text-amber-700' : 
-                                                    'bg-rose-100 text-rose-700'
-                                                }`}>
+                                                <div className={`px-2.5 py-1 rounded-full text-[10px] font-black tracking-tighter ${mScore >= 80 ? 'bg-emerald-500 text-white' :
+                                                    mScore >= 50 ? 'bg-amber-100 text-amber-700' :
+                                                        'bg-rose-100 text-rose-700'
+                                                    }`}>
                                                     {mScore}% Match
                                                 </div>
                                             </div>
-                                        <div className="flex items-center gap-4 mb-6">
-                                            <div className="flex items-center gap-1 text-on-surface-variant">
-                                                <span className="material-symbols-outlined text-sm">payments</span>
-                                                <span className="text-xs font-bold">Thỏa thuận</span>
+                                            <div className="flex items-center gap-4 mb-6">
+                                                <div className="flex items-center gap-1 text-on-surface-variant">
+                                                    <span className="material-symbols-outlined text-sm">payments</span>
+                                                    <span className="text-xs font-bold">Thỏa thuận</span>
+                                                </div>
+                                                <div className="flex items-center gap-1 text-on-surface-variant">
+                                                    <span className="material-symbols-outlined text-sm">schedule</span>
+                                                    <span className="text-xs font-bold">Dự án mới</span>
+                                                </div>
                                             </div>
-                                            <div className="flex items-center gap-1 text-on-surface-variant">
-                                                <span className="material-symbols-outlined text-sm">schedule</span>
-                                                <span className="text-xs font-bold">Dự án mới</span>
+                                            <div className="flex items-center gap-3">
+                                                <button
+                                                    onClick={() => handleApply(job.id)}
+                                                    className="flex-1 py-3 bg-gradient-to-r from-primary to-primary-container text-white font-bold text-sm rounded-full active:scale-95 transition-transform"
+                                                >
+                                                    Apply Now
+                                                </button>
+                                                <button
+                                                    onClick={() => navigate(`/chat?user_id=${job.company?.user}`)}
+                                                    className="p-3 rounded-full border border-slate-100 text-slate-400 hover:text-primary hover:bg-primary/5 transition-all active:scale-95"
+                                                >
+                                                    <span className="material-symbols-outlined text-lg">chat</span>
+                                                </button>
                                             </div>
-                                        </div>
-                                        <button className="w-full py-3 bg-gradient-to-r from-primary to-primary-container text-white font-bold text-sm rounded-full active:scale-95 transition-transform">Apply Now</button>
                                         </div>
                                     );
                                 }) : (
@@ -471,7 +433,7 @@ function FreelancerDashboard() {
                                                         <h4 className="font-bold text-slate-800 truncate">{companyObj?.company_name || 'Client'}</h4>
                                                         <p className="text-xs text-slate-500 truncate">Dự án: {jobObj?.title}</p>
                                                     </div>
-                                                    <button 
+                                                    <button
                                                         onClick={() => setReviewModal({
                                                             isOpen: true,
                                                             job: jobObj,
@@ -496,13 +458,15 @@ function FreelancerDashboard() {
             </main>
 
             {/* FAB Action Button */}
-            {/* FAB Action Button */}
-            <button className="fixed bottom-8 right-8 w-14 h-14 bg-primary text-white rounded-full shadow-2xl flex items-center justify-center hover:scale-110 active:scale-95 transition-all z-50">
+            <button
+                onClick={() => navigate('/ai-chat')}
+                className="fixed bottom-8 right-8 w-14 h-14 bg-primary text-white rounded-full shadow-2xl flex items-center justify-center hover:scale-110 active:scale-95 transition-all z-50"
+            >
                 <span className="material-symbols-outlined">smart_toy</span>
             </button>
 
             {/* Review Modal */}
-            <ReviewModal 
+            <ReviewModal
                 isOpen={reviewModal.isOpen}
                 onClose={() => setReviewModal({ ...reviewModal, isOpen: false })}
                 job={reviewModal.job}

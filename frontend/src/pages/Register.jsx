@@ -1,10 +1,16 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useGoogleLogin } from '@react-oauth/google';
 import api from '../api';
 
 function Register() {
-    const [role, setRole] = useState('freelancer');
+    const [role, _setRole] = useState('freelancer');
+    const roleRef = useRef('freelancer');
+    
+    const setRole = (newRole) => {
+        roleRef.current = newRole;
+        _setRole(newRole);
+    };
     const [fullname, setFullname] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -22,7 +28,7 @@ function Register() {
             try {
                 const res = await api.post('auth/google/', {
                     token: tokenResponse.access_token,
-                    role: role.toUpperCase(),
+                    role: roleRef.current.toUpperCase(),
                     client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID,
                     action: 'register'
                 });
@@ -36,18 +42,18 @@ function Register() {
 
                 const safeRole = userRole ? String(userRole).toLowerCase() : '';
 
-                if (safeRole && safeRole !== role.toLowerCase()) {
+                if (safeRole && safeRole !== roleRef.current.toLowerCase()) {
                     setErrorMsg(`Email này đã được dùng cho tài khoản ${safeRole === 'freelancer' ? 'Freelancer' : 'Client'}. Không thể đăng ký thêm vai trò khác bằng cùng email!`);
                     setLoading(false);
                     return;
                 }
 
                 localStorage.setItem('access_token', access || res.data.access);
-                localStorage.setItem('user_role', safeRole || role.toLowerCase());
+                localStorage.setItem('user_role', safeRole || roleRef.current.toLowerCase());
                 localStorage.setItem('username', responseUsername || '');
                 if (user_id) localStorage.setItem('user_id', user_id);
 
-                if (safeRole === 'freelancer' || (!safeRole && role.toLowerCase() === 'freelancer')) {
+                if (safeRole === 'freelancer' || (!safeRole && roleRef.current.toLowerCase() === 'freelancer')) {
                     navigate('/freelancer', { replace: true });
                 } else {
                     navigate('/client', { replace: true });

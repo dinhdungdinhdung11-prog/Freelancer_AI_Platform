@@ -1,0 +1,35 @@
+import magic
+import os
+from django.core.exceptions import ValidationError
+
+def validate_file_signature(file_obj, allowed_mime_types, max_size_mb=5):
+    """
+    Kiểm tra chữ ký file (Magic Numbers) để xác thực loại file thực tế.
+    """
+    if not file_obj:
+        return
+
+    # 1. Kiểm tra kích thước file
+    if file_obj.size > max_size_mb * 1024 * 1024:
+        raise ValidationError(f"File quá lớn. Kích thước tối đa cho phép là {max_size_mb}MB.")
+
+    # 2. Đọc header của file (thường chỉ cần 2048 bytes đầu tiên)
+    file_content = file_obj.read(2048)
+    file_obj.seek(0) # Đưa con trỏ về đầu file để Django xử lý tiếp
+
+    if not file_content:
+        raise ValidationError("File rỗng hoặc không hợp lệ.")
+
+    # 3. Sử dụng python-magic để nhận diện MIME type
+    mime_type = magic.from_buffer(file_content, mime=True)
+
+    if mime_type not in allowed_mime_types:
+        raise ValidationError(f"Loại file không hợp lệ ({mime_type}). Chỉ chấp nhận: {', '.join(allowed_mime_types)}")
+
+def validate_cv_file(file_obj):
+    allowed = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']
+    validate_file_signature(file_obj, allowed, max_size_mb=10)
+
+def validate_image_file(file_obj):
+    allowed = ['image/jpeg', 'image/png', 'image/webp']
+    validate_file_signature(file_obj, allowed, max_size_mb=5)

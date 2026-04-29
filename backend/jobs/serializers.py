@@ -20,7 +20,8 @@ class JobRequirementSerializer(serializers.Serializer):
 class JobSerializer(serializers.ModelSerializer):
     company = CompanyProfileSerializer(source='client', read_only=True)
     requirements = JobRequirementSerializer(source='jobrequirement_set', many=True, required=False)
-    application_count = serializers.IntegerField(source='applications.count', read_only=True)
+    application_count = serializers.IntegerField(read_only=True, default=0)
+    matching_score = serializers.SerializerMethodField()
 
     class Meta:
         model = Job
@@ -28,9 +29,27 @@ class JobSerializer(serializers.ModelSerializer):
             'id', 'client', 'company', 'title', 'description', 
             'budget', 'created_at', 'is_active', 'requirements',
             'project_type', 'deadline', 'duration', 'location', 'category',
-            'experience_level', 'application_count'
+            'experience_level', 'application_count', 'matching_score'
         ]
         read_only_fields = ['client']
+
+    def get_matching_score(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user.is_authenticated:
+            return 0
+        
+        from accounts.models import FreelancerProfile
+        from .services import calculate_and_save_matching_score
+        
+        try:
+            profile = FreelancerProfile.objects.get(user=request.user)
+            # Chúng ta dùng hàm service đã có để tính toán
+            # Lần này chỉ tính (read-only), không tạo đơn ứng tuyển trong DB
+            return calculate_and_save_matching_score(profile.id, obj.id, save_application=False)
+        except FreelancerProfile.DoesNotExist:
+            return 0
+        except Exception:
+            return 0
 
     def create(self, validated_data):
         requirements_data = validated_data.pop('jobrequirement_set', [])

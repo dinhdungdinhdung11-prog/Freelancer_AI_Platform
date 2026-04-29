@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import ReactMarkdown from 'react-markdown';
 import api from '../api';
 import ClientSidebar from '../components/ClientSidebar';
+import FreelancerSidebar from '../components/FreelancerSidebar';
 
 function AIChat() {
     const navigate = useNavigate();
@@ -9,6 +11,8 @@ function AIChat() {
     const messagesEndRef = useRef(null);
 
     const [company, setCompany] = useState(null);
+    const [profile, setProfile] = useState(null);
+    const [role, setRole] = useState(localStorage.getItem('user_role') || 'client');
     const [loading, setLoading] = useState(true);
 
     // STATE QUẢN LÝ CHAT
@@ -40,14 +44,21 @@ function AIChat() {
         }
     };
 
-    // LẤY THÔNG TIN USER/COMPANY (Để hiển thị Avatar)
+    // LẤY THÔNG TIN USER (Company cho Client, Profile cho Freelancer)
     useEffect(() => {
-        const fetchCompany = async () => {
+        const fetchUserData = async () => {
             try {
-                const response = await api.get('companies/');
-                const allCompanies = response.data.results || response.data;
-                const currentCompany = allCompanies.find(c => String(c.user) === String(userId));
-                if (currentCompany) setCompany(currentCompany);
+                if (role === 'client') {
+                    const response = await api.get('companies/');
+                    const allCompanies = response.data.results || response.data;
+                    const currentCompany = allCompanies.find(c => String(c.user) === String(userId));
+                    if (currentCompany) setCompany(currentCompany);
+                } else {
+                    const response = await api.get('freelancers/');
+                    const allProfiles = response.data.results || response.data;
+                    const myProfile = allProfiles.find(p => String(p.user) === String(userId));
+                    if (myProfile) setProfile(myProfile);
+                }
             } catch (error) {
                 console.error("Lỗi khi tải dữ liệu:", error);
             } finally {
@@ -55,9 +66,9 @@ function AIChat() {
             }
         };
 
-        if (userId) fetchCompany();
+        if (userId) fetchUserData();
         else setLoading(false);
-    }, [userId]);
+    }, [userId, role]);
 
     // HÀM TẢI LỊCH SỬ CHAT TỪ DJANGO
     useEffect(() => {
@@ -112,10 +123,7 @@ function AIChat() {
         setIsTyping(true);
 
         try {
-            // GỌI API THỰC TẾ LÊN ĐƯỜNG DẪN VỪA TẠO
             const response = await api.post('ai-chat/', { user_message: text });
-
-            // Lấy câu trả lời từ Backend
             const newAiMessage = {
                 id: Date.now() + 1,
                 sender: 'ai',
@@ -125,6 +133,35 @@ function AIChat() {
         } catch (error) {
             console.error("Lỗi gửi tin nhắn:", error);
             const errorMessage = { id: Date.now() + 1, sender: 'ai', text: 'Xin lỗi, hệ thống AI đang quá tải. Vui lòng thử lại sau.' };
+            setMessages(prev => [...prev, errorMessage]);
+        } finally {
+            setIsTyping(false);
+        }
+    };
+
+    // HÀM PHÂN TÍCH CV (DÀNH RIÊNG CHO FREELANCER)
+    const handleAnalyzeCV = async () => {
+        if (role !== 'freelancer') {
+            alert("Chức năng này dành cho Freelancer.");
+            return;
+        }
+
+        const newUserMessage = { id: Date.now(), sender: 'user', text: "Hãy phân tích CV của tôi và cho tôi lời khuyên." };
+        setMessages(prev => [...prev, newUserMessage]);
+        setIsTyping(true);
+
+        try {
+            const response = await api.post('ai-analyze-cv/');
+            const newAiMessage = {
+                id: Date.now() + 1,
+                sender: 'ai',
+                text: response.data.analysis
+            };
+            setMessages(prev => [...prev, newAiMessage]);
+        } catch (error) {
+            console.error("Lỗi phân tích CV:", error);
+            const msg = error.response?.data?.error || "Có lỗi xảy ra khi đọc CV của bạn.";
+            const errorMessage = { id: Date.now() + 1, sender: 'ai', text: msg };
             setMessages(prev => [...prev, errorMessage]);
         } finally {
             setIsTyping(false);
@@ -152,13 +189,21 @@ function AIChat() {
                         <span className="material-symbols-outlined">notifications</span>
                     </button>
                     <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-primary-container/20 bg-slate-100">
-                        <img alt="Company Profile" className="w-full h-full object-cover" src={company?.logo || "https://lh3.googleusercontent.com/aida-public/AB6AXuCH8pLdweARRtW75jcPEL9fOIUoI-Qwocc9v3PCMRV8rClPFCqCWgnvy8UrOLeTVQ8Q6kwESJ866UYCBlD8l-KzEnrqpE6-OPRzGBMp8LVBPmzG97gphrSX8ZmHG1UV2QbJSdNxmBO9681-bY10PGUi2ILnkvIBgf_QEmhX8yomXWgZy2hCoAc-9lUyDhL9Q-KxcN4zvcb3Vh--1xxaXuNnRZufrNEOo_0FIyo2z_aDFSjGKch6dENfwoR1vFVg1DUTziex3d-5Td2Z"} />
+                        <img 
+                            alt="User Profile" 
+                            className="w-full h-full object-cover" 
+                            src={(role === 'client' ? company?.logo : profile?.avatar) || `https://ui-avatars.com/api/?name=${localStorage.getItem('username') || 'User'}`} 
+                        />
                     </div>
                 </div>
             </nav>
 
             {/* Sidebar Đồng bộ */}
-            <ClientSidebar companyName={company?.company_name} handleLogout={handleLogout} />
+            {role === 'client' ? (
+                <ClientSidebar companyName={company?.company_name} handleLogout={handleLogout} />
+            ) : (
+                <FreelancerSidebar profile={profile} username={localStorage.getItem('username')} handleLogout={handleLogout} />
+            )}
 
             {/* MAIN CONTENT AREA */}
             <main className="md:ml-64 lg:mr-80 pt-16 h-screen flex flex-col relative">
@@ -185,16 +230,24 @@ function AIChat() {
                                     <span className="material-symbols-outlined text-white text-lg">smart_toy</span>
                                 </div>
                             ) : (
-                                <img alt="Me" className="w-10 h-10 rounded-full border-2 border-primary-container/30 shrink-0 object-cover" src={company?.logo || "https://lh3.googleusercontent.com/aida-public/AB6AXuAt4tN2fKEy70QYm7l6zq-ezVUQiZyXsF9zrPYvio18ObSPDYzSFnt-wIiiLPP480WP50WdWgAvsAqF4za1eDs62oprO_r21mb5lPViBXIjn25WG4MFP61Aj0aInt5TUBmiPc_u0GZ1z_6StcGL2RbLUSdl1g1nyVf777V65o4ZaC1KtnbOrkvp11uc0XIvBCaMCV52D0_uDcEDPsHJy08iFY4TyHA60-qo9BEJ_h3pgrLSGq25xQFBHc3IMo8Ep0DUe6btHRxc4jH6"} />
+                                <img 
+                                    alt="Me" 
+                                    className="w-10 h-10 rounded-full border-2 border-primary-container/30 shrink-0 object-cover" 
+                                    src={(role === 'client' ? company?.logo : profile?.avatar) || `https://ui-avatars.com/api/?name=${localStorage.getItem('username') || 'User'}`} 
+                                />
                             )}
 
                             {/* Message Bubble */}
-                            <div className={`p-4 leading-relaxed whitespace-pre-wrap ${msg.sender === 'user'
-                                ? 'bg-primary text-white rounded-3xl rounded-tr-none shadow-md font-medium' // Nền xanh đậm, chữ trắng
-                                : 'bg-white text-slate-800 rounded-2xl rounded-tl-none shadow-sm border border-outline-variant/20' // Nền trắng, chữ đen
+                            <div className={`p-4 leading-relaxed ${msg.sender === 'user'
+                                ? 'bg-primary text-white rounded-3xl rounded-tr-none shadow-md font-medium' 
+                                : 'bg-white text-slate-800 rounded-2xl rounded-tl-none shadow-sm border border-outline-variant/20 prose prose-slate prose-sm max-w-none' 
                                 }`}
                             >
-                                {msg.text}
+                                {msg.sender === 'ai' ? (
+                                    <ReactMarkdown>{msg.text}</ReactMarkdown>
+                                ) : (
+                                    <div className="whitespace-pre-wrap">{msg.text}</div>
+                                )}
                             </div>
                         </div>
                     ))}
@@ -264,13 +317,23 @@ function AIChat() {
                         <p className="text-xs text-slate-500">Xem báo cáo thị trường để tối ưu ngân sách dự án.</p>
                     </div>
 
-                    <div onClick={() => handleSendMessage("Tóm tắt và đánh giá năng lực của ứng viên Le Ha My dựa trên CV.")} className="group p-4 bg-white rounded-2xl border border-slate-200 hover:border-primary/40 transition-all cursor-pointer shadow-sm hover:shadow-md">
-                        <div className="w-8 h-8 rounded-lg bg-orange-50 flex items-center justify-center mb-2 group-hover:bg-orange-500 transition-colors">
-                            <span className="material-symbols-outlined text-orange-600 text-sm group-hover:text-white">quick_reference_all</span>
+                    {role === 'freelancer' ? (
+                        <div onClick={handleAnalyzeCV} className="group p-4 bg-primary/5 rounded-2xl border border-primary/20 hover:bg-primary hover:text-white transition-all cursor-pointer shadow-sm hover:shadow-md">
+                            <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center mb-2 group-hover:bg-white transition-colors">
+                                <span className="material-symbols-outlined text-white text-sm group-hover:text-primary">psychology</span>
+                            </div>
+                            <h4 className="font-bold text-sm mb-1">Phân tích CV của tôi</h4>
+                            <p className="text-xs opacity-70">AI sẽ đọc CV của bạn và đưa ra điểm mạnh, điểm yếu & lộ trình.</p>
                         </div>
-                        <h4 className="font-bold text-sm mb-1 text-slate-800">Phân tích ứng viên</h4>
-                        <p className="text-xs text-slate-500">Đọc CV và rút ra điểm mạnh/yếu của Freelancer.</p>
-                    </div>
+                    ) : (
+                        <div onClick={() => handleSendMessage("Tóm tắt và đánh giá năng lực của ứng viên Le Ha My dựa trên CV.")} className="group p-4 bg-white rounded-2xl border border-slate-200 hover:border-primary/40 transition-all cursor-pointer shadow-sm hover:shadow-md">
+                            <div className="w-8 h-8 rounded-lg bg-orange-50 flex items-center justify-center mb-2 group-hover:bg-orange-500 transition-colors">
+                                <span className="material-symbols-outlined text-orange-600 text-sm group-hover:text-white">quick_reference_all</span>
+                            </div>
+                            <h4 className="font-bold text-sm mb-1 text-slate-800">Phân tích ứng viên</h4>
+                            <p className="text-xs text-slate-500">Đọc CV và rút ra điểm mạnh/yếu của Freelancer.</p>
+                        </div>
+                    )}
                 </div>
 
                 <div className="mt-8">
@@ -290,6 +353,15 @@ function AIChat() {
                 .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
                 .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
                 .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+                /* Markdown Basic Styling */
+                .prose h1 { font-size: 1.25rem; font-weight: 800; margin-bottom: 0.5rem; color: #0f172a; }
+                .prose h2 { font-size: 1.1rem; font-weight: 700; margin-top: 1rem; margin-bottom: 0.5rem; color: #1e293b; }
+                .prose h3 { font-size: 1rem; font-weight: 700; margin-top: 0.75rem; margin-bottom: 0.25rem; }
+                .prose p { margin-bottom: 0.75rem; line-height: 1.6; }
+                .prose ul { list-style-type: disc; margin-left: 1.25rem; margin-bottom: 0.75rem; }
+                .prose li { margin-bottom: 0.25rem; }
+                .prose strong { font-weight: 700; color: #0f172a; }
             `}</style>
         </div>
     );

@@ -20,7 +20,7 @@ from rest_framework.routers import DefaultRouter
 
 from accounts.views import FreelancerProfileViewSet, CompanyProfileViewSet
 from jobs.views import SkillViewSet, JobViewSet, ApplicationViewSet, SavedJobViewSet
-from ai_engine.views import AIAnalysisViewSet, ChatWithAIView
+from ai_engine.views import AIAnalysisViewSet, ChatWithAIView, AnalyzeCVView
 from notifications.views import NotificationViewSet, AIChatHistoryViewSet
 from interactions.views import ReviewViewSet
 from chat.views import ChatMessageViewSet
@@ -53,6 +53,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/', include(router.urls)),
     path('api/ai-chat/', ChatWithAIView.as_view(), name='chat_with_ai'),
+    path('api/ai-analyze-cv/', AnalyzeCVView.as_view(), name='ai_analyze_cv'),
     
     # --- CÁC API XÁC THỰC JWT ---
     # Đăng ký (Tạo tài khoản mới)
@@ -63,6 +64,7 @@ urlpatterns = [
     path('api/auth/google/', GoogleLoginView.as_view(), name='auth_google'),
     # Làm mới token (Truyền refresh token vào đây khi access token hết hạn)
     path('api/auth/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    path('api/payments/', include('payments.urls')),
 ]
 
 if settings.DEBUG:

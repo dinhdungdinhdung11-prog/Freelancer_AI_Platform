@@ -61,53 +61,13 @@ const JobDetail = () => {
         }
     };
 
-    const getLevelValue = (levelStr) => {
-        const levels = { 'intern': 1, 'fresher': 2, 'junior': 3, 'senior': 4, 'leader': 5, 'manager': 6 };
-        return levels[levelStr?.toLowerCase()] || 2;
-    };
+    const matchScore = job?.matching_score || 0;
 
-    const calculateMatchingScoreDetails = (job) => {
-        if (!freelancerProfile) return { score: 85, missing: [] };
-        const jobReqs = job.jobrequirement_set || job.requirements || [];
-        const missing = [];
-        let skillScore = 70;
-        if (jobReqs.length > 0) {
-            const mySkills = (freelancerProfile.skill_list || []).map(s => s.toLowerCase());
-            let tW = 0, mW = 0;
-            jobReqs.forEach(req => {
-                const w = req.weight || 2;
-                tW += w;
-                const sN = (typeof req.skill === 'object' ? req.skill.name : req.skill).toLowerCase();
-                const isMatched = mySkills.some(ms => ms.includes(sN) || sN.includes(ms));
-                if (isMatched) {
-                    mW += w;
-                } else {
-                    missing.push(typeof req.skill === 'object' ? req.skill.name : req.skill);
-                }
-            });
-            skillScore = (mW / tW) * 70;
-        }
-        const jdLevels = (job.experience_level || 'Junior').split(',').map(l => l.trim()).filter(l => l !== "");
-        const jdMinVal = jdLevels.length > 0 ? Math.min(...jdLevels.map(l => getLevelValue(l))) : 3;
-        const flVal = getLevelValue(freelancerProfile.experience_level || 'Intern');
-        let expScore = 0;
-        const diff = jdMinVal - flVal;
-        if (diff <= 0) expScore = 30;
-        else if (diff === 1) expScore = 15;
-        return {
-            score: Math.round(skillScore + expScore),
-            missing: missing
-        };
-    };
-
-    const matchData = job ? calculateMatchingScoreDetails(job) : { score: 0, missing: [] };
-    const matchScore = matchData.score;
-
-    const getMatchDetails = (score, missing) => {
+    const getMatchDetails = (score) => {
         if (score >= 80) return {
             color: 'from-emerald-600 to-emerald-500',
-            textColor: 'text-white',
-            accentColor: 'text-emerald-100',
+            textColor: 'text-emerald-600',
+            accentColor: 'text-emerald-600',
             borderColor: 'border-white',
             label: 'Độ khớp cao',
             comment: 'Tuyệt vời! Kỹ năng và kinh nghiệm của bạn rất sát với yêu cầu dự án. Bạn là ứng viên tiềm năng hàng đầu!'
@@ -118,7 +78,7 @@ const JobDetail = () => {
             accentColor: 'text-amber-700',
             borderColor: 'border-amber-500',
             label: 'Khá phù hợp',
-            comment: `Khá phù hợp! Bạn có nền tảng tốt, tuy nhiên hãy bổ sung thêm kỹ năng như: ${missing.slice(0, 2).join(', ')} để tăng khả năng trúng tuyển.`
+            comment: `Khá phù hợp! Bạn có nền tảng tốt. Hãy đảm bảo CV của bạn thể hiện rõ các kỹ năng yêu cầu.`
         };
         return {
             color: 'from-rose-100 to-rose-50',
@@ -126,11 +86,11 @@ const JobDetail = () => {
             accentColor: 'text-rose-700',
             borderColor: 'border-rose-500',
             label: 'Độ khớp thấp',
-            comment: `Mức độ phù hợp thấp. Dự án yêu cầu các kỹ năng chính như ${missing.slice(0, 3).join(', ')} mà hồ sơ của bạn chưa đáp ứng đủ.`
+            comment: `Mức độ phù hợp thấp. Hãy cân nhắc cập nhật thêm kỹ năng vào hồ sơ của bạn.`
         };
     };
 
-    const analysis = getMatchDetails(matchScore, matchData.missing);
+    const analysis = getMatchDetails(matchScore);
 
     const formatCurrency = (amount) => {
         return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
@@ -166,7 +126,7 @@ const JobDetail = () => {
                     </div>
                 </div>
                 <div className="flex items-center gap-4">
-                    <button 
+                    <button
                         onClick={() => navigate('/notifications')}
                         className="material-symbols-outlined p-2 hover:bg-slate-100 rounded-full transition-colors text-slate-500"
                     >
@@ -197,11 +157,10 @@ const JobDetail = () => {
                     {/* Header Card */}
                     <article className="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 relative overflow-hidden">
                         {/* AI Match Badge */}
-                        <div className={`absolute top-0 right-0 px-6 py-2 rounded-bl-3xl font-bold flex items-center gap-2 transition-all ${
-                            matchScore >= 80 ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/20' :
+                        <div className={`absolute top-0 right-0 px-6 py-2 rounded-bl-3xl font-bold flex items-center gap-2 transition-all ${matchScore >= 80 ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/20' :
                             matchScore >= 50 ? 'bg-amber-100 text-amber-700' :
-                            'bg-rose-100 text-rose-700'
-                        }`}>
+                                'bg-rose-100 text-rose-700'
+                            }`}>
                             <span className="material-symbols-outlined text-sm animate-pulse">auto_awesome</span>
                             {matchScore}% Match
                         </div>
@@ -411,6 +370,10 @@ const JobDetail = () => {
                             <button onClick={() => navigate(`/public-profile/${job.company?.id}`)} className="w-full mt-8 py-3 bg-slate-900 text-white rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-slate-800 transition-colors">
                                 Xem hồ sơ công ty
                                 <span className="material-symbols-outlined text-sm">open_in_new</span>
+                            </button>
+                            <button onClick={() => navigate(`/chat?user_id=${job.company?.user}`)} className="w-full mt-3 py-3 border border-slate-200 text-slate-700 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-slate-50 transition-colors">
+                                Nhắn tin trực tiếp
+                                <span className="material-symbols-outlined text-sm">chat</span>
                             </button>
                         </div>
                     </div>

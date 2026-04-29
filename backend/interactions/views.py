@@ -1,14 +1,35 @@
+from django.db import models
 from rest_framework import viewsets, permissions
 from .models import Review
 from .serializers import ReviewSerializer
+from accounts.permissions import IsOwnerOrReadOnly
 
 class ReviewViewSet(viewsets.ModelViewSet):
     queryset = Review.objects.all()
     serializer_class = ReviewSerializer
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    permission_classes = [permissions.IsAuthenticatedOrReadOnly, IsOwnerOrReadOnly]
 
     def perform_create(self, serializer):
-        serializer.save(reviewer=self.request.user)
+        # BẢO MẬT BUSINESS LOGIC: Chỉ cho phép review nếu Freelancer đã được chấp nhận (Accepted) cho Job này
+        from jobs.models import Application
+        from rest_framework.exceptions import ValidationError
+        
+        job = serializer.validated_data.get('job')
+        user = self.request.user
+        
+        # Kiểm tra xem user hiện tại có đơn ứng tuyển 'Accepted' cho công việc này không
+        # (Trường hợp Client review Freelancer hoặc Freelancer review Client đều cần sự kết nối qua đơn ứng tuyển)
+        has_permission = Application.objects.filter(
+            job=job, 
+            status='Accepted'
+        ).filter(
+            models.Q(freelancer__user=user) | models.Q(job__client__user=user)
+        ).exists()
+
+        if not has_permission:
+            raise ValidationError("Bạn không có quyền đánh giá vì chưa có sự hợp tác chính thức (Accepted) trong dự án này.")
+
+        serializer.save(reviewer=user)
 
     def get_queryset(self):
         queryset = Review.objects.all()
