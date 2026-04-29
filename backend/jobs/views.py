@@ -1,11 +1,13 @@
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from .models import Skill, Job, Application
-from .serializers import SkillSerializer, JobSerializer, ApplicationSerializer
+from django.db.models import Count
+from .models import Skill, Job, Application, SavedJob
+from .serializers import SkillSerializer, JobSerializer, ApplicationSerializer, SavedJobSerializer
 
 # Import hàm dịch vụ từ file services.py cùng thư mục
 from .services import calculate_and_save_matching_score
+from accounts.permissions import IsOwnerOrReadOnly
 
 class SkillViewSet(viewsets.ModelViewSet):
     queryset = Skill.objects.all()
@@ -13,18 +15,23 @@ class SkillViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticatedOrReadOnly]
 
 class JobViewSet(viewsets.ModelViewSet):
-    queryset = Job.objects.all().order_by('-created_at')
+    # Sử dụng select_related/prefetch_related và annotate để tránh N+1 Query
+    queryset = Job.objects.select_related('client__user').prefetch_related('jobrequirement_set__skill').annotate(
+        application_count=Count('applications')
+    ).order_by('-created_at')
     serializer_class = JobSerializer
+    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
 
     def perform_create(self, serializer):
-        # Tự động gán Client cho tin tuyển dụng mới bằng Profile của User đang đăng nhập
         from accounts.models import CompanyProfile
         from rest_framework.exceptions import ValidationError
         try:
             company = CompanyProfile.objects.get(user=self.request.user)
             serializer.save(client=company)
         except CompanyProfile.DoesNotExist:
-            raise ValidationError({"detail": "Chỉ tài khoản Nhà tuyển dụng mới có quyền đăng tin. Vui lòng cập nhật hồ sơ công ty."})
+            raise ValidationError({"detail": "Employer profile not found. Please update company profile."})
+        except Exception as e:
+            raise e
 
     # Kích hoạt API: POST /api/jobs/{id}/calculate_match/
     @action(detail=True, methods=['post'])
@@ -41,6 +48,15 @@ class JobViewSet(viewsets.ModelViewSet):
             )
             
         try:
+            # KIỂM TRA BẢO MẬT (IDOR): Chỉ chủ sở hữu profile mới được tính điểm cho chính mình
+            from accounts.models import FreelancerProfile
+            try:
+                profile = FreelancerProfile.objects.get(id=freelancer_id)
+                if profile.user != request.user:
+                    return Response({"error": "Bạn không có quyền thực hiện hành động này cho hồ sơ người khác."}, status=status.HTTP_403_FORBIDDEN)
+            except FreelancerProfile.DoesNotExist:
+                return Response({"error": "Không tìm thấy hồ sơ Freelancer này."}, status=status.HTTP_404_NOT_FOUND)
+
             # Chạy thuật toán chấm điểm
             score = calculate_and_save_matching_score(freelancer_id, job.id)
             
@@ -56,21 +72,78 @@ class JobViewSet(viewsets.ModelViewSet):
             return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 class ApplicationViewSet(viewsets.ModelViewSet):
-    queryset = Application.objects.all().order_by('-matching_score')
+    permission_classes = [permissions.IsAuthenticated]
     serializer_class = ApplicationSerializer
+
+    def get_queryset(self):
+        user = self.request.user
+        
+        # Nếu là Admin/Staff -> Xem toàn bộ
+        if user.is_staff or getattr(user, 'role', None) == 'ADMIN':
+            return Application.objects.select_related('job', 'freelancer__user').all().order_by('-applied_at')
+            
+        # Nếu là Freelancer -> Chỉ xem đơn mình đã nộp
+        if getattr(user, 'role', None) == 'FREELANCER':
+            return Application.objects.select_related('job', 'freelancer__user', 'job__client').filter(
+                freelancer__user=user
+            ).order_by('-applied_at')
+            
+        # Nếu là Client -> Chỉ xem các đơn ứng tuyển vào Job của mình
+        if getattr(user, 'role', None) == 'CLIENT':
+            return Application.objects.select_related('job', 'freelancer__user').filter(
+                job__client__user=user
+            ).order_by('-matching_score')
+            
+        return Application.objects.none()
 
     @action(detail=True, methods=['post'])
     def update_status(self, request, pk=None):
         application = self.get_object()
-        new_status = request.data.get('status')
         
+        # KIỂM TRA BẢO MẬT: Chỉ Client đăng tin này mới có quyền duyệt đơn
+        if application.job.client.user != request.user:
+            return Response({"error": "Bạn không có quyền cập nhật trạng thái đơn ứng tuyển này."}, status=status.HTTP_403_FORBIDDEN)
+            
+        new_status = request.data.get('status')
         if new_status not in ['Accepted', 'Rejected', 'Pending']:
             return Response({"error": "Trạng thái không hợp lệ"}, status=status.HTTP_400_BAD_REQUEST)
         
         application.status = new_status
         application.save()
+
+        # TẠO THÔNG BÁO CHO FREELANCER
+        from notifications.models import Notification
+        try:
+            status_vn = {
+                'Accepted': 'Được chấp nhận',
+                'Rejected': 'Bị từ chối',
+                'Pending': 'Đang chờ duyệt'
+            }.get(new_status, new_status)
+            
+            Notification.objects.create(
+                user=application.freelancer.user,
+                notification_type='application',
+                title=f"Cập nhật trạng thái ứng tuyển",
+                message=f"Đơn ứng tuyển của bạn cho công việc '{application.job.title}' đã chuyển sang: {status_vn}"
+            )
+        except Exception as e:
+            print(f"Lỗi tạo thông báo: {e}")
         
         return Response({
             "message": f"Cập nhật trạng thái thành công: {new_status}",
             "status": new_status
         }, status=status.HTTP_200_OK)
+
+class SavedJobViewSet(viewsets.ModelViewSet):
+    queryset = SavedJob.objects.all()
+    serializer_class = SavedJobSerializer
+    permission_classes = [permissions.IsAuthenticated, IsOwnerOrReadOnly]
+
+    def get_queryset(self):
+        # Chỉ cho phép xem job của chính mình
+        from accounts.models import FreelancerProfile
+        try:
+            profile = FreelancerProfile.objects.get(user=self.request.user)
+            return self.queryset.filter(freelancer=profile)
+        except FreelancerProfile.DoesNotExist:
+            return self.queryset.none()

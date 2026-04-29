@@ -67,6 +67,12 @@ const JobApplicants = () => {
         }
     };
 
+    const getAvatarUrl = (path) => {
+        if (!path) return "https://lh3.googleusercontent.com/a/default-user";
+        if (path.startsWith('http')) return path;
+        return `http://127.0.0.1:8000${path}`;
+    };
+
     if (loading) return (
         <div className="min-h-screen flex items-center justify-center bg-slate-50 text-teal-600 font-bold">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600 mr-4"></div>
@@ -124,7 +130,7 @@ const JobApplicants = () => {
 
                                 <div className="flex flex-col items-center text-center space-y-4">
                                     <img 
-                                        src={app.freelancer_info?.avatar || "https://lh3.googleusercontent.com/default-user"} 
+                                        src={getAvatarUrl(app.freelancer_info?.avatar)} 
                                         alt={app.freelancer_info?.full_name} 
                                         className="w-24 h-24 rounded-full object-cover ring-4 ring-teal-50 group-hover:ring-teal-100 transition-all"
                                     />
@@ -155,6 +161,7 @@ const JobApplicants = () => {
                                                 <span className="material-symbols-outlined text-sm">visibility</span> Hồ sơ
                                             </button>
                                             <button 
+                                                onClick={() => navigate(`/chat?user_id=${app.freelancer_info?.user}`)}
                                                 className="flex items-center justify-center w-12 h-12 bg-teal-50 text-teal-700 rounded-xl hover:bg-teal-100 transition-colors"
                                                 title="Gửi tin nhắn"
                                             >

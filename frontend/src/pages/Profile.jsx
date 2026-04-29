@@ -26,14 +26,21 @@ function Profile() {
   const [skills, setSkills] = useState([]);
   const [experienceLevel, setExperienceLevel] = useState('Junior');
   const [newSkill, setNewSkill] = useState('');
+  const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(false);
   const userId = localStorage.getItem('user_id');
 
   useEffect(() => {
     const fetchProfile = async () => {
       try {
-        const res = await api.get('freelancers/');
-        const allProfiles = res.data.results || res.data;
+        const [profileRes, notifRes] = await Promise.all([
+          api.get('freelancers/'),
+          api.get('notifications/').catch(() => ({ data: { results: [] } }))
+        ]);
+        
+        setNotifications(notifRes.data.results || notifRes.data || []);
+
+        const allProfiles = profileRes.data.results || profileRes.data;
         const myLocProfile = allProfiles.find(p => String(p.user) === String(userId));
         if (myLocProfile) {
           setProfileId(myLocProfile.id);
@@ -48,8 +55,15 @@ function Profile() {
           if (myLocProfile.avatar) {
             setAvatarPreview(myLocProfile.avatar);
           }
-          setExperienceList(myLocProfile.experience || []);
-          setEducationList(myLocProfile.education || []);
+          setExperienceList((myLocProfile.work_experiences || []).map(exp => ({
+            ...exp,
+            title: exp.position, // Map position to title for FE state
+            isEditing: false
+          })));
+          setEducationList((myLocProfile.educations || []).map(edu => ({
+            ...edu,
+            isEditing: false
+          })));
           setProfessionalTitle(myLocProfile.professional_title || '');
           setHourlyRate(myLocProfile.hourly_rate || '');
           setLocation(myLocProfile.location || '');
@@ -72,8 +86,18 @@ function Profile() {
         last_name: lastName,
         bio: bio,
         portfolio_url: portfolioUrl,
-        experience: experienceList,
-        education: educationList,
+        work_experiences: experienceList.map(exp => ({
+            company: exp.company,
+            position: exp.title,
+            duration: exp.duration,
+            description: exp.description
+        })),
+        educations: educationList.map(edu => ({
+            school: edu.school,
+            degree: edu.title,
+            duration: edu.duration,
+            description: edu.description
+        })),
         professional_title: professionalTitle,
         hourly_rate: hourlyRate,
         location: location,
@@ -110,11 +134,35 @@ function Profile() {
     }
   };
 
-  const handleCvChange = (e) => {
+  const handleCvChange = async (e) => {
     const file = e.target.files[0];
-    if (file) {
+    if (file && profileId) {
       setCvFile(file);
       setCvName(file.name);
+      
+      // AUTO-FILL FLOW: Upload immediately then Extract
+      setLoading(true);
+      setIsExtractingCV(true);
+      try {
+        const formData = new FormData();
+        formData.append('cv_url', file);
+        await api.patch(`freelancers/${profileId}/`, formData, {
+          headers: { 'Content-Type': 'multipart/form-data' }
+        });
+        
+        const res = await api.post(`freelancers/${profileId}/extract_cv/`);
+        if (res.data.status === 'success') {
+          setAiSummary(res.data.ai_summary);
+          alert("AI đã trích xuất thông tin từ CV thành công! Hãy kiểm tra lại Bio và Kỹ năng của bạn.");
+          // Refresh profile data to get AI suggested bio/skills if any
+          window.location.reload(); 
+        }
+      } catch (error) {
+        console.error("AI Auto-fill failed:", error);
+      } finally {
+        setLoading(false);
+        setIsExtractingCV(false);
+      }
     }
   };
 
@@ -221,12 +269,17 @@ function Profile() {
         </div>
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
-            <span 
-              onClick={() => navigate('/notifications')}
-              className="material-symbols-outlined text-slate-500 p-2 hover:bg-teal-50/50 rounded-full cursor-pointer"
-            >
-              notifications
-            </span>
+            <div className="relative">
+              <span 
+                onClick={() => navigate('/notifications')}
+                className="material-symbols-outlined text-slate-500 p-2 hover:bg-teal-50/50 rounded-full cursor-pointer"
+              >
+                notifications
+              </span>
+              {notifications.filter(n => !n.is_read).length > 0 && (
+                <span className="absolute top-2 right-2 w-2 h-2 bg-rose-500 rounded-full border border-white"></span>
+              )}
+            </div>
             <span className="material-symbols-outlined text-slate-500 p-2 hover:bg-teal-50/50 rounded-full cursor-pointer">settings</span>
           </div>
           <button 
@@ -303,9 +356,9 @@ function Profile() {
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="space-y-2">
-                      <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-on-surface-variant px-1">Mức lương theo giờ ($/hr)</label>
+                      <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-on-surface-variant px-1">Mức lương theo giờ (VNĐ/giờ)</label>
                       <div className="relative">
-                        <span className="absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant">$</span>
+                        <span className="absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant">₫</span>
                         <input 
                           className="w-full bg-surface-container-low border-none rounded-xl pl-8 pr-4 py-3 focus:ring-2 focus:ring-primary-container outline-none transition-all font-medium" 
                           type="number" 

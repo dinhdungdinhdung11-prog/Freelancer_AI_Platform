@@ -15,8 +15,13 @@ const FindJobs = () => {
       fixed: false,
       hourly: false
     },
-    experience_levels: []
+    experience_levels: [],
+    minBudget: '',
+    maxBudget: '',
+    location: ''
   });
+  const [appliedJobIds, setAppliedJobIds] = useState([]);
+  const [savedJobIds, setSavedJobIds] = useState([]);
   const [sortBy, setSortBy] = useState('Mới nhất');
   const [visibleCount, setVisibleCount] = useState(5);
 
@@ -59,8 +64,8 @@ const FindJobs = () => {
   };
 
   const calculateMatchingScore = (job) => {
-    // Nếu chưa đăng nhập hoặc không có profile, trả về điểm mặc định
-    if (!freelancerProfile) return 85; 
+    // Nếu chưa đăng nhập hoặc không có profile, trả về 0 để gợi ý hoàn thiện hồ sơ
+    if (!freelancerProfile) return 0; 
     
     // --- 1. KỸ NĂNG (Chiếm 70%) ---
     const jobReqs = job.requirements || []; // Giả định backend trả về field 'requirements' là mảng jobrequirements
@@ -105,6 +110,59 @@ const FindJobs = () => {
     fetchJobs();
     fetchProfile();
   }, []);
+
+  useEffect(() => {
+    if (freelancerProfile) {
+      fetchApplications();
+      fetchSavedJobs();
+    }
+  }, [freelancerProfile]);
+
+  const fetchApplications = async () => {
+    try {
+      const response = await api.get(`applications/?freelancer_id=${freelancerProfile.id}`);
+      const apps = response.data.results || response.data;
+      setAppliedJobIds(apps.map(app => app.job));
+    } catch (error) {
+      console.error('Error fetching applications:', error);
+    }
+  };
+
+  const fetchSavedJobs = async () => {
+    try {
+      const response = await api.get(`saved-jobs/?freelancer_id=${freelancerProfile.id}`);
+      const saved = response.data.results || response.data;
+      setSavedJobIds(saved.map(s => s.job));
+    } catch (error) {
+      console.error('Error fetching saved jobs:', error);
+    }
+  };
+
+  const toggleSaveJob = async (jobId) => {
+    if (!freelancerProfile) return alert("Vui lòng đăng nhập!");
+    
+    const isSaved = savedJobIds.includes(jobId);
+    try {
+      if (isSaved) {
+        // Tìm ID của bản ghi SavedJob để xóa
+        const response = await api.get(`saved-jobs/?freelancer_id=${freelancerProfile.id}`);
+        const saved = response.data.results || response.data;
+        const savedItem = saved.find(s => s.job === jobId);
+        if (savedItem) {
+          await api.delete(`saved-jobs/${savedItem.id}/`);
+          setSavedJobIds(prev => prev.filter(id => id !== jobId));
+        }
+      } else {
+        await api.post('saved-jobs/', {
+          freelancer: freelancerProfile.id,
+          job: jobId
+        });
+        setSavedJobIds(prev => [...prev, jobId]);
+      }
+    } catch (error) {
+      console.error('Error toggling save job:', error);
+    }
+  };
 
   const fetchProfile = async () => {
     try {
@@ -175,7 +233,16 @@ const FindJobs = () => {
     const isHourly = (job.project_type || "").includes('Theo giờ') || (job.project_type || "").includes('Hourly');
     const matchesType = (filters.jobType.fixed && isFixed) || (filters.jobType.hourly && isHourly) || (!filters.jobType.fixed && !filters.jobType.hourly);
 
-    return matchesSearch && matchesCategory && matchesExperience && matchesType;
+    // Budget filter
+    const budget = parseFloat(job.budget);
+    const matchesBudget = (!filters.minBudget || budget >= parseFloat(filters.minBudget)) &&
+                          (!filters.maxBudget || budget <= parseFloat(filters.maxBudget));
+
+    // Location filter
+    const matchesLocation = !filters.location || 
+                            (job.location || "").toLowerCase().includes(filters.location.toLowerCase());
+
+    return matchesSearch && matchesCategory && matchesExperience && matchesType && matchesBudget && matchesLocation;
   }).sort((a, b) => {
     if (sortBy === 'Mới nhất') {
       return new Date(b.created_at) - new Date(a.created_at);
@@ -270,6 +337,40 @@ const FindJobs = () => {
               </div>
 
               <div>
+                <label className="text-xs font-bold uppercase tracking-widest text-[#6c7a76] mb-3 block">Ngân sách (Budget)</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="number"
+                    placeholder="Min"
+                    className="w-full bg-slate-50 border-none rounded-lg p-2 text-xs focus:ring-1 focus:ring-[#00bfa5]"
+                    value={filters.minBudget}
+                    onChange={(e) => setFilters({ ...filters, minBudget: e.target.value })}
+                  />
+                  <input
+                    type="number"
+                    placeholder="Max"
+                    className="w-full bg-slate-50 border-none rounded-lg p-2 text-xs focus:ring-1 focus:ring-[#00bfa5]"
+                    value={filters.maxBudget}
+                    onChange={(e) => setFilters({ ...filters, maxBudget: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold uppercase tracking-widest text-[#6c7a76] mb-3 block">Địa điểm (Location)</label>
+                <div className="relative">
+                  <span className="absolute left-2 top-1/2 -translate-y-1/2 material-symbols-outlined text-xs text-slate-400">location_on</span>
+                  <input
+                    type="text"
+                    placeholder="Tìm địa điểm..."
+                    className="w-full bg-slate-50 border-none rounded-lg pl-8 p-2 text-xs focus:ring-1 focus:ring-[#00bfa5]"
+                    value={filters.location}
+                    onChange={(e) => setFilters({ ...filters, location: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div>
                 <label className="text-xs font-bold uppercase tracking-widest text-[#6c7a76] mb-3 block">Experience Level</label>
                 <div className="space-y-2">
                   {expLevelsList.map(level => (
@@ -308,7 +409,10 @@ const FindJobs = () => {
               onClick={() => setFilters({
                 categories: [],
                 jobType: { fixed: false, hourly: false },
-                experience_levels: []
+                experience_levels: [],
+                minBudget: '',
+                maxBudget: '',
+                location: ''
               })}
               className="w-full py-2 bg-white/20 hover:bg-white/30 rounded-xl text-xs font-bold transition-all"
             >
@@ -441,11 +545,26 @@ const FindJobs = () => {
                       <button
                         onClick={() => handleApply(job.id)}
                         disabled={applyingId === job.id}
-                        className="w-full bg-emerald-600 text-white py-3 rounded-xl font-bold shadow-lg shadow-emerald-600/10 hover:bg-emerald-700 hover:scale-[1.02] transition-all disabled:opacity-50"
+                        className="w-full bg-emerald-600 text-white py-3 rounded-xl font-bold shadow-lg shadow-emerald-600/10 hover:bg-emerald-700 hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50"
                       >
-                        {applyingId === job.id ? 'Đang gửi...' : 'Ứng tuyển nhanh'}
+                        {applyingId === job.id ? 'Đang gửi...' : (appliedJobIds.includes(job.id) ? 'Đã ứng tuyển' : 'Ứng tuyển nhanh')}
                       </button>
                     </div>
+
+                    {/* Nút Save Job (Floating Heart) */}
+                    <button 
+                      onClick={() => toggleSaveJob(job.id)}
+                      className={`absolute top-14 right-5 p-2 rounded-full border transition-all hover:scale-110 active:scale-90 shadow-sm ${
+                        savedJobIds.includes(job.id)
+                        ? 'bg-rose-50 border-rose-200 text-rose-500'
+                        : 'bg-white border-slate-100 text-slate-400 hover:text-rose-400'
+                      }`}
+                      title={savedJobIds.includes(job.id) ? "Bỏ lưu" : "Lưu công việc"}
+                    >
+                      <span className={`material-symbols-outlined text-xl ${savedJobIds.includes(job.id) ? 'fill-current' : ''}`} style={{ fontVariationSettings: savedJobIds.includes(job.id) ? "'FILL' 1" : "none" }}>
+                        favorite
+                      </span>
+                    </button>
                   </div>
                 </div>
               );
@@ -465,32 +584,42 @@ const FindJobs = () => {
           )}
         </div>
 
-        {/* Right Sidebar: AI Analytics (Optional/Future) */}
+        {/* Right Sidebar: AI Analytics */}
         <aside className="hidden xl:block w-80 space-y-6">
           <div className="bg-white/50 backdrop-blur-md p-6 rounded-2xl sticky top-24 border border-outline-variant/10">
             <h3 className="font-bold text-lg mb-4 flex items-center gap-2">
               <span className="material-symbols-outlined text-[#00bfa5]" style={{ fontVariationSettings: "'FILL' 1" }}>bolt</span>
-              Why these jobs?
+              Phân tích từ AI
             </h3>
-            <p className="text-sm text-[#3c4a46] mb-6 leading-relaxed">
-              Our AI analyzes your skills, portfolio, and past project success to recommend the best fit for your career growth.
-            </p>
-            <ul className="space-y-4">
-              <li className="flex items-start gap-4">
-                <span className="material-symbols-outlined text-[#006b5c] bg-[#eef5f1] rounded-full p-1.5 text-lg">check_circle</span>
-                <div>
-                  <span className="text-sm font-bold block">Skills Alignment</span>
-                  <span className="text-[10px] text-[#6c7a76]">90% matching for required technical stack.</span>
-                </div>
-              </li>
-              <li className="flex items-start gap-4">
-                <span className="material-symbols-outlined text-[#006b5c] bg-[#eef5f1] rounded-full p-1.5 text-lg">timeline</span>
-                <div>
-                  <span className="text-sm font-bold block">Market Trends</span>
-                  <span className="text-[10px] text-[#6c7a76]">These roles match the current peak demand in your sector.</span>
-                </div>
-              </li>
-            </ul>
+            
+            {freelancerProfile ? (
+              <>
+                <p className="text-sm text-[#3c4a46] mb-6 leading-relaxed">
+                  Dựa trên <strong>{freelancerProfile.skill_list?.length || 0} kỹ năng</strong> của bạn, chúng tôi tìm thấy <strong>{filteredJobs.filter(j => calculateMatchingScore(j) >= 80).length} công việc</strong> có độ tương thích cực cao (&gt;80%).
+                </p>
+                <ul className="space-y-4">
+                  <li className="flex items-start gap-4">
+                    <span className="material-symbols-outlined text-[#006b5c] bg-[#eef5f1] rounded-full p-1.5 text-lg">verified</span>
+                    <div>
+                      <span className="text-sm font-bold block">Độ tin cậy</span>
+                      <span className="text-[10px] text-[#6c7a76]">Hồ sơ của bạn đã đầy đủ để AI phân tích chính xác.</span>
+                    </div>
+                  </li>
+                  <li className="flex items-start gap-4">
+                    <span className="material-symbols-outlined text-amber-500 bg-amber-50 rounded-full p-1.5 text-lg">trending_up</span>
+                    <div>
+                      <span className="text-sm font-bold block">Xu hướng thị trường</span>
+                      <span className="text-[10px] text-[#6c7a76]">Các kỹ năng {freelancerProfile.skill_list?.slice(0, 2).join(', ')} đang có nhu cầu cao.</span>
+                    </div>
+                  </li>
+                </ul>
+              </>
+            ) : (
+              <div className="text-center py-4">
+                <p className="text-sm text-slate-500 mb-4">Hãy hoàn thiện hồ sơ để AI có thể phân tích độ tương thích cho bạn!</p>
+                <Link to="/profile" className="text-xs font-bold text-primary hover:underline">Cập nhật ngay →</Link>
+              </div>
+            )}
           </div>
         </aside>
       </main>

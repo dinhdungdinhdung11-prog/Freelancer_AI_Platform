@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import LandingPage from './pages/LandingPage';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import FreelancerDashboard from './pages/FreelancerDashboard';
@@ -14,6 +15,8 @@ import FindJobs from './pages/FindJobs';
 import JobDetail from './pages/JobDetail';
 import JobApplicants from './pages/JobApplicants';
 import PublicFreelancerProfile from './pages/PublicFreelancerProfile';
+import Chat from './pages/Chat';
+import WalletPage from './pages/WalletPage';
 import './App.css';
 
 // 🛡️ BẢO VỆ ROUTE (Đã được vá lỗi chống lặp vô hạn)
@@ -22,7 +25,7 @@ const ProtectedRoute = ({ children, allowedRole }) => {
   const role = localStorage.getItem('user_role');
 
   if (!token) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/login" replace />;
   }
 
   // Nếu truy cập sai trang so với Role của mình
@@ -32,7 +35,7 @@ const ProtectedRoute = ({ children, allowedRole }) => {
 
     // Nếu role bị lỗi/rỗng -> xoá bộ nhớ và bắt đăng nhập lại
     localStorage.clear();
-    return <Navigate to="/" replace />;
+    return <Navigate to="/login" replace />;
   }
 
   return children;
@@ -43,7 +46,8 @@ function App() {
     <BrowserRouter>
       <Routes>
         {/* PUBLIC ROUTE: Ai cũng vào được */}
-        <Route path="/" element={<Login />} />
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
 
         {/* PROTECTED ROUTES: Dành riêng cho FREELANCER */}
@@ -58,12 +62,12 @@ function App() {
           </ProtectedRoute>
         } />
         <Route path="/find-jobs" element={
-          <ProtectedRoute>
+          <ProtectedRoute allowedRole="freelancer">
             <FindJobs />
           </ProtectedRoute>
         } />
         <Route path="/jobs/:id" element={
-          <ProtectedRoute>
+          <ProtectedRoute allowedRole="freelancer">
             <JobDetail />
           </ProtectedRoute>
         } />
@@ -110,6 +114,16 @@ function App() {
           </ProtectedRoute>
         } />
 
+        <Route path="/chat" element={
+          <ProtectedRoute>
+            <Chat />
+          </ProtectedRoute>
+        } />
+        <Route path="/wallet" element={
+          <ProtectedRoute>
+            <WalletPage />
+          </ProtectedRoute>
+        } />
         <Route path="/public-profile/:id" element={<PublicCompanyProfile />} />
 
         {/* Đường dẫn linh tinh (404) đẩy về trang chủ */}

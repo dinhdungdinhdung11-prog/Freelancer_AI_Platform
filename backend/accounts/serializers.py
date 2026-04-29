@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import User, FreelancerProfile, CompanyProfile, Industry
+from .models import User, FreelancerProfile, CompanyProfile, Industry, WorkExperience, Education
 from jobs.models import Job
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
@@ -47,6 +47,16 @@ class RegisterSerializer(serializers.ModelSerializer):
             
         return user
 
+class WorkExperienceSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = WorkExperience
+        fields = ['id', 'company', 'position', 'start_date', 'end_date', 'is_current', 'description']
+
+class EducationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Education
+        fields = ['id', 'school', 'degree', 'field_of_study', 'start_date', 'end_date']
+
 class FreelancerProfileSerializer(serializers.ModelSerializer):
     # Lấy thêm thông tin user cơ bản để hiển thị
     user_info = UserSerializer(source='user', read_only=True)
@@ -56,6 +66,11 @@ class FreelancerProfileSerializer(serializers.ModelSerializer):
     professional_title = serializers.CharField(source='ext_info.professional_title', allow_blank=True, required=False)
     hourly_rate = serializers.DecimalField(source='ext_info.hourly_rate', max_digits=10, decimal_places=2, allow_null=True, required=False)
     location = serializers.CharField(source='ext_info.location', allow_blank=True, required=False)
+    
+    # Nested fields
+    work_experiences = WorkExperienceSerializer(many=True, required=False)
+    educations = EducationSerializer(many=True, required=False)
+    
     skills = serializers.ListField(
         child=serializers.CharField(), write_only=True, required=False
     )
@@ -66,8 +81,9 @@ class FreelancerProfileSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'user', 'user_info', 'full_name', 'avatar', 
             'bio', 'cv_url', 'portfolio_url', 'ai_summary_report',
-            'experience', 'education', 'first_name', 'last_name',
-            'professional_title', 'hourly_rate', 'location', 'skills', 'skill_list'
+            'work_experiences', 'educations', 'first_name', 'last_name',
+            'professional_title', 'hourly_rate', 'location', 'skills', 'skill_list',
+            'experience_level'
         ]
 
     def get_skill_list(self, obj):
@@ -77,43 +93,50 @@ class FreelancerProfileSerializer(serializers.ModelSerializer):
             return []
 
     def update(self, instance, validated_data):
-        # Extract ext_info data if present
+        # Extract nested data
         ext_info_data = validated_data.pop('ext_info', {})
+        work_exp_data = validated_data.pop('work_experiences', None)
+        edu_data = validated_data.pop('educations', None)
+        skills_data = validated_data.pop('skills', None)
+        user_data = validated_data.pop('user', {})
+
+        # 1. Update Ext Info
         if ext_info_data:
             from .models import ExtFreelancerInfo
-            ext_info, created = ExtFreelancerInfo.objects.get_or_create(profile=instance)
-            if 'professional_title' in ext_info_data:
-                ext_info.professional_title = ext_info_data['professional_title']
-            if 'hourly_rate' in ext_info_data:
-                ext_info.hourly_rate = ext_info_data['hourly_rate']
-            if 'location' in ext_info_data:
-                ext_info.location = ext_info_data['location']
+            ext_info, _ = ExtFreelancerInfo.objects.get_or_create(profile=instance)
+            for attr, value in ext_info_data.items():
+                setattr(ext_info, attr, value)
             ext_info.save()
 
-        # Extract skills data if present
-        skills_data = validated_data.pop('skills', None)
+        # 2. Update Work Experience (Rewrite approach for simplicity)
+        if work_exp_data is not None:
+            instance.work_experiences.all().delete()
+            for exp in work_exp_data:
+                WorkExperience.objects.create(profile=instance, **exp)
+
+        # 3. Update Education
+        if edu_data is not None:
+            instance.educations.all().delete()
+            for edu in edu_data:
+                Education.objects.create(profile=instance, **edu)
+
+        # 4. Update Skills
         if skills_data is not None:
             from jobs.models import Skill, FreelancerSkill
             FreelancerSkill.objects.filter(freelancer=instance).delete()
             for skill_name in skills_data:
-                # Tránh các list tag rỗng
                 if skill_name.strip():
                     skill_obj, _ = Skill.objects.get_or_create(name=skill_name.strip())
                     FreelancerSkill.objects.create(freelancer=instance, skill=skill_obj)
 
-        # Extract user data if present
-        user_data = validated_data.pop('user', {})
+        # 5. Update User
         if user_data:
             user = instance.user
-            if 'first_name' in user_data:
-                user.first_name = user_data['first_name']
-            if 'last_name' in user_data:
-                user.last_name = user_data['last_name']
+            for attr, value in user_data.items():
+                setattr(user, attr, value)
             user.save()
-            
-            # Sync full_name automatically
             instance.full_name = f"{user.last_name} {user.first_name}".strip()
-            
+
         return super().update(instance, validated_data)
 
 class CreatableSlugRelatedField(serializers.SlugRelatedField):

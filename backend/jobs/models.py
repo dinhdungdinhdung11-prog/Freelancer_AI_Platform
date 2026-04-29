@@ -43,7 +43,18 @@ class JobRequirement(models.Model):
 
 class Application(models.Model):
     job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name='applications')
-    freelancer = models.ForeignKey('accounts.FreelancerProfile', on_delete=models.CASCADE)
+    freelancer = models.ForeignKey('accounts.FreelancerProfile', on_delete=models.CASCADE, related_name='applications')
     applied_at = models.DateTimeField(auto_now_add=True)
     status = models.CharField(max_length=20, default='Pending')
     matching_score = models.FloatField(default=0.0)
+
+    class Meta:
+        unique_together = ('job', 'freelancer')
+
+class SavedJob(models.Model):
+    freelancer = models.ForeignKey('accounts.FreelancerProfile', on_delete=models.CASCADE, related_name='saved_jobs')
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name='saved_by')
+    saved_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('freelancer', 'job')

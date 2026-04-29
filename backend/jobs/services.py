@@ -13,7 +13,7 @@ def get_level_value(level_str):
     }
     return levels.get(level_str.lower(), 2) # Mặc định là Fresher nếu không khớp
 
-def calculate_and_save_matching_score(freelancer_id, job_id):
+def calculate_and_save_matching_score(freelancer_id, job_id, save_application=True):
     """
     Tính toán Matching Score theo hệ trọng số:
     1. Kỹ năng (70%): (Tổng trọng số khớp / Tổng trọng số JD) * 70
@@ -38,11 +38,20 @@ def calculate_and_save_matching_score(freelancer_id, job_id):
         total_matched_weight = 0
         
         for req in job_requirements:
-            weight = getattr(req, 'weight', 2.0) # Mặc định 2 nếu ko có
-            if weight < 1: weight = 1.0 # Đảm bảo tối thiểu 1
+            weight = getattr(req, 'weight', 2.0)
+            if weight < 1: weight = 1.0
             
             total_jd_weight += weight
-            if req.skill.name.lower() in freelancer_skill_names:
+            skill_name = req.skill.name.lower()
+            
+            # Sử dụng so khớp nới lỏng (loose matching) giống Frontend
+            # Nếu kỹ năng Freelancer chứa tên kỹ năng Job hoặc ngược lại
+            is_matched = any(
+                (skill_name in fs_name) or (fs_name in skill_name)
+                for fs_name in freelancer_skill_names
+            )
+            
+            if is_matched:
                 total_matched_weight += weight
         
         skill_score = (total_matched_weight / total_jd_weight) * 70.0
@@ -68,11 +77,12 @@ def calculate_and_save_matching_score(freelancer_id, job_id):
     final_score = round(skill_score + exp_score, 0) # Làm tròn số nguyên như yêu cầu (65, 66, 62)
     if final_score > 100: final_score = 100
     
-    # Lưu kết quả
-    Application.objects.update_or_create(
-        job=job,
-        freelancer=freelancer,
-        defaults={'matching_score': final_score}
-    )
+    # Lưu kết quả nếu được yêu cầu
+    if save_application:
+        Application.objects.update_or_create(
+            job=job,
+            freelancer=freelancer,
+            defaults={'matching_score': final_score}
+        )
 
     return final_score

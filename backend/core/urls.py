@@ -19,10 +19,11 @@ from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 
 from accounts.views import FreelancerProfileViewSet, CompanyProfileViewSet
-from jobs.views import SkillViewSet, JobViewSet, ApplicationViewSet
-from ai_engine.views import AIAnalysisViewSet
+from jobs.views import SkillViewSet, JobViewSet, ApplicationViewSet, SavedJobViewSet
+from ai_engine.views import AIAnalysisViewSet, ChatWithAIView, AnalyzeCVView
 from notifications.views import NotificationViewSet, AIChatHistoryViewSet
-from ai_engine.views import ChatWithAIView
+from interactions.views import ReviewViewSet
+from chat.views import ChatMessageViewSet
 
 from rest_framework_simplejwt.views import TokenRefreshView
 from accounts.views import CustomTokenObtainPairView, RegisterView, GoogleLoginView
@@ -39,16 +40,20 @@ router.register(r'companies', CompanyProfileViewSet, basename='company')
 router.register(r'skills', SkillViewSet, basename='skill')
 router.register(r'jobs', JobViewSet, basename='job')
 router.register(r'applications', ApplicationViewSet, basename='application')
+router.register(r'saved-jobs', SavedJobViewSet, basename='saved-job')
 
 # Đăng ký routes cho AI & Notifications
 router.register(r'ai-analysis', AIAnalysisViewSet, basename='ai-analysis')
 router.register(r'notifications', NotificationViewSet, basename='notification')
-router.register(r'chat-history', AIChatHistoryViewSet, basename='chat-history')
+# Đăng ký routes cho Interactions & Chat
+router.register(r'reviews', ReviewViewSet, basename='review')
+router.register(r'messages', ChatMessageViewSet, basename='message')
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/', include(router.urls)),
     path('api/ai-chat/', ChatWithAIView.as_view(), name='chat_with_ai'),
+    path('api/ai-analyze-cv/', AnalyzeCVView.as_view(), name='ai_analyze_cv'),
     
     # --- CÁC API XÁC THỰC JWT ---
     # Đăng ký (Tạo tài khoản mới)
@@ -59,6 +64,7 @@ urlpatterns = [
     path('api/auth/google/', GoogleLoginView.as_view(), name='auth_google'),
     # Làm mới token (Truyền refresh token vào đây khi access token hết hạn)
     path('api/auth/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    path('api/payments/', include('payments.urls')),
 ]
 
 if settings.DEBUG:
