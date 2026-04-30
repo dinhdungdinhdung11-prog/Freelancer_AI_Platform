@@ -166,7 +166,7 @@ const FindJobs = () => {
 
   const fetchProfile = async () => {
     try {
-      const userId = localStorage.getItem('user_id');
+      const userId = sessionStorage.getItem('user_id');
       const response = await api.get('freelancers/');
       const allProfiles = response.data.results || response.data;
       const myProfile = allProfiles.find(p => String(p.user) === String(userId));

@@ -28,7 +28,7 @@ function Profile() {
   const [newSkill, setNewSkill] = useState('');
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(false);
-  const userId = localStorage.getItem('user_id');
+  const userId = sessionStorage.getItem('user_id');
 
   useEffect(() => {
     const fetchProfile = async () => {

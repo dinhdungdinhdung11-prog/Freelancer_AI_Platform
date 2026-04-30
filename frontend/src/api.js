@@ -11,7 +11,7 @@ const api = axios.create({
 // Interceptor: Tự động gắn Token vào mọi request gửi đi
 api.interceptors.request.use(
     (config) => {
-        const token = localStorage.getItem('access_token');
+        const token = sessionStorage.getItem('access_token');
         if (token) {
             config.headers.Authorization = `Bearer ${token}`;
         }
@@ -28,7 +28,7 @@ api.interceptors.response.use(
     (error) => {
         if (error.response?.status === 401) {
             console.error("Token invalid or expired. Logging out...");
-            localStorage.clear();
+            sessionStorage.clear();
             window.location.href = '/';
         }
         return Promise.reject(error);

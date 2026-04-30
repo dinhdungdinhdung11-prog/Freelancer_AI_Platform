@@ -9,6 +9,7 @@ from notifications.models import AIChatHistory
 
 client = genai.Client(api_key=settings.GEMINI_API_KEY)
 
+# Hàm thực hiện process cv with ai
 def process_cv_with_ai(freelancer_profile_id, cv_absolute_path):
     """
     Hàm nhận đường dẫn file (PDF, ảnh scan), tải lên Gemini để đọc 
@@ -84,6 +85,7 @@ def process_cv_with_ai(freelancer_profile_id, cv_absolute_path):
             except Exception:
                 pass
             
+# Hàm lấy dữ liệu ai chat response
 def get_ai_chat_response(user, user_message):
     """
     Hàm nhận tin nhắn của User, gửi cho Gemini và lưu lịch sử chat.
@@ -111,6 +113,7 @@ def get_ai_chat_response(user, user_message):
         print("=========================================")
         return {"status": "error", "message": str(e)}
 
+# Hàm thực hiện generate bio with ai
 def generate_bio_with_ai(profile):
     try:
         ext_info = getattr(profile, 'ext_info', None)
@@ -143,6 +146,7 @@ def generate_bio_with_ai(profile):
     except Exception as e:
         return {"status": "error", "message": str(e)}
 
+# Hàm thực hiện suggest skills with ai
 def suggest_skills_with_ai(profile):
     try:
         ext_info = getattr(profile, 'ext_info', None)
@@ -175,6 +179,7 @@ def suggest_skills_with_ai(profile):
     except Exception as e:
         return {"status": "error", "message": str(e)}
 
+# Hàm thực hiện analyze cv strengths weaknesses
 def analyze_cv_strengths_weaknesses(freelancer_profile_id, cv_absolute_path):
     """
     Hàm đọc CV và phân tích điểm mạnh, điểm yếu, và lời khuyên sự nghiệp.

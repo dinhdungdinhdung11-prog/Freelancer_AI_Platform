@@ -7,12 +7,12 @@ import FreelancerSidebar from '../components/FreelancerSidebar';
 
 function AIChat() {
     const navigate = useNavigate();
-    const userId = localStorage.getItem('user_id');
+    const userId = sessionStorage.getItem('user_id');
     const messagesEndRef = useRef(null);
 
     const [company, setCompany] = useState(null);
     const [profile, setProfile] = useState(null);
-    const [role, setRole] = useState(localStorage.getItem('user_role') || 'client');
+    const [role, setRole] = useState(sessionStorage.getItem('user_role') || 'client');
     const [loading, setLoading] = useState(true);
 
     // STATE QUẢN LÝ CHAT
@@ -39,7 +39,7 @@ function AIChat() {
     const handleLogout = (e) => {
         if (e) e.preventDefault();
         if (window.confirm("Bạn có chắc chắn muốn đăng xuất không?")) {
-            localStorage.clear();
+            sessionStorage.clear();
             navigate('/');
         }
     };
@@ -192,7 +192,7 @@ function AIChat() {
                         <img 
                             alt="User Profile" 
                             className="w-full h-full object-cover" 
-                            src={(role === 'client' ? company?.logo : profile?.avatar) || `https://ui-avatars.com/api/?name=${localStorage.getItem('username') || 'User'}`} 
+                            src={(role === 'client' ? company?.logo : profile?.avatar) || `https://ui-avatars.com/api/?name=${sessionStorage.getItem('username') || 'User'}`} 
                         />
                     </div>
                 </div>
@@ -202,7 +202,7 @@ function AIChat() {
             {role === 'client' ? (
                 <ClientSidebar companyName={company?.company_name} handleLogout={handleLogout} />
             ) : (
-                <FreelancerSidebar profile={profile} username={localStorage.getItem('username')} handleLogout={handleLogout} />
+                <FreelancerSidebar profile={profile} username={sessionStorage.getItem('username')} handleLogout={handleLogout} />
             )}
 
             {/* MAIN CONTENT AREA */}
@@ -233,7 +233,7 @@ function AIChat() {
                                 <img 
                                     alt="Me" 
                                     className="w-10 h-10 rounded-full border-2 border-primary-container/30 shrink-0 object-cover" 
-                                    src={(role === 'client' ? company?.logo : profile?.avatar) || `https://ui-avatars.com/api/?name=${localStorage.getItem('username') || 'User'}`} 
+                                    src={(role === 'client' ? company?.logo : profile?.avatar) || `https://ui-avatars.com/api/?name=${sessionStorage.getItem('username') || 'User'}`} 
                                 />
                             )}
 

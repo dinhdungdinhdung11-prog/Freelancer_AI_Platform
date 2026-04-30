@@ -9,11 +9,13 @@ from .serializers import SkillSerializer, JobSerializer, ApplicationSerializer, 
 from .services import calculate_and_save_matching_score
 from accounts.permissions import IsOwnerOrReadOnly
 
+# Class xử lý API (View) cho SkillViewSet
 class SkillViewSet(viewsets.ModelViewSet):
     queryset = Skill.objects.all()
     serializer_class = SkillSerializer
     permission_classes = [permissions.IsAuthenticatedOrReadOnly]
 
+# Class xử lý API (View) cho JobViewSet
 class JobViewSet(viewsets.ModelViewSet):
     # Sử dụng select_related/prefetch_related và annotate để tránh N+1 Query
     queryset = Job.objects.select_related('client__user').prefetch_related('jobrequirement_set__skill').annotate(
@@ -22,6 +24,7 @@ class JobViewSet(viewsets.ModelViewSet):
     serializer_class = JobSerializer
     permission_classes = [permissions.IsAuthenticatedOrReadOnly]
 
+    # Hàm thực hiện lưu đối tượng mới vào database
     def perform_create(self, serializer):
         from accounts.models import CompanyProfile
         from rest_framework.exceptions import ValidationError
@@ -35,6 +38,7 @@ class JobViewSet(viewsets.ModelViewSet):
 
     # Kích hoạt API: POST /api/jobs/{id}/calculate_match/
     @action(detail=True, methods=['post'])
+    # Hàm thực hiện calculate match
     def calculate_match(self, request, pk=None):
         job = self.get_object() # Lấy Job dựa vào ID trên URL
         
@@ -71,10 +75,12 @@ class JobViewSet(viewsets.ModelViewSet):
         except Exception as e:
             return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
+# Class xử lý API (View) cho ApplicationViewSet
 class ApplicationViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = ApplicationSerializer
 
+    # Hàm lấy danh sách đối tượng từ database
     def get_queryset(self):
         user = self.request.user
         
@@ -97,6 +103,7 @@ class ApplicationViewSet(viewsets.ModelViewSet):
         return Application.objects.none()
 
     @action(detail=True, methods=['post'])
+    # Hàm thực hiện update status
     def update_status(self, request, pk=None):
         application = self.get_object()
         
@@ -134,11 +141,13 @@ class ApplicationViewSet(viewsets.ModelViewSet):
             "status": new_status
         }, status=status.HTTP_200_OK)
 
+# Class xử lý API (View) cho SavedJobViewSet
 class SavedJobViewSet(viewsets.ModelViewSet):
     queryset = SavedJob.objects.all()
     serializer_class = SavedJobSerializer
     permission_classes = [permissions.IsAuthenticated, IsOwnerOrReadOnly]
 
+    # Hàm lấy danh sách đối tượng từ database
     def get_queryset(self):
         # Chỉ cho phép xem job của chính mình
         from accounts.models import FreelancerProfile

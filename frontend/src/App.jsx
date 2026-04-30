@@ -21,8 +21,8 @@ import './App.css';
 
 // 🛡️ BẢO VỆ ROUTE (Đã được vá lỗi chống lặp vô hạn)
 const ProtectedRoute = ({ children, allowedRole }) => {
-  const token = localStorage.getItem('access_token');
-  const role = localStorage.getItem('user_role');
+  const token = sessionStorage.getItem('access_token');
+  const role = sessionStorage.getItem('user_role');
 
   if (!token) {
     return <Navigate to="/login" replace />;
@@ -34,7 +34,7 @@ const ProtectedRoute = ({ children, allowedRole }) => {
     if (role === 'client') return <Navigate to="/client" replace />;
 
     // Nếu role bị lỗi/rỗng -> xoá bộ nhớ và bắt đăng nhập lại
-    localStorage.clear();
+    sessionStorage.clear();
     return <Navigate to="/login" replace />;
   }
 
@@ -103,6 +103,7 @@ function App() {
             <PublicFreelancerProfile />
           </ProtectedRoute>
         } />
+
         <Route path="/notifications" element={
           <ProtectedRoute>
             <Notifications />

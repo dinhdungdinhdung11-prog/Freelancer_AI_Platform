@@ -2,6 +2,7 @@ import magic
 import os
 from django.core.exceptions import ValidationError
 
+# Hàm kiểm tra tính hợp lệ của trường file_signature
 def validate_file_signature(file_obj, allowed_mime_types, max_size_mb=5):
     """
     Kiểm tra chữ ký file (Magic Numbers) để xác thực loại file thực tế.
@@ -26,10 +27,12 @@ def validate_file_signature(file_obj, allowed_mime_types, max_size_mb=5):
     if mime_type not in allowed_mime_types:
         raise ValidationError(f"Loại file không hợp lệ ({mime_type}). Chỉ chấp nhận: {', '.join(allowed_mime_types)}")
 
+# Hàm kiểm tra tính hợp lệ của trường cv_file
 def validate_cv_file(file_obj):
     allowed = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']
     validate_file_signature(file_obj, allowed, max_size_mb=10)
 
+# Hàm kiểm tra tính hợp lệ của trường image_file
 def validate_image_file(file_obj):
     allowed = ['image/jpeg', 'image/png', 'image/webp']
     validate_file_signature(file_obj, allowed, max_size_mb=5)

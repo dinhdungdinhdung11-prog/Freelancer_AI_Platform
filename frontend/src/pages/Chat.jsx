@@ -5,7 +5,7 @@ import api from '../api';
 const ChatPage = () => {
     const navigate = useNavigate();
     const location = useLocation();
-    const userId = localStorage.getItem('user_id');
+    const userId = sessionStorage.getItem('user_id');
     const scrollRef = useRef();
 
     const [conversations, setConversations] = useState([]);

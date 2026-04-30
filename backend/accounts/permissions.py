@@ -1,10 +1,12 @@
 from rest_framework import permissions
 
+# Class định nghĩa dữ liệu (Model/Entity) cho IsOwnerOrReadOnly
 class IsOwnerOrReadOnly(permissions.BasePermission):
     """
     Object-level permission to only allow owners of an object to edit it.
     Assumes the model instance has a `user` attribute.
     """
+    # Hàm kiểm tra quyền truy cập vào object cụ thể
     def has_object_permission(self, request, view, obj):
         # Quyền đọc (GET, HEAD, OPTIONS) luôn được cho phép
         if request.method in permissions.SAFE_METHODS:
@@ -25,10 +27,12 @@ class IsOwnerOrReadOnly(permissions.BasePermission):
             
         return False
 
+# Class định nghĩa dữ liệu (Model/Entity) cho IsFreelancerOwner
 class IsFreelancerOwner(permissions.BasePermission):
     """
     Permission for Application and Profile where obj.freelancer.user or obj.user is the owner.
     """
+    # Hàm kiểm tra quyền truy cập vào object cụ thể
     def has_object_permission(self, request, view, obj):
         if request.method in permissions.SAFE_METHODS:
             return True

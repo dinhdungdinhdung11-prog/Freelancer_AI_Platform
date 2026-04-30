@@ -4,11 +4,13 @@ from .models import Review
 from .serializers import ReviewSerializer
 from accounts.permissions import IsOwnerOrReadOnly
 
+# Class xử lý API (View) cho ReviewViewSet
 class ReviewViewSet(viewsets.ModelViewSet):
     queryset = Review.objects.all()
     serializer_class = ReviewSerializer
     permission_classes = [permissions.IsAuthenticatedOrReadOnly, IsOwnerOrReadOnly]
 
+    # Hàm thực hiện lưu đối tượng mới vào database
     def perform_create(self, serializer):
         # BẢO MẬT BUSINESS LOGIC: Chỉ cho phép review nếu Freelancer đã được chấp nhận (Accepted) cho Job này
         from jobs.models import Application
@@ -31,6 +33,7 @@ class ReviewViewSet(viewsets.ModelViewSet):
 
         serializer.save(reviewer=user)
 
+    # Hàm lấy danh sách đối tượng từ database
     def get_queryset(self):
         queryset = Review.objects.all()
         reviewee_id = self.request.query_params.get('reviewee_id')

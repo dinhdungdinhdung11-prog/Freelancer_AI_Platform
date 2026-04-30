@@ -1,6 +1,7 @@
 import pdfplumber
 import os
 
+# Hàm thực hiện extract text from cv
 def extract_text_from_cv(file_path):
     """
     Đọc file PDF từ đường dẫn và trả về chuỗi văn bản thuần túy.

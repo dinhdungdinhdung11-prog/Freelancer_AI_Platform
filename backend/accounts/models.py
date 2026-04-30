@@ -2,7 +2,9 @@ from django.db import models
 from django.contrib.auth.models import AbstractUser
 from .validators import validate_cv_file, validate_image_file
 
+# Class định nghĩa dữ liệu (Model/Entity) cho User
 class User(AbstractUser):
+    # Class định nghĩa dữ liệu (Model/Entity) cho Role
     class Role(models.TextChoices):
         FREELANCER = "FREELANCER", "Freelancer"
         CLIENT = "CLIENT", "Client"
@@ -14,9 +16,11 @@ class User(AbstractUser):
         default=Role.FREELANCER
     )
 
+    # Hàm trả về chuỗi đại diện cho object
     def __str__(self):
         return f"{self.username} ({self.role})"
 
+# Class định nghĩa dữ liệu (Model/Entity) cho FreelancerProfile
 class FreelancerProfile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='freelancer_profile')
     full_name = models.CharField(max_length=255)
@@ -28,9 +32,11 @@ class FreelancerProfile(models.Model):
     ai_summary_report = models.TextField(null=True, blank=True) 
     experience_level = models.CharField(max_length=50, default='Junior', blank=True, null=True)
 
+    # Hàm trả về chuỗi đại diện cho object
     def __str__(self):
         return self.full_name
 
+# Class định nghĩa dữ liệu (Model/Entity) cho WorkExperience
 class WorkExperience(models.Model):
     profile = models.ForeignKey(FreelancerProfile, on_delete=models.CASCADE, related_name='work_experiences')
     company = models.CharField(max_length=255)
@@ -40,9 +46,11 @@ class WorkExperience(models.Model):
     is_current = models.BooleanField(default=False)
     description = models.TextField(blank=True)
 
+    # Hàm trả về chuỗi đại diện cho object
     def __str__(self):
         return f"{self.position} at {self.company}"
 
+# Class định nghĩa dữ liệu (Model/Entity) cho Education
 class Education(models.Model):
     profile = models.ForeignKey(FreelancerProfile, on_delete=models.CASCADE, related_name='educations')
     school = models.CharField(max_length=255)
@@ -51,28 +59,36 @@ class Education(models.Model):
     start_date = models.DateField(null=True, blank=True)
     end_date = models.DateField(null=True, blank=True)
 
+    # Hàm trả về chuỗi đại diện cho object
     def __str__(self):
         return f"{self.degree} from {self.school}"
 
+# Class định nghĩa dữ liệu (Model/Entity) cho Industry
 class Industry(models.Model):
     name = models.CharField(max_length=100, unique=True)
 
+    # Hàm trả về chuỗi đại diện cho object
     def __str__(self):
         return self.name
 
+# Class định nghĩa dữ liệu (Model/Entity) cho ExtFreelancerInfo
 class ExtFreelancerInfo(models.Model):
     profile = models.OneToOneField(FreelancerProfile, on_delete=models.CASCADE, related_name='ext_info')
     professional_title = models.CharField(max_length=255, blank=True, null=True)
     hourly_rate = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     location = models.CharField(max_length=255, blank=True, null=True)
 
+    # Lớp Meta chứa thông tin cấu hình cho class này
     class Meta:
         db_table = 'ext_freelancer_info'
 
+    # Hàm trả về chuỗi đại diện cho object
     def __str__(self):
         return f"Ext info for {self.profile.full_name}"
 
+# Class định nghĩa dữ liệu (Model/Entity) cho CompanyProfile
 class CompanyProfile(models.Model):
+    # Class định nghĩa dữ liệu (Model/Entity) cho CompanySize
     class CompanySize(models.TextChoices):
         SIZE_1_10 = "1-10", "1-10 nhân viên"
         SIZE_11_50 = "11-50", "11-50 nhân viên"
@@ -98,5 +114,6 @@ class CompanyProfile(models.Model):
     linkedin = models.CharField(max_length=255, blank=True, null=True)
     twitter = models.CharField(max_length=255, blank=True, null=True)
 
+    # Hàm trả về chuỗi đại diện cho object
     def __str__(self):
         return self.company_name

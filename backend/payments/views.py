@@ -14,17 +14,21 @@ from jobs.models import Job
 stripe.api_key = settings.STRIPE_SECRET_KEY
 webhook_secret = getattr(settings, 'STRIPE_WEBHOOK_SECRET', None)
 
+# Class xử lý API (View) cho WalletDetailView
 class WalletDetailView(views.APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    # Hàm thực hiện get
     def get(self, request):
         wallet, _ = Wallet.objects.get_or_create(user=request.user)
         serializer = WalletSerializer(wallet)
         return Response(serializer.data)
 
+# Class xử lý API (View) cho DepositView
 class DepositView(views.APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    # Hàm thực hiện post
     def post(self, request):
         amount = request.data.get('amount')
         if not amount or float(amount) <= 0:
@@ -45,9 +49,11 @@ class DepositView(views.APIView):
 
         return Response({'message': f'Successfully deposited ${amount}', 'balance': wallet.balance})
 
+# Class xử lý API (View) cho CreatePaymentIntentView
 class CreatePaymentIntentView(views.APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    # Hàm thực hiện post
     def post(self, request):
         amount = request.data.get('amount')
         if not amount or float(amount) <= 0:
@@ -68,9 +74,11 @@ class CreatePaymentIntentView(views.APIView):
         except Exception as e:
             return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
+# Class xử lý API (View) cho StripeWebhookView
 class StripeWebhookView(views.APIView):
     permission_classes = [permissions.AllowAny] # Stripe needs to call this without auth
 
+    # Hàm thực hiện post
     def post(self, request):
         payload = request.body
         sig_header = request.META.get('HTTP_STRIPE_SIGNATURE')
@@ -114,9 +122,11 @@ class StripeWebhookView(views.APIView):
 
         return Response({'status': 'success'})
 
+# Class xử lý API (View) cho MoMoCreatePaymentView
 class MoMoCreatePaymentView(views.APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    # Hàm thực hiện post
     def post(self, request):
         amount = request.data.get('amount')
         order_info = request.data.get('order_info', 'Nạp tiền vào ví FreelanceAI')
@@ -148,9 +158,11 @@ class MoMoCreatePaymentView(views.APIView):
         else:
             return Response({'error': response.get('message', 'MoMo API Error')}, status=status.HTTP_400_BAD_REQUEST)
 
+# Class xử lý API (View) cho MoMoIPNView
 class MoMoIPNView(views.APIView):
     permission_classes = [permissions.AllowAny]
 
+    # Hàm thực hiện post
     def post(self, request):
         # IMPORTANT: Use raw body for signature verification as required by security best practices
         payload = request.body.decode('utf-8')
@@ -199,9 +211,11 @@ class MoMoIPNView(views.APIView):
 
         return Response(status=status.HTTP_204_NO_CONTENT)
 
+# Class xử lý API (View) cho MockPaymentSuccessView
 class MockPaymentSuccessView(views.APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    # Hàm thực hiện post
     def post(self, request):
         order_id = request.data.get('orderId')
         amount = request.data.get('amount')
@@ -225,9 +239,11 @@ class MockPaymentSuccessView(views.APIView):
         except Transaction.DoesNotExist:
             return Response({'error': 'Transaction not found'}, status=status.HTTP_404_NOT_FOUND)
 
+# Class xử lý API (View) cho BuyAICreditsView
 class BuyAICreditsView(views.APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    # Hàm thực hiện post
     def post(self, request):
         wallet, _ = Wallet.objects.get_or_create(user=request.user)
         cost = settings.AI_CREDIT_PRICE
@@ -251,9 +267,11 @@ class BuyAICreditsView(views.APIView):
 
         return Response({'message': f'Successfully purchased {credits_to_add} credits'})
 
+# Class xử lý API (View) cho EscrowActionView
 class EscrowActionView(views.APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    # Hàm thực hiện post
     def post(self, request, action):
         job_id = request.data.get('job_id')
         job = Job.objects.get(id=job_id)

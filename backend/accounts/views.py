@@ -18,9 +18,11 @@ import uuid
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
+# Class xử lý API (View) cho GoogleLoginView
 class GoogleLoginView(APIView):
     permission_classes = (AllowAny,)
 
+    # Hàm thực hiện post
     def post(self, request):
         token = request.data.get('token')
         role_param = request.data.get('role', 'FREELANCER')  # fallback if missing
@@ -115,6 +117,7 @@ class GoogleLoginView(APIView):
         except Exception as e:
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
+# Class xử lý API (View) cho FreelancerProfileViewSet
 class FreelancerProfileViewSet(viewsets.ModelViewSet):
     queryset = FreelancerProfile.objects.all()
     serializer_class = FreelancerProfileSerializer
@@ -122,6 +125,7 @@ class FreelancerProfileViewSet(viewsets.ModelViewSet):
 
     # API Custom: /api/freelancers/{id}/extract_cv/
     @action(detail=True, methods=['post'])
+    # Hàm thực hiện extract cv
     def extract_cv(self, request, pk=None):
         profile = self.get_object()
         
@@ -148,6 +152,7 @@ class FreelancerProfileViewSet(viewsets.ModelViewSet):
             return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
     @action(detail=True, methods=['post'])
+    # Hàm thực hiện generate bio
     def generate_bio(self, request, pk=None):
         profile = self.get_object()
         if profile.user != request.user:
@@ -158,6 +163,7 @@ class FreelancerProfileViewSet(viewsets.ModelViewSet):
         return Response(result, status=status.HTTP_400_BAD_REQUEST)
 
     @action(detail=True, methods=['post'])
+    # Hàm thực hiện suggest skills
     def suggest_skills(self, request, pk=None):
         profile = self.get_object()
         if profile.user != request.user:
@@ -167,14 +173,17 @@ class FreelancerProfileViewSet(viewsets.ModelViewSet):
             return Response(result, status=status.HTTP_200_OK)
         return Response(result, status=status.HTTP_400_BAD_REQUEST)
 
+# Class xử lý API (View) cho CompanyProfileViewSet
 class CompanyProfileViewSet(viewsets.ModelViewSet):
     queryset = CompanyProfile.objects.all()
     serializer_class = CompanyProfileSerializer
     permission_classes = [permissions.IsAuthenticatedOrReadOnly, IsOwnerOrReadOnly]
     
+# Class xử lý API (View) cho CustomTokenObtainPairView
 class CustomTokenObtainPairView(TokenObtainPairView):
     serializer_class = CustomTokenObtainPairSerializer
 
+# Class xử lý API (View) cho RegisterView
 class RegisterView(generics.CreateAPIView):
     queryset = User.objects.all()
     permission_classes = (AllowAny,)

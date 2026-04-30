@@ -45,10 +45,10 @@ function Login() {
                     return;
                 }
 
-                localStorage.setItem('access_token', access);
-                localStorage.setItem('user_role', safeRole || roleRef.current.toLowerCase());
-                localStorage.setItem('username', responseUsername || '');
-                if (user_id) localStorage.setItem('user_id', user_id);
+                sessionStorage.setItem('access_token', access);
+                sessionStorage.setItem('user_role', safeRole || roleRef.current.toLowerCase());
+                sessionStorage.setItem('username', responseUsername || '');
+                if (user_id) sessionStorage.setItem('user_id', user_id);
 
                 if (safeRole === 'freelancer' || (!safeRole && roleRef.current.toLowerCase() === 'freelancer')) {
                     navigate('/freelancer', { replace: true });
@@ -87,10 +87,10 @@ function Login() {
                 return;
             }
 
-            localStorage.setItem('access_token', access);
-            localStorage.setItem('user_role', safeRole);
-            localStorage.setItem('username', responseUsername);
-            localStorage.setItem('user_id', user_id);
+            sessionStorage.setItem('access_token', access);
+            sessionStorage.setItem('user_role', safeRole);
+            sessionStorage.setItem('username', responseUsername);
+            sessionStorage.setItem('user_id', user_id);
 
             if (safeRole === 'freelancer') {
                 navigate('/freelancer', { replace: true });

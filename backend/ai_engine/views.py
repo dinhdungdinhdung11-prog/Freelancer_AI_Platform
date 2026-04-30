@@ -6,13 +6,16 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status, permissions
 
+# Class xử lý API (View) cho AIAnalysisViewSet
 class AIAnalysisViewSet(viewsets.ModelViewSet):
     queryset = AIAnalysis.objects.all()
     serializer_class = AIAnalysisSerializer
     
+# Class xử lý API (View) cho ChatWithAIView
 class ChatWithAIView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    # Hàm thực hiện post
     def post(self, request):
         user_message = request.data.get('user_message')
         
@@ -27,9 +30,11 @@ class ChatWithAIView(APIView):
         else:
             return Response({"error": result["message"]}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
+# Class xử lý API (View) cho AnalyzeCVView
 class AnalyzeCVView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    # Hàm thực hiện post
     def post(self, request):
         from accounts.models import FreelancerProfile
         import os

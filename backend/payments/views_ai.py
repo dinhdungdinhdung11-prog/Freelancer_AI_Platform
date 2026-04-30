@@ -5,9 +5,11 @@ from rest_framework.response import Response
 from .models import Wallet, AIServiceLog
 from ai_engine.services import client # Gemini client
 
+# Class xử lý API (View) cho AICreditRequiredView
 class AICreditRequiredView(views.APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    # Hàm thực hiện check credits
     def check_credits(self, user):
         wallet, _ = Wallet.objects.get_or_create(user=user)
         cost = settings.AI_SERVICE_COST
@@ -15,6 +17,7 @@ class AICreditRequiredView(views.APIView):
             return False, cost
         return True, cost
 
+    # Hàm thực hiện deduct credits
     def deduct_credits(self, user, service_name):
         wallet = user.wallet
         cost = settings.AI_SERVICE_COST
@@ -27,7 +30,9 @@ class AICreditRequiredView(views.APIView):
                 credits_used=cost
             )
 
+# Class xử lý API (View) cho SmartJobAnalyzerView
 class SmartJobAnalyzerView(AICreditRequiredView):
+    # Hàm thực hiện post
     def post(self, request):
         has_credits, cost = self.check_credits(request.user)
         if not has_credits:
@@ -47,7 +52,9 @@ class SmartJobAnalyzerView(AICreditRequiredView):
         except Exception as e:
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
+# Class xử lý API (View) cho TopCandidateRankerView
 class TopCandidateRankerView(AICreditRequiredView):
+    # Hàm thực hiện post
     def post(self, request):
         has_credits, cost = self.check_credits(request.user)
         if not has_credits:

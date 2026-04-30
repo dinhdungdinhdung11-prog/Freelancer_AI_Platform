@@ -1,6 +1,7 @@
 from jobs.models import Job, Application
 from accounts.models import FreelancerProfile
 
+# Hàm lấy dữ liệu level value
 def get_level_value(level_str):
     """Ánh xạ chuỗi cấp độ sang giá trị số để so sánh."""
     levels = {
@@ -13,6 +14,7 @@ def get_level_value(level_str):
     }
     return levels.get(level_str.lower(), 2) # Mặc định là Fresher nếu không khớp
 
+# Hàm thực hiện calculate and save matching score
 def calculate_and_save_matching_score(freelancer_id, job_id, save_application=True):
     """
     Tính toán Matching Score theo hệ trọng số:

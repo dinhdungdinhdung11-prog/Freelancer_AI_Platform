@@ -5,7 +5,7 @@ import ClientSidebar from '../components/ClientSidebar';
 
 function PostJob() {
     const navigate = useNavigate();
-    const userId = localStorage.getItem('user_id');
+    const userId = sessionStorage.getItem('user_id');
 
     // --- 1. STATE DỮ LIỆU ---
     const [company, setCompany] = useState(null);
@@ -60,7 +60,7 @@ function PostJob() {
     const handleLogout = (e) => {
         if (e) e.preventDefault();
         if (window.confirm("Bạn có chắc chắn muốn đăng xuất không?")) {
-            localStorage.clear();
+            sessionStorage.clear();
             navigate('/');
         }
     };

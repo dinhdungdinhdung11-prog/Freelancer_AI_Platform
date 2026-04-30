@@ -18,7 +18,7 @@ function FreelancerDashboard() {
         // Nếu người dùng bấm "OK" (Đồng ý)
         if (isConfirm) {
             // Quét sạch toàn bộ Token và thông tin user trong trình duyệt
-            localStorage.clear();
+            sessionStorage.clear();
             // Bẻ lái thẳng về trang Login
             navigate('/');
         }
@@ -41,8 +41,8 @@ function FreelancerDashboard() {
         revieweeName: ''
     });
 
-    const username = localStorage.getItem('username') || 'Freelancer';
-    const userId = localStorage.getItem('user_id');
+    const username = sessionStorage.getItem('username') || 'Freelancer';
+    const userId = sessionStorage.getItem('user_id');
 
     // 2. GỌI API LẤY DỮ LIỆU THẬT
     useEffect(() => {

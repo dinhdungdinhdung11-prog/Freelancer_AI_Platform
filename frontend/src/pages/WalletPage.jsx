@@ -28,7 +28,7 @@ const WalletPage = () => {
     fetchData();
   }, []);
 
-  const username = localStorage.getItem('username') || 'Đình Dũng';
+  const username = sessionStorage.getItem('username') || 'Đình Dũng';
 
   if (loading) return (
     <div className="min-h-screen bg-[#f8fafb] flex items-center justify-center">

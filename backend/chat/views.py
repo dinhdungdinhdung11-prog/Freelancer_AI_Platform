@@ -8,14 +8,17 @@ from django.contrib.auth import get_user_model
 
 User = get_user_model()
 
+# Class xử lý API (View) cho ChatMessageViewSet
 class ChatMessageViewSet(viewsets.ModelViewSet):
     queryset = ChatMessage.objects.all()
     serializer_class = ChatMessageSerializer
     permission_classes = [permissions.IsAuthenticated]
 
+    # Hàm thực hiện lưu đối tượng mới vào database
     def perform_create(self, serializer):
         serializer.save(sender=self.request.user)
 
+    # Hàm lấy danh sách đối tượng từ database
     def get_queryset(self):
         user = self.request.user
         other_user_id = self.request.query_params.get('other_user_id')
@@ -27,6 +30,7 @@ class ChatMessageViewSet(viewsets.ModelViewSet):
         return ChatMessage.objects.filter(Q(sender=user) | Q(receiver=user))
 
     @action(detail=False, methods=['get'])
+    # Hàm thực hiện conversations
     def conversations(self, request):
         user = request.user
         
@@ -86,6 +90,7 @@ class ChatMessageViewSet(viewsets.ModelViewSet):
         return Response(results)
 
     @action(detail=False, methods=['post'])
+    # Hàm thực hiện mark as read
     def mark_as_read(self, request):
         other_user_id = request.data.get('other_user_id')
         if not other_user_id:

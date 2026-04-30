@@ -17,7 +17,7 @@ const JobApplicants = () => {
 
     const fetchJobAndApplicants = async () => {
         try {
-            const userId = localStorage.getItem('user_id');
+            const userId = sessionStorage.getItem('user_id');
             const [jobRes, appsRes, companyRes] = await Promise.all([
                 api.get(`jobs/${jobId}/`),
                 api.get(`applications/`),
@@ -45,7 +45,7 @@ const JobApplicants = () => {
 
     const handleLogout = () => {
         if (window.confirm("Bạn có chắc muốn đăng xuất?")) {
-            localStorage.clear();
+            sessionStorage.clear();
             navigate('/');
         }
     };

@@ -2,27 +2,37 @@ from rest_framework import serializers
 from .models import Skill, Job, JobRequirement, Application, SavedJob
 from accounts.serializers import CompanyProfileSerializer, FreelancerProfileSerializer
 
+# Class chuyển đổi dữ liệu (Serializer) cho Skill
 class SkillSerializer(serializers.ModelSerializer):
+    # Lớp Meta chứa thông tin cấu hình cho class này
     class Meta:
         model = Skill
         fields = '__all__'
 
+# Class chuyển đổi dữ liệu (Serializer) cho JobRequirement
 class JobRequirementSerializer(serializers.Serializer):
+    # Trường dữ liệu mở rộng (Serializer Field): skill
     skill = serializers.CharField()
+    # Trường dữ liệu mở rộng (Serializer Field): weight
     weight = serializers.FloatField(default=1.0)
 
+    # Hàm thực hiện to representation
     def to_representation(self, instance):
         return {
             'skill': instance.skill.name,
             'weight': instance.weight
         }
 
+# Class chuyển đổi dữ liệu (Serializer) cho Job
 class JobSerializer(serializers.ModelSerializer):
     company = CompanyProfileSerializer(source='client', read_only=True)
     requirements = JobRequirementSerializer(source='jobrequirement_set', many=True, required=False)
+    # Trường dữ liệu mở rộng (Serializer Field): application_count
     application_count = serializers.IntegerField(read_only=True, default=0)
+    # Trường dữ liệu mở rộng (Serializer Field): matching_score
     matching_score = serializers.SerializerMethodField()
 
+    # Lớp Meta chứa thông tin cấu hình cho class này
     class Meta:
         model = Job
         fields = [
@@ -33,6 +43,7 @@ class JobSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['client']
 
+    # Hàm lấy dữ liệu matching score
     def get_matching_score(self, obj):
         request = self.context.get('request')
         if not request or not request.user.is_authenticated:
@@ -51,6 +62,7 @@ class JobSerializer(serializers.ModelSerializer):
         except Exception:
             return 0
 
+    # Hàm tạo mới đối tượng
     def create(self, validated_data):
         requirements_data = validated_data.pop('jobrequirement_set', [])
         try:
@@ -68,6 +80,7 @@ class JobSerializer(serializers.ModelSerializer):
             JobRequirement.objects.create(job=job, skill=skill_obj, weight=weight)
         return job
 
+    # Hàm cập nhật đối tượng
     def update(self, instance, validated_data):
         requirements_data = validated_data.pop('jobrequirement_set', None)
         instance = super().update(instance, validated_data)
@@ -83,10 +96,12 @@ class JobSerializer(serializers.ModelSerializer):
                 JobRequirement.objects.create(job=instance, skill=skill_obj, weight=weight)
         return instance
 
+# Class chuyển đổi dữ liệu (Serializer) cho Application
 class ApplicationSerializer(serializers.ModelSerializer):
     # Trả về thông tin đầy đủ của Freelancer để Client xem profile
     freelancer_info = FreelancerProfileSerializer(source='freelancer', read_only=True)
 
+    # Lớp Meta chứa thông tin cấu hình cho class này
     class Meta:
         model = Application
         fields = [
@@ -94,8 +109,10 @@ class ApplicationSerializer(serializers.ModelSerializer):
             'matching_score', 'status', 'applied_at'
         ]
 
+# Class chuyển đổi dữ liệu (Serializer) cho SavedJob
 class SavedJobSerializer(serializers.ModelSerializer):
     job_details = JobSerializer(source='job', read_only=True)
+    # Lớp Meta chứa thông tin cấu hình cho class này
     class Meta:
         model = SavedJob
         fields = ['id', 'freelancer', 'job', 'saved_at', 'job_details']

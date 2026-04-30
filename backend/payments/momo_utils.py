@@ -6,12 +6,14 @@ import time
 import uuid
 from django.conf import settings
 
+# Hàm thực hiện generate signature
 def generate_signature(data, secret_key):
     # Sort data by key and join with &
     raw_signature = "&".join([f"{k}={v}" for k, v in sorted(data.items())])
     h = hmac.new(secret_key.encode('utf-8'), raw_signature.encode('utf-8'), hashlib.sha256)
     return h.hexdigest()
 
+# Hàm thực hiện create momo payment
 def create_momo_payment(amount, order_id, order_info, return_url, notify_url):
     endpoint = "https://test-payment.momo.vn/v2/gateway/api/create" # Sandbox endpoint
     
@@ -60,6 +62,7 @@ def create_momo_payment(amount, order_id, order_info, return_url, notify_url):
     except Exception as e:
         return {"resultCode": -1, "message": str(e)}
 
+# Hàm thực hiện verify momo signature
 def verify_momo_signature(data, secret_key):
     received_signature = data.pop('signature', None)
     # The IPN fields are specific

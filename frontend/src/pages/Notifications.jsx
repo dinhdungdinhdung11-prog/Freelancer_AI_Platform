@@ -5,18 +5,18 @@ import ClientSidebar from '../components/ClientSidebar';
 
 function Notifications() {
     const navigate = useNavigate();
-    const userId = localStorage.getItem('user_id');
+    const userId = sessionStorage.getItem('user_id');
 
     const [company, setCompany] = useState(null);
     const [freelancer, setFreelancer] = useState(null);
     const [notifications, setNotifications] = useState([]); 
     const [loading, setLoading] = useState(true);
-    const role = localStorage.getItem('user_role');
+    const role = sessionStorage.getItem('user_role');
 
     const handleLogout = (e) => {
         if (e) e.preventDefault();
         if (window.confirm("Bạn có chắc chắn muốn đăng xuất không?")) {
-            localStorage.clear();
+            sessionStorage.clear();
             navigate('/');
         }
     };

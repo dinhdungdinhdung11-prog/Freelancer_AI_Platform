@@ -19,14 +19,14 @@ function ClientDashboard() {
     });
 
     const navigate = useNavigate();
-    const userId = localStorage.getItem('user_id');
+    const userId = sessionStorage.getItem('user_id');
 
     // --- LOGIC ĐĂNG XUẤT CÓ XÁC NHẬN ---
     const handleLogout = (e) => {
         e.preventDefault();
         const isConfirm = window.confirm("Bạn có chắc chắn muốn đăng xuất không?");
         if (isConfirm) {
-            localStorage.clear();
+            sessionStorage.clear();
             navigate('/');
         }
     };
