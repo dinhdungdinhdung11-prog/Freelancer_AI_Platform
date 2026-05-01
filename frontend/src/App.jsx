@@ -18,6 +18,7 @@ import PublicFreelancerProfile from './pages/PublicFreelancerProfile';
 import Chat from './pages/Chat';
 import WalletPage from './pages/WalletPage';
 import './App.css';
+import MyAISkills from './pages/MyAISkills';
 
 // 🛡️ BẢO VỆ ROUTE (Đã được vá lỗi chống lặp vô hạn)
 const ProtectedRoute = ({ children, allowedRole }) => {
@@ -69,6 +70,12 @@ function App() {
         <Route path="/jobs/:id" element={
           <ProtectedRoute allowedRole="freelancer">
             <JobDetail />
+          </ProtectedRoute>
+        } />
+        
+        <Route path="/my-ai-skills" element={
+          <ProtectedRoute allowedRole="freelancer">
+            <MyAISkills />
           </ProtectedRoute>
         } />
 
