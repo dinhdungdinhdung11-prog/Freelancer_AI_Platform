@@ -6,7 +6,7 @@ function FreelancerSidebar({ profile, username, handleLogout }) {
 
     const menuItems = [
         { name: 'Dashboard', icon: 'dashboard', path: '/freelancer' },
-        { name: 'My AI Skills', icon: 'psychology', path: '#' },
+        { name: 'My AI Skills', icon: 'psychology', path: '/my-ai-skills' },
         { name: 'Find Jobs', icon: 'search', path: '/find-jobs' },
         { name: 'Applications', icon: 'description', path: '#' },
         { name: 'Messages', icon: 'chat', path: '/chat' },
