@@ -20,7 +20,7 @@ from rest_framework.routers import DefaultRouter
 
 from accounts.views import FreelancerProfileViewSet, CompanyProfileViewSet
 from jobs.views import SkillViewSet, JobViewSet, ApplicationViewSet, SavedJobViewSet
-from ai_engine.views import AIAnalysisViewSet, ChatWithAIView, AnalyzeCVView
+from ai_engine.views import AIAnalysisViewSet, ChatWithAIView, AnalyzeCVView, GenerateQuizView, GenerateMiniProjectView, GenerateInterviewPrepView, SaveInterviewQuestionView
 from notifications.views import NotificationViewSet, AIChatHistoryViewSet
 from interactions.views import ReviewViewSet
 from chat.views import ChatMessageViewSet
@@ -54,6 +54,10 @@ urlpatterns = [
     path('api/', include(router.urls)),
     path('api/ai-chat/', ChatWithAIView.as_view(), name='chat_with_ai'),
     path('api/ai-analyze-cv/', AnalyzeCVView.as_view(), name='ai_analyze_cv'),
+    path('api/ai-engine/generate-quiz/', GenerateQuizView.as_view(), name='ai_generate_quiz'),
+    path('api/ai-engine/generate-project/', GenerateMiniProjectView.as_view(), name='ai_generate_project'),
+    path('api/ai-engine/generate-interview/', GenerateInterviewPrepView.as_view(), name='ai_generate_interview'),
+    path('api/ai-engine/save-interview-question/', SaveInterviewQuestionView.as_view(), name='ai_save_interview_question'),
     
     # --- CÁC API XÁC THỰC JWT ---
     # Đăng ký (Tạo tài khoản mới)

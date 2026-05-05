@@ -60,11 +60,8 @@ class GoogleLoginView(APIView):
             # Kiểm tra xem user có tồn tại bằng email này chưa
             user = User.objects.filter(email__iexact=email).first()
 
-            if action == 'register':
-                if user:
-                    return Response({'error': 'Email này đã tồn tại. Vui lòng chuyển sang trang Đăng nhập.'}, status=status.HTTP_400_BAD_REQUEST)
-                
-                # Tạo user mới
+            if not user:
+                # Tạo user mới (Tự động đăng ký)
                 base_username = email.split('@')[0]
                 random_suffix = str(uuid.uuid4())[:6]
                 username = f"{base_username}_{random_suffix}"
@@ -85,17 +82,14 @@ class GoogleLoginView(APIView):
                     FreelancerProfile.objects.create(user=user, full_name=full_name)
                 elif role_upper == User.Role.CLIENT:
                     CompanyProfile.objects.create(user=user, company_name=full_name)
-                    
-            elif action == 'login':
-                if not user:
-                    return Response({'error': 'Tài khoản chưa tồn tại. Vui lòng đăng ký trước.'}, status=status.HTTP_400_BAD_REQUEST)
-                
+            else:
+                # User đã tồn tại (Tự động đăng nhập)
                 # Kiểm tra vai trò của người dùng có khớp với vai trò đang chọn không
                 role_upper = role_param.upper()
                 if user.role != role_upper:
                     actual_role = "Freelancer" if user.role == "FREELANCER" else "Client"
                     return Response({
-                        'error': f'Tài khoản này đã được đăng ký với vai trò {actual_role}. Vui lòng chọn đúng vai trò để đăng nhập.'
+                        'error': f'Email này đã được liên kết với vai trò {actual_role}. Vui lòng chọn đúng vai trò để tiếp tục.'
                     }, status=status.HTTP_403_FORBIDDEN)
 
             # Tạo JWT Token

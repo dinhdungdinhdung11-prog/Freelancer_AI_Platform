@@ -47,18 +47,129 @@ class AnalyzeCVView(APIView):
                 return Response({"error": "Bạn chưa tải CV lên hồ sơ. Vui lòng cập nhật CV tại trang cá nhân để AI có thể phân tích."}, status=status.HTTP_400_BAD_REQUEST)
             
             cv_path = profile.cv_url.path
+            career_goal = request.data.get('career_goal')
             
+            if career_goal:
+                profile.career_goal = career_goal
+                profile.save()
+
             if not os.path.exists(cv_path):
                 return Response({"error": "Không tìm thấy file CV trên máy chủ."}, status=status.HTTP_404_NOT_FOUND)
             
-            result = analyze_cv_strengths_weaknesses(profile.id, cv_path)
+            result = analyze_cv_strengths_weaknesses(profile.id, cv_path, career_goal=career_goal)
             
             if result["status"] == "success":
+                # Save the roadmap to the profile
+                if isinstance(result.get("analysis"), dict) and "roadmap" in result["analysis"]:
+                    profile.learning_roadmap = result["analysis"]
+                    profile.save()
                 return Response({"analysis": result["analysis"]}, status=status.HTTP_200_OK)
             else:
                 return Response({"error": result["message"]}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
                 
         except FreelancerProfile.DoesNotExist:
             return Response({"error": "Hồ sơ Freelancer không tồn tại."}, status=status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+class GenerateQuizView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        task_title = request.data.get('task_title')
+        career_goal = request.data.get('career_goal')
+
+        if not task_title:
+            return Response({"error": "Vui lòng cung cấp task_title."}, status=status.HTTP_400_BAD_REQUEST)
+
+        from .services import generate_micro_quiz
+        result = generate_micro_quiz(task_title, career_goal)
+
+        if result["status"] == "success":
+            return Response({"quiz": result["quiz"]}, status=status.HTTP_200_OK)
+        else:
+            return Response({"error": result["message"]}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+class GenerateMiniProjectView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        from accounts.models import FreelancerProfile
+        topic_interest = request.data.get('topic_interest', 'Dự án thực tế')
+
+        try:
+            profile = FreelancerProfile.objects.get(user=request.user)
+            from .services import generate_mini_project
+            result = generate_mini_project(profile, topic_interest)
+
+            if result["status"] == "success":
+                return Response({"project": result["project"]}, status=status.HTTP_200_OK)
+            else:
+                return Response({"error": result["message"]}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except FreelancerProfile.DoesNotExist:
+            return Response({"error": "Hồ sơ Freelancer không tồn tại."}, status=status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+class GenerateInterviewPrepView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        try:
+            profile = FreelancerProfile.objects.get(user=request.user)
+            career_goal = profile.career_goal
+            
+            force_ai = request.data.get('force_ai', False)
+            company_type = request.data.get('company_type', 'All')
+            
+            # Simple Rate Limiting for force_ai
+            if force_ai:
+                from django.core.cache import cache
+                cache_key = f"generate_interview_{request.user.id}"
+                count = cache.get(cache_key, 0)
+                if count >= 3:
+                    return Response({"error": "Bạn đã vượt quá số lần tạo mới bằng AI (3 lần / 10 phút). Vui lòng thử lại sau."}, status=status.HTTP_429_TOO_MANY_REQUESTS)
+                cache.set(cache_key, count + 1, 600) # 10 phút
+            
+            from .services import generate_interview_prep
+            result = generate_interview_prep(career_goal, force_ai=force_ai, company_type=company_type)
+
+            if result["status"] == "success":
+                # Save to profile
+                profile.interview_prep_data = result["data"]
+                profile.save()
+                return Response(result["data"], status=status.HTTP_200_OK)
+            else:
+                return Response({"error": result["message"]}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except FreelancerProfile.DoesNotExist:
+            return Response({"error": "Hồ sơ Freelancer không tồn tại."}, status=status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+class SaveInterviewQuestionView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        try:
+            profile = FreelancerProfile.objects.get(user=request.user)
+            question_id = request.data.get('question_id')
+            
+            if not question_id:
+                return Response({"error": "Vui lòng cung cấp question_id"}, status=status.HTTP_400_BAD_REQUEST)
+                
+            from .models import InterviewQuestion, SavedInterviewQuestion
+            question = InterviewQuestion.objects.get(id=question_id)
+            
+            saved, created = SavedInterviewQuestion.objects.get_or_create(freelancer=profile, question=question)
+            if not created:
+                saved.delete()
+                return Response({"status": "unsaved"}, status=status.HTTP_200_OK)
+                
+            return Response({"status": "saved"}, status=status.HTTP_201_CREATED)
+            
+        except FreelancerProfile.DoesNotExist:
+            return Response({"error": "Hồ sơ Freelancer không tồn tại."}, status=status.HTTP_404_NOT_FOUND)
+        except InterviewQuestion.DoesNotExist:
+            return Response({"error": "Câu hỏi không tồn tại trong Global Question Bank."}, status=status.HTTP_404_NOT_FOUND)
         except Exception as e:
             return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)

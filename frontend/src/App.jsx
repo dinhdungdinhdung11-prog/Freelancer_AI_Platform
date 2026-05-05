@@ -17,6 +17,7 @@ import JobApplicants from './pages/JobApplicants';
 import PublicFreelancerProfile from './pages/PublicFreelancerProfile';
 import Chat from './pages/Chat';
 import WalletPage from './pages/WalletPage';
+import Learning from './pages/Learning';
 import './App.css';
 
 // 🛡️ BẢO VỆ ROUTE (Đã được vá lỗi chống lặp vô hạn)
@@ -123,6 +124,11 @@ function App() {
         <Route path="/wallet" element={
           <ProtectedRoute>
             <WalletPage />
+          </ProtectedRoute>
+        } />
+        <Route path="/learning" element={
+          <ProtectedRoute allowedRole="freelancer">
+            <Learning />
           </ProtectedRoute>
         } />
         <Route path="/public-profile/:id" element={<PublicCompanyProfile />} />
