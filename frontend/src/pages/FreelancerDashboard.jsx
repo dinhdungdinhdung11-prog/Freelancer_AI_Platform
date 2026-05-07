@@ -44,39 +44,41 @@ function FreelancerDashboard() {
     const username = sessionStorage.getItem('username') || 'Freelancer';
     const userId = sessionStorage.getItem('user_id');
 
+    const fetchDashboardData = async () => {
+        try {
+            const [profileRes, jobsRes, appsRes, notifRes, companiesRes, walletRes] = await Promise.all([
+                api.get('freelancers/'),
+                api.get('jobs/'),
+                api.get('applications/').catch(() => ({ data: { results: [] } })),
+                api.get('notifications/').catch(() => ({ data: { results: [] } })),
+                api.get('companies/').catch(() => ({ data: { results: [] } })),
+                api.get('payments/wallet/').catch(() => ({ data: null }))
+            ]);
+
+            const allProfiles = profileRes.data.results || profileRes.data;
+            const myProfile = allProfiles.find(p => String(p.user) === String(userId));
+
+            if (myProfile) {
+                setProfile(myProfile);
+            }
+
+            setJobs((jobsRes.data.results || jobsRes.data).filter(job => job.is_active));
+            setApplications(appsRes.data.results || appsRes.data || []);
+            setNotifications(notifRes.data.results || notifRes.data || []);
+            setCompanies(companiesRes.data.results || companiesRes.data || []);
+            
+            if (walletRes && walletRes.data) {
+                setWallet(walletRes.data);
+            }
+        } catch (error) {
+            console.error("❌ Lỗi khi tải dữ liệu Dashboard:", error);
+        } finally {
+            setLoading(false);
+        }
+    };
+
     // 2. GỌI API LẤY DỮ LIỆU THẬT
     useEffect(() => {
-        const fetchDashboardData = async () => {
-            try {
-                // Fetch song song 4 endpoints
-                const [profileRes, jobsRes, appsRes, notifRes, companiesRes] = await Promise.all([
-                    api.get('freelancers/'),
-                    api.get('jobs/'),
-                    api.get('applications/').catch(() => ({ data: { results: [] } })),
-                    api.get('notifications/').catch(() => ({ data: { results: [] } })),
-                    api.get('companies/').catch(() => ({ data: { results: [] } })),
-                    api.get('payments/wallet/').catch(() => ({ data: null }))
-                ]);
-
-                const allProfiles = profileRes.data.results || profileRes.data;
-                const myProfile = allProfiles.find(p => String(p.user) === String(userId));
-
-                if (myProfile) {
-                    setProfile(myProfile);
-                }
-
-                setJobs((jobsRes.data.results || jobsRes.data).filter(job => job.is_active));
-                setApplications(appsRes.data.results || appsRes.data || []);
-                setNotifications(notifRes.data.results || notifRes.data || []);
-                setCompanies(companiesRes.data.results || companiesRes.data || []);
-                setWallet(walletRes.data);
-            } catch (error) {
-                console.error("❌ Lỗi khi tải dữ liệu Dashboard:", error);
-            } finally {
-                setLoading(false);
-            }
-        };
-
         if (userId) fetchDashboardData();
         else setLoading(false);
     }, [userId]);

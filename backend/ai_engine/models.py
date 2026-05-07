@@ -73,3 +73,15 @@ class SavedInterviewQuestion(models.Model):
 
     def __str__(self):
         return f"{self.freelancer.full_name} saved {self.question.id}"
+
+class InterviewPracticeHistory(models.Model):
+    freelancer = models.ForeignKey('accounts.FreelancerProfile', on_delete=models.CASCADE, related_name="practice_history")
+    question_text = models.TextField()
+    question_type = models.CharField(max_length=50)
+    user_answer = models.TextField()
+    ai_feedback = models.JSONField(help_text="Lưu toàn bộ kết quả đánh giá (score, strengths, weaknesses, better_version)")
+    score = models.IntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Practice: {self.freelancer.full_name} - {self.score}/100"

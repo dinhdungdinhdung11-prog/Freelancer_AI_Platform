@@ -28,7 +28,7 @@ class JobSerializer(serializers.ModelSerializer):
     company = CompanyProfileSerializer(source='client', read_only=True)
     requirements = JobRequirementSerializer(source='jobrequirement_set', many=True, required=False)
     # Trường dữ liệu mở rộng (Serializer Field): application_count
-    application_count = serializers.IntegerField(read_only=True, default=0)
+    application_count = serializers.SerializerMethodField()
     # Trường dữ liệu mở rộng (Serializer Field): matching_score
     matching_score = serializers.SerializerMethodField()
 
@@ -54,13 +54,19 @@ class JobSerializer(serializers.ModelSerializer):
         
         try:
             profile = FreelancerProfile.objects.get(user=request.user)
-            # Chúng ta dùng hàm service đã có để tính toán
-            # Lần này chỉ tính (read-only), không tạo đơn ứng tuyển trong DB
-            return calculate_and_save_matching_score(profile.id, obj.id, save_application=False)
+            # Truyền chính object job (obj) và profile thay vì ID
+            return calculate_and_save_matching_score(obj, profile, save_application=False)
         except FreelancerProfile.DoesNotExist:
             return 0
-        except Exception:
+        except Exception as e:
+            print(f"Error calculating score: {e}")
             return 0
+
+    def get_application_count(self, obj):
+        """
+        Đếm số lượng ứng viên thực tế từ bảng Application.
+        """
+        return obj.applications.count()
 
     # Hàm tạo mới đối tượng
     def create(self, validated_data):

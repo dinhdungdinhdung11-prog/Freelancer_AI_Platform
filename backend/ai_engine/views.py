@@ -1,10 +1,11 @@
 from rest_framework import viewsets
-from .models import AIAnalysis
 from .serializers import AIAnalysisSerializer
 from .services import get_ai_chat_response
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status, permissions
+from accounts.models import FreelancerProfile
+from .models import AIAnalysis, InterviewQuestion, InterviewPracticeHistory
 
 # Class xử lý API (View) cho AIAnalysisViewSet
 class AIAnalysisViewSet(viewsets.ModelViewSet):
@@ -36,7 +37,6 @@ class AnalyzeCVView(APIView):
 
     # Hàm thực hiện post
     def post(self, request):
-        from accounts.models import FreelancerProfile
         import os
         from django.conf import settings
         from .services import analyze_cv_strengths_weaknesses
@@ -94,7 +94,6 @@ class GenerateMiniProjectView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request):
-        from accounts.models import FreelancerProfile
         topic_interest = request.data.get('topic_interest', 'Dự án thực tế')
 
         try:
@@ -132,7 +131,7 @@ class GenerateInterviewPrepView(APIView):
                 cache.set(cache_key, count + 1, 600) # 10 phút
             
             from .services import generate_interview_prep
-            result = generate_interview_prep(career_goal, force_ai=force_ai, company_type=company_type)
+            result = generate_interview_prep(career_goal, user=request.user, force_ai=force_ai, company_type=company_type)
 
             if result["status"] == "success":
                 # Save to profile
@@ -171,5 +170,63 @@ class SaveInterviewQuestionView(APIView):
             return Response({"error": "Hồ sơ Freelancer không tồn tại."}, status=status.HTTP_404_NOT_FOUND)
         except InterviewQuestion.DoesNotExist:
             return Response({"error": "Câu hỏi không tồn tại trong Global Question Bank."}, status=status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+class ReviewInterviewAnswerView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        question_text = request.data.get('question_text')
+        question_type = request.data.get('question_type', 'General')
+        user_answer = request.data.get('user_answer')
+
+        if not question_text or not user_answer:
+            return Response({"error": "Vui lòng cung cấp đầy đủ câu hỏi và câu trả lời."}, status=status.HTTP_400_BAD_REQUEST)
+
+        from .services import review_interview_answer_with_ai
+        result = review_interview_answer_with_ai(question_text, question_type, user_answer)
+
+        if result["status"] == "success":
+            # Save to history
+            try:
+                profile = FreelancerProfile.objects.get(user=request.user)
+                InterviewPracticeHistory.objects.create(
+                    freelancer=profile,
+                    question_text=question_text,
+                    question_type=question_type,
+                    user_answer=user_answer,
+                    ai_feedback=result["review"],
+                    score=result["review"].get("score", 0)
+                )
+            except Exception as e:
+                print("Failed to save practice history:", e)
+                
+            return Response(result["review"], status=status.HTTP_200_OK)
+        else:
+            return Response({"error": result["message"]}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+class PracticeHistoryView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        try:
+            profile = FreelancerProfile.objects.get(user=request.user)
+            history = InterviewPracticeHistory.objects.filter(freelancer=profile).order_by('-created_at')[:20]
+            
+            data = []
+            for item in history:
+                data.append({
+                    "id": item.id,
+                    "question_text": item.question_text,
+                    "question_type": item.question_type,
+                    "user_answer": item.user_answer,
+                    "ai_feedback": item.ai_feedback,
+                    "score": item.score,
+                    "created_at": item.created_at
+                })
+            return Response(data, status=status.HTTP_200_OK)
+        except FreelancerProfile.DoesNotExist:
+            return Response({"error": "Hồ sơ không tồn tại."}, status=status.HTTP_404_NOT_FOUND)
         except Exception as e:
             return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)

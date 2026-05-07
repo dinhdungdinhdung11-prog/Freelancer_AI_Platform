@@ -64,6 +64,14 @@ function Learning() {
     const [interviewFilterCompany, setInterviewFilterCompany] = useState("All");
     const [expandedQuestions, setExpandedQuestions] = useState({});
     const [savedQuestionIds, setSavedQuestionIds] = useState([]);
+    const [practiceHistory, setPracticeHistory] = useState([]);
+
+    // STATES FOR INTERVIEW PRACTICE
+    const [practiceModalOpen, setPracticeModalOpen] = useState(false);
+    const [selectedQuestion, setSelectedQuestion] = useState(null);
+    const [userAnswer, setUserAnswer] = useState("");
+    const [reviewLoading, setReviewLoading] = useState(false);
+    const [reviewResult, setReviewResult] = useState(null);
 
     // XỬ LÝ ĐĂNG XUẤT
     const handleLogout = (e) => {
@@ -100,6 +108,7 @@ function Learning() {
                 if (myProfile.interview_prep_data) {
                     setInterviewData(myProfile.interview_prep_data);
                 }
+                fetchPracticeHistory();
             }
         } catch (error) {
             console.error("Lỗi khi tải dữ liệu:", error);
@@ -188,9 +197,6 @@ function Learning() {
             const response = await api.post("ai-engine/generate-interview/", payload);
             setInterviewData(response.data);
             setExpandedQuestions({});
-            if (forceAi) {
-                updateProfileData({ interview_prep_data: response.data });
-            }
         } catch (error) {
             console.error("Lỗi khi tạo bộ câu hỏi:", error);
             setError(error.response?.data?.error || "Không thể tạo bộ câu hỏi lúc này. Vui lòng thử lại sau.");
@@ -200,6 +206,15 @@ function Learning() {
     };
 
     // HÀM LƯU BỘ CÂU HỎI VÀO MY PRACTICE
+    const fetchPracticeHistory = async () => {
+        try {
+            const res = await api.get('ai-engine/practice-history/');
+            setPracticeHistory(res.data);
+        } catch (err) {
+            console.error("Lỗi lấy lịch sử luyện tập:", err);
+        }
+    };
+
     const handleSaveQuestion = async (e, qId) => {
         e.stopPropagation();
         if (!qId) return;
@@ -212,6 +227,49 @@ function Learning() {
             }
         } catch (error) {
             alert(error.response?.data?.error || "Có lỗi xảy ra khi lưu câu hỏi.");
+        }
+    };
+
+    // SCROLL TO TOP WHEN FILTER CHANGES
+    useEffect(() => {
+        const listContainer = document.querySelector('.interview-list-container');
+        if (listContainer) {
+            listContainer.scrollTo({ top: 0, behavior: 'smooth' });
+        } else {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    }, [interviewFilterCat, interviewFilterDiff, interviewFilterCompany]);
+
+    // HÀM LUYỆN TẬP PHỎNG VẤN
+    const handlePracticeClick = (question) => {
+        setSelectedQuestion(question);
+        setPracticeModalOpen(true);
+        setUserAnswer("");
+        setReviewResult(null);
+    };
+
+    const handleSubmitAnswer = async () => {
+        if (!userAnswer.trim()) return;
+        setReviewLoading(true);
+        try {
+            const response = await api.post('ai-engine/review-answer/', {
+                question_text: selectedQuestion.question,
+                question_type: selectedQuestion.type,
+                user_answer: userAnswer
+            });
+            setReviewResult(response.data);
+            fetchPracticeHistory(); // Refresh history
+            
+            // Re-fetch profile to get updated readiness score if necessary
+            const profRes = await api.get('freelancers/me/');
+            if (profRes.data.interview_prep_data) {
+                setInterviewData(profRes.data.interview_prep_data);
+            }
+        } catch (error) {
+            console.error("Lỗi đánh giá câu trả lời:", error);
+            alert("Không thể đánh giá câu trả lời lúc này. Thử lại sau.");
+        } finally {
+            setReviewLoading(false);
         }
     };
 
@@ -663,8 +721,8 @@ function Learning() {
                                         <span className="material-symbols-outlined text-teal-600 text-sm">radar</span>
                                         Biểu Đồ Năng Lực
                                     </h3>
-                                    <div className="h-48 w-full">
-                                        <ResponsiveContainer width="100%" height="100%">
+                                    <div className="h-[200px] w-full">
+                                        <ResponsiveContainer width="100%" height="100%" minHeight={200}>
                                             <RadarChart cx="50%" cy="50%" outerRadius="70%" data={radarData}>
                                                 <PolarGrid stroke="#e2e8f0" />
                                                 <PolarAngleAxis dataKey="subject" tick={{ fill: '#64748b', fontSize: 10, fontWeight: 'bold' }} />
@@ -717,7 +775,7 @@ function Learning() {
                                                     className="bg-white border border-slate-200 text-sm font-medium text-slate-600 px-3 py-1.5 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500/20"
                                                 >
                                                     <option value="All">Tất cả kỹ năng</option>
-                                                    {[...new Set(interviewData.question_bank?.map(q => q.category))].map((c, i) => (
+                                                    {[...new Set((interviewData.question_bank || []).map(q => q.category))].map((c, i) => (
                                                         <option key={i} value={c}>{c}</option>
                                                     ))}
                                                 </select>
@@ -745,8 +803,8 @@ function Learning() {
                                             </div>
                                         </div>
 
-                                        <div className="space-y-4 printable-area">
-                                            {interviewData.question_bank?.filter(q => (interviewFilterCat === 'All' || q.category === interviewFilterCat) && (interviewFilterDiff === 'All' || q.difficulty === interviewFilterDiff) && (interviewFilterCompany === 'All' || !q.company_type || q.company_type === interviewFilterCompany)).map((q, qIdx) => (
+                                        <div className="space-y-4 printable-area interview-list-container">
+                                            {(interviewData.question_bank || []).filter(q => (interviewFilterCat === 'All' || q.category === interviewFilterCat) && (interviewFilterDiff === 'All' || q.difficulty === interviewFilterDiff) && (interviewFilterCompany === 'All' || !q.company_type || q.company_type === interviewFilterCompany)).map((q, qIdx) => (
                                                 <div key={qIdx} className="bg-white rounded-2xl border border-slate-200/60 shadow-sm overflow-hidden">
                                                     <div 
                                                         onClick={() => setExpandedQuestions(prev => ({...prev, [qIdx]: !prev[qIdx]}))}
@@ -767,11 +825,22 @@ function Learning() {
                                                             <h3 className="font-bold text-slate-800 text-base leading-relaxed">{q.question}</h3>
                                                         </div>
                                                         <div className="flex flex-col items-center gap-2 print:hidden">
-                                                            {q.id && (
-                                                                <button onClick={(e) => handleSaveQuestion(e, q.id)} className="p-1 hover:bg-slate-200 rounded-full text-slate-400 transition-colors" title="Lưu câu hỏi này">
-                                                                    <span className={`material-symbols-outlined ${savedQuestionIds.includes(q.id) ? 'fill-current text-indigo-500' : ''}`} style={savedQuestionIds.includes(q.id) ? {fontVariationSettings: "'FILL' 1"} : {}}>bookmark</span>
+                                                            <div className="flex gap-1">
+                                                                <button 
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        handlePracticeClick(q);
+                                                                    }} 
+                                                                    className="px-3 py-1 bg-indigo-50 text-indigo-600 rounded-lg text-[10px] font-bold hover:bg-indigo-100 transition-colors border border-indigo-100"
+                                                                >
+                                                                    LUYỆN TẬP
                                                                 </button>
-                                                            )}
+                                                                {q.id && (
+                                                                    <button onClick={(e) => handleSaveQuestion(e, q.id)} className="p-1 hover:bg-slate-200 rounded-full text-slate-400 transition-colors" title="Lưu câu hỏi này">
+                                                                        <span className={`material-symbols-outlined ${savedQuestionIds.includes(q.id) ? 'fill-current text-indigo-500' : ''}`} style={savedQuestionIds.includes(q.id) ? {fontVariationSettings: "'FILL' 1"} : {}}>bookmark</span>
+                                                                    </button>
+                                                                )}
+                                                            </div>
                                                             <span className={`material-symbols-outlined text-slate-400 transition-transform ${expandedQuestions[qIdx] ? 'rotate-180' : ''}`}>expand_more</span>
                                                         </div>
                                                     </div>
@@ -789,6 +858,42 @@ function Learning() {
                                                 </div>
                                             ))}
                                         </div>
+                                        
+                                        {/* LỊCH SỬ LUYỆN TẬP */}
+                                        {practiceHistory?.length > 0 && (
+                                            <div className="mt-12">
+                                                <div className="flex items-center justify-between mb-6">
+                                                    <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+                                                        <span className="material-symbols-outlined text-indigo-600">history</span>
+                                                        Lịch sử luyện tập
+                                                    </h2>
+                                                    <span className="text-xs text-slate-400 font-medium">Hiển thị 20 lần gần nhất</span>
+                                                </div>
+                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                    {practiceHistory.map((h) => (
+                                                        <div key={h.id} className="bg-white p-5 rounded-2xl border border-slate-200/60 shadow-sm hover:border-indigo-200 transition-all group">
+                                                            <div className="flex items-center justify-between mb-3">
+                                                                <span className="text-[10px] font-bold text-slate-400 uppercase">{new Date(h.created_at).toLocaleDateString('vi-VN')}</span>
+                                                                <div className={`px-2 py-1 rounded-lg text-xs font-black ${h.score >= 80 ? 'bg-green-50 text-green-600' : h.score >= 60 ? 'bg-amber-50 text-amber-600' : 'bg-rose-50 text-rose-600'}`}>
+                                                                    {h.score}/100
+                                                                </div>
+                                                            </div>
+                                                            <h4 className="font-bold text-slate-800 text-sm line-clamp-2 mb-4 h-10">{h.question_text}</h4>
+                                                            <button 
+                                                                onClick={() => {
+                                                                    setSelectedQuestion({ question: h.question_text, type: h.question_type });
+                                                                    setReviewResult(h.ai_feedback);
+                                                                    setPracticeModalOpen(true);
+                                                                }}
+                                                                className="w-full py-2 text-xs font-bold text-indigo-600 bg-indigo-50 rounded-xl hover:bg-indigo-100 transition-colors"
+                                                            >
+                                                                Xem chi tiết nhận xét
+                                                            </button>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
                                     </div>
 
                                     <div className="space-y-6">
@@ -1040,6 +1145,123 @@ function Learning() {
                                             Lưu Vào Portfolio
                                         </button>
                                     </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* INTERVIEW PRACTICE MODAL */}
+            {practiceModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+                    <div className="bg-white rounded-3xl w-full max-w-2xl max-h-[90vh] overflow-hidden shadow-2xl flex flex-col">
+                        <div className="p-6 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white z-10">
+                            <h3 className="font-bold text-lg text-slate-800">Luyện Tập Phỏng Vấn</h3>
+                            <button onClick={() => setPracticeModalOpen(false)} className="p-2 text-slate-400 hover:bg-slate-100 rounded-full transition-colors">
+                                <span className="material-symbols-outlined">close</span>
+                            </button>
+                        </div>
+                        
+                        <div className="p-6 overflow-y-auto bg-slate-50 flex-1">
+                            {selectedQuestion && (
+                                <div className="space-y-6">
+                                    <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                                        <div className="flex items-center gap-2 mb-3">
+                                            <span className="text-[10px] font-bold uppercase tracking-wider bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-md">{selectedQuestion.type}</span>
+                                            <span className="text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-500 px-2 py-0.5 rounded-md">{selectedQuestion.category}</span>
+                                        </div>
+                                        <h4 className="font-bold text-slate-900 text-lg leading-relaxed">{selectedQuestion.question}</h4>
+                                    </div>
+
+                                    {!reviewResult ? (
+                                        <div className="space-y-4">
+                                            <div>
+                                                <label className="block text-sm font-bold text-slate-700 mb-2">Câu trả lời của bạn:</label>
+                                                <textarea 
+                                                    value={userAnswer}
+                                                    onChange={(e) => setUserAnswer(e.target.value)}
+                                                    placeholder="Nhập câu trả lời của bạn tại đây... (Nên dùng phương pháp STAR cho câu hỏi hành vi)"
+                                                    className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-4 text-sm focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none transition-all h-40 resize-none"
+                                                />
+                                            </div>
+                                            <button 
+                                                onClick={handleSubmitAnswer}
+                                                disabled={reviewLoading || !userAnswer.trim()}
+                                                className="w-full py-4 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition-colors shadow-lg shadow-indigo-900/20 flex items-center justify-center gap-2 disabled:bg-slate-300"
+                                            >
+                                                {reviewLoading ? <span className="material-symbols-outlined animate-spin">sync</span> : <span className="material-symbols-outlined">analytics</span>}
+                                                {reviewLoading ? 'AI đang phân tích câu trả lời...' : 'Gửi Câu Trả Lời'}
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                                <div className="md:col-span-1 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col items-center justify-center text-center">
+                                                    <span className="text-xs font-bold text-slate-400 uppercase mb-2">Điểm Đánh Giá</span>
+                                                    <div className={`text-5xl font-black ${reviewResult.score >= 80 ? 'text-green-500' : reviewResult.score >= 60 ? 'text-amber-500' : 'text-rose-500'}`}>
+                                                        {reviewResult.score}
+                                                    </div>
+                                                    <span className="text-xs font-bold text-slate-400 mt-1">/100</span>
+                                                </div>
+                                                <div className="md:col-span-2 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                                                    <h5 className="text-sm font-bold text-slate-800 mb-2 flex items-center gap-2">
+                                                        <span className="material-symbols-outlined text-indigo-500 text-sm">reviews</span>
+                                                        Nhận Xét Từ AI Recruiter
+                                                    </h5>
+                                                    <p className="text-sm text-slate-600 leading-relaxed italic">"{reviewResult.feedback}"</p>
+                                                </div>
+                                            </div>
+
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                <div className="bg-green-50 p-5 rounded-2xl border border-green-100">
+                                                    <h5 className="text-xs font-bold text-green-700 uppercase mb-3 flex items-center gap-2">
+                                                        <span className="material-symbols-outlined text-sm">check_circle</span>
+                                                        Điểm tốt
+                                                    </h5>
+                                                    <ul className="space-y-2">
+                                                        {reviewResult.strengths.map((s, i) => (
+                                                            <li key={i} className="text-sm text-green-800 flex items-start gap-2">
+                                                                <span className="mt-1 w-1 h-1 rounded-full bg-green-500 shrink-0" />
+                                                                {s}
+                                                            </li>
+                                                        ))}
+                                                    </ul>
+                                                </div>
+                                                <div className="bg-rose-50 p-5 rounded-2xl border border-rose-100">
+                                                    <h5 className="text-xs font-bold text-rose-700 uppercase mb-3 flex items-center gap-2">
+                                                        <span className="material-symbols-outlined text-sm">warning</span>
+                                                        Cần cải thiện
+                                                    </h5>
+                                                    <ul className="space-y-2">
+                                                        {reviewResult.weaknesses.map((w, i) => (
+                                                            <li key={i} className="text-sm text-rose-800 flex items-start gap-2">
+                                                                <span className="mt-1 w-1 h-1 rounded-full bg-rose-500 shrink-0" />
+                                                                {w}
+                                                            </li>
+                                                        ))}
+                                                    </ul>
+                                                </div>
+                                            </div>
+
+                                            <div className="bg-indigo-900 text-white p-6 rounded-2xl shadow-xl">
+                                                <h5 className="text-sm font-bold text-indigo-300 mb-4 flex items-center gap-2">
+                                                    <span className="material-symbols-outlined text-sm">auto_awesome</span>
+                                                    Phiên Bản Trả Lời Mẫu Xuất Sắc
+                                                </h5>
+                                                <div className="text-sm leading-relaxed whitespace-pre-wrap opacity-95">
+                                                    {reviewResult.better_version}
+                                                </div>
+                                            </div>
+
+                                            <button 
+                                                onClick={() => setReviewResult(null)}
+                                                className="w-full py-3 bg-white border border-slate-200 text-slate-700 font-bold rounded-xl hover:bg-slate-50 transition-colors"
+                                            >
+                                                Thử Lại Câu Trả Lời Khác
+                                            </button>
+                                        </div>
+                                    )}
                                 </div>
                             )}
                         </div>

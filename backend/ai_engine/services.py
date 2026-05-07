@@ -388,21 +388,76 @@ def analyze_cv_strengths_weaknesses(freelancer_profile_id, cv_absolute_path, car
 
     except Exception as e:
         return {"status": "error", "message": f"Lỗi AI: {str(e)}"}
-    finally:
-        # 3. Dọn dẹp file
-        if cv_file_uploaded:
-            try:
-                client.files.delete(name=cv_file_uploaded.name)
-            except Exception:
-                pass
 
-def generate_interview_prep(career_goal, current_roadmap_context=None, force_ai=False, company_type="All"):
+def review_interview_answer_with_ai(question_text, question_type, user_answer):
+    """
+    Sử dụng Gemini để đánh giá câu trả lời phỏng vấn của người dùng.
+    """
+    import json
+    
+    system_instruction = f"""
+    Bạn là một Senior Technical Recruiter chuyên nghiệp.
+    Hãy đánh giá câu trả lời của ứng viên cho câu hỏi phỏng vấn sau:
+    
+    CÂU HỎI: {question_text}
+    LOẠI CÂU HỎI: {question_type}
+    CÂU TRẢ LỜI CỦA ỨNG VIÊN: {user_answer}
+    
+    Yêu cầu đánh giá:
+    1. Score: Chấm điểm từ 0-100 dựa trên độ chính xác, sự tự tin và cấu trúc (ví dụ: dùng STAR cho Behavioral).
+    2. Feedback: Nhận xét tổng quan (ngắn gọn, chân thành).
+    3. Strengths: Danh sách 2-3 điểm tốt.
+    4. Weaknesses: Danh sách 1-2 điểm cần cải thiện.
+    5. Better Version: Viết lại một phiên bản câu trả lời mẫu xuất sắc dựa trên ý tưởng của ứng viên.
+    
+    CHỈ TRẢ VỀ JSON hợp lệ, KHÔNG bọc trong markdown ```json.
+    Định dạng:
+    {{
+        "score": <số nguyên>,
+        "feedback": "<nhận xét>",
+        "strengths": ["<điểm 1>", "<điểm 2>"],
+        "weaknesses": ["<điểm 1>", "<điểm 2>"],
+        "better_version": "<câu trả lời mẫu>"
+    }}
+    """
+    
+    try:
+        response = client.models.generate_content(
+            model="gemini-flash-latest",
+            contents=[system_instruction],
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+            )
+        )
+        
+        raw_text = response.text.strip()
+        if raw_text.startswith("```json"):
+            raw_text = raw_text[7:]
+        if raw_text.endswith("```"):
+            raw_text = raw_text[:-3]
+            
+        data = json.loads(raw_text.strip())
+        return {"status": "success", "review": data}
+    except Exception as e:
+        print("AI Review Error:", e)
+        return {"status": "error", "message": f"Lỗi AI khi đánh giá: {str(e)}"}
+
+def generate_interview_prep(career_goal, user=None, current_roadmap_context=None, force_ai=False, company_type="All"):
     from .models import InterviewQuestion
     import random
     import json
     
     goal_text = career_goal if career_goal else "IT Professional"
     company_filter = company_type if company_type and company_type != "All" else None
+    
+    # Calculate readiness score from history
+    readiness_score = 50 # Default
+    if user:
+        from .models import InterviewPracticeHistory
+        recent_practice = InterviewPracticeHistory.objects.filter(freelancer__user=user).order_by('-created_at')[:5]
+        if recent_practice.exists():
+            avg_score = sum(p.score for p in recent_practice) / len(recent_practice)
+            readiness_score = int(avg_score)
     
     selected_qs = []
     
@@ -459,7 +514,7 @@ def generate_interview_prep(career_goal, current_roadmap_context=None, force_ai=
                     })
                 
                 return {"status": "success", "data": {
-                    "interview_readiness_score": random.randint(65, 85),
+                    "interview_readiness_score": readiness_score,
                     "practice_suggestions": f"Luyện tập trả lời bằng phương pháp STAR cho các câu hỏi hành vi. Chú ý khái niệm về {goal_text}.",
                     "question_bank": qb
                 }}
@@ -547,7 +602,7 @@ def generate_interview_prep(career_goal, current_roadmap_context=None, force_ai=
                     "company_type": q.company_type
                 })
             return {"status": "success", "data": {
-                "interview_readiness_score": 50,
+                "interview_readiness_score": readiness_score,
                 "practice_suggestions": "Hệ thống AI đang quá tải, đây là bộ câu hỏi offline (từ Cache DB) dành cho bạn.",
                 "question_bank": qb
             }}
