@@ -51,11 +51,12 @@ const LandingPage = () => {
                 let fetchedFreelancers = freelancersRes.data.results || freelancersRes.data;
                 if (!fetchedFreelancers || fetchedFreelancers.length === 0) {
                     fetchedFreelancers = [
-                        { id: 'f1', full_name: 'Nguyen Van A', title: 'Senior Data Engineer', color: 'bg-emerald-100', iconColor: 'text-[#00bfa5]' },
-                        { id: 'f2', full_name: 'Tran Thi B', title: 'UI/UX Designer', color: 'bg-indigo-100', iconColor: 'text-indigo-600' }
+                        { id: 'f1', full_name: 'Nguyen Van A', title: 'Senior Data Engineer', skill_list: ['Python', 'Spark', 'SQL'], location: 'Ho Chi Minh', level: 5 },
+                        { id: 'f2', full_name: 'Tran Thi B', title: 'UI/UX Designer', skill_list: ['Figma', 'React', 'Tailwind'], location: 'Da Nang', level: 4 },
+                        { id: 'f3', full_name: 'Le Van C', title: 'Fullstack Developer', skill_list: ['NodeJS', 'React', 'MongoDB'], location: 'Hanoi', level: 3 }
                     ];
                 }
-                setFreelancers(fetchedFreelancers.slice(0, 4));
+                setFreelancers(fetchedFreelancers.slice(0, 6));
 
             } catch (error) {
                 console.error("Lỗi lấy dữ liệu:", error);
@@ -201,6 +202,47 @@ const LandingPage = () => {
                                     <span className="text-[#777777] text-xs font-medium">{company.address || 'Viet Nam'}</span>
                                     <div className="flex items-center gap-2 text-[#121212] text-[13px] font-bold">
                                         <span className="status-dot"></span> {company.jobs?.length || 0} Jobs <span className="text-[#a0a0a0] text-sm">&gt;</span>
+                                    </div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            </section>
+
+            {/* Top Freelancers Section - MỚI THÊM */}
+            <section className="py-32 bg-slate-50">
+                <div className="max-w-[1440px] mx-auto px-10">
+                    <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-20 gap-6">
+                        <div>
+                            <h2 className="text-4xl md:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight">Ứng Viên Tiềm Năng</h2>
+                            <p className="text-slate-500 mt-6 text-xl lg:text-2xl font-medium">Kết nối với những chuyên gia IT xuất sắc nhất hệ thống</p>
+                        </div>
+                        <Link to="/freelancers" className="text-[#00bfa5] font-black text-xl flex items-center hover:translate-x-2 transition-transform">
+                            Xem tất cả ứng viên <span className="material-symbols-outlined text-3xl ml-2">arrow_forward</span>
+                        </Link>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                        {freelancers.slice(0, 6).map((fl) => (
+                            <div key={fl.id} onClick={() => navigate(`/public-freelancer/${fl.id}`)} className="bg-white border border-[#e5e5e5] rounded-xl flex flex-col relative overflow-hidden transition-all duration-200 hover:shadow-lg hover:-translate-y-1 group cursor-pointer">
+                                <div className="card-bg opacity-40"></div>
+                                <div className="card-logo rounded-full overflow-hidden p-0 border-4 border-white shadow-xl">
+                                    <img src={fl.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(fl.full_name)}&background=random`} alt="Avatar" className="w-full h-full object-cover" />
+                                </div>
+                                <div className="pt-16 px-6 pb-6 text-center flex-grow flex flex-col">
+                                    <h3 className="text-lg font-bold text-[#121212] mb-1 group-hover:text-[#00bfa5] transition-colors">{fl.full_name}</h3>
+                                    <p className="text-sm font-semibold text-primary mb-4">{fl.professional_title || fl.title || 'IT Professional'}</p>
+                                    <div className="flex flex-wrap justify-center gap-2 mb-auto">
+                                        {(fl.skill_list || ['Developer']).slice(0, 3).map((skill, idx) => (
+                                            <span key={idx} className="bg-emerald-50 text-emerald-700 text-[11px] font-bold px-3 py-1 rounded-full border border-emerald-100">{skill}</span>
+                                        ))}
+                                    </div>
+                                </div>
+                                <div className="bg-[#fafafa] border-t border-[#e5e5e5] p-4 flex justify-between items-center">
+                                    <span className="text-[#777777] text-xs font-medium">{fl.location || 'Remote'}</span>
+                                    <div className="flex items-center gap-2 text-[#121212] text-[13px] font-bold">
+                                        <span className="material-symbols-outlined text-amber-400 text-sm fill-icon">star</span>
+                                        {fl.level || 1} Level <span className="text-[#a0a0a0] text-sm">&gt;</span>
                                     </div>
                                 </div>
                             </div>

@@ -31,6 +31,14 @@ class FreelancerProfile(models.Model):
     ai_score = models.IntegerField(default=0) 
     ai_summary_report = models.TextField(null=True, blank=True) 
     experience_level = models.CharField(max_length=50, default='Junior', blank=True, null=True)
+    career_goal = models.CharField(max_length=255, blank=True, null=True)
+    xp = models.IntegerField(default=0)
+    level = models.IntegerField(default=1)
+    learning_roadmap = models.JSONField(null=True, blank=True)
+    completed_tasks = models.JSONField(default=dict, blank=True)
+    saved_projects = models.JSONField(default=list, blank=True)
+    interview_prep_data = models.JSONField(null=True, blank=True)
+
 
     # Hàm trả về chuỗi đại diện cho object
     def __str__(self):

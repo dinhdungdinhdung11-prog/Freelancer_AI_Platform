@@ -84,6 +84,140 @@ def process_cv_with_ai(freelancer_profile_id, cv_absolute_path):
                 client.files.delete(name=cv_file_uploaded.name)
             except Exception:
                 pass
+
+# Hàm sinh câu hỏi trắc nghiệm ngắn bằng AI (Hybrid Approach)
+def generate_micro_quiz(task_title, career_goal):
+    """
+    Hàm sinh ra 10 câu hỏi trắc nghiệm. Kết hợp từ Database (QuestionBank) và AI.
+    """
+    from .models import QuestionBank
+    import random
+    
+    # 1. Trích xuất Keyword siêu cơ bản (VD: "Học React Hooks" -> "React")
+    # Để an toàn cho đồ án, ta lấy các từ dài làm keyword
+    keywords = [word for word in task_title.split() if len(word) > 2]
+    
+    # 2. Tìm trong Database
+    db_questions = []
+    for kw in keywords:
+        # Lấy tối đa 10 câu hỏi khớp với keyword
+        qs = list(QuestionBank.objects.filter(skill_topic__icontains=kw).order_by('?')[:10])
+        db_questions.extend(qs)
+        if len(db_questions) >= 10:
+            break
+            
+    # Lấy ngẫu nhiên tối đa 10 câu nếu dư
+    random.shuffle(db_questions)
+    selected_db_questions = db_questions[:10]
+    
+    # Chuyển đổi định dạng DB thành JSON
+    final_quiz = [
+        {
+            "question": q.question_text,
+            "options": q.options,
+            "correct_answer_index": q.correct_answer_index,
+            "explanation": q.explanation
+        } for q in selected_db_questions
+    ]
+    
+    # 3. Tính toán số lượng cần sinh thêm bằng AI
+    needed_count = 10 - len(final_quiz)
+    
+    if needed_count > 0:
+        goal_text = f"Mục tiêu nghề nghiệp: {career_goal}" if career_goal else ""
+        
+        prompt = f"""
+        Bạn là một chuyên gia đánh giá năng lực. Ứng viên đang học chủ đề: "{task_title}".
+        {goal_text}
+        
+        Hãy sinh ra chính xác {needed_count} câu hỏi trắc nghiệm ngắn gọn để kiểm tra kiến thức của họ về "{task_title}".
+        Mức độ câu hỏi: Vừa phải, mang tính thực tế.
+        
+        Trả về định dạng JSON thuần túy (không chứa block code markdown ```json):
+        [
+          {{
+            "question": "Nội dung câu hỏi?",
+            "options": ["A. Lựa chọn 1", "B. Lựa chọn 2", "C. Lựa chọn 3", "D. Lựa chọn 4"],
+            "correct_answer_index": 0,
+            "explanation": "Giải thích ngắn gọn."
+          }}
+        ]
+        """
+        
+        try:
+            response = client.models.generate_content(
+                model="gemini-flash-latest", 
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                )
+            )
+            
+            ai_generated_questions = json.loads(response.text)
+            
+            # Ngầm lưu lại vào Database để dùng cho lần sau
+            for ai_q in ai_generated_questions:
+                try:
+                    QuestionBank.objects.create(
+                        skill_topic=keywords[0] if keywords else task_title[:50],
+                        difficulty="MEDIUM",
+                        question_text=ai_q.get("question", ""),
+                        options=ai_q.get("options", []),
+                        correct_answer_index=ai_q.get("correct_answer_index", 0),
+                        explanation=ai_q.get("explanation", "")
+                    )
+                except Exception:
+                    pass # Bỏ qua nếu lỗi lưu DB
+                    
+            final_quiz.extend(ai_generated_questions)
+        except Exception as e:
+            # Nếu AI lỗi nhưng đã có câu hỏi trong DB thì vẫn trả về câu hỏi DB
+            if len(final_quiz) == 0:
+                return {"status": "error", "message": f"Lỗi sinh Quiz: {str(e)}"}
+
+    return {"status": "success", "quiz": final_quiz[:10]}
+
+# Hàm sinh dự án cá nhân hóa bằng AI
+def generate_mini_project(profile, topic_interest):
+    """
+    Hàm sinh ra dự án cuối khóa dựa trên mục tiêu nghề nghiệp và sở thích.
+    """
+    career_goal = getattr(profile, 'career_goal', 'Phát triển sự nghiệp')
+    skills = [fs.skill.name for fs in profile.skills.all()]
+    skills_str = ", ".join(skills) if skills else "Chưa có dữ liệu kỹ năng"
+    
+    prompt = f"""
+    Bạn là một Technical Mentor. Hãy tạo một đề bài Mini-Project cá nhân hóa cho học viên.
+    
+    Thông tin học viên:
+    - Kỹ năng hiện tại: {skills_str}
+    - Mục tiêu: {career_goal}
+    - Sở thích đặc biệt / Chủ đề mong muốn: {topic_interest}
+    
+    Hãy sinh ra đề bài dự án dưới dạng JSON thuần túy (không markdown):
+    {{
+      "project_title": "Tên dự án thú vị và thu hút",
+      "description": "Mô tả tổng quan về dự án (2-3 câu)",
+      "tech_stack": ["Công nghệ 1", "Công nghệ 2"],
+      "core_features": ["Tính năng cốt lõi 1", "Tính năng cốt lõi 2", "Tính năng cốt lõi 3"],
+      "bonus_challenges": ["Thử thách nâng cao 1 (Tùy chọn)"],
+      "learning_outcomes": "Dự án này giúp cải thiện kỹ năng gì để tiến gần hơn tới mục tiêu {career_goal}?"
+    }}
+    """
+    
+    try:
+        response = client.models.generate_content(
+            model="gemini-flash-latest", 
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+            )
+        )
+        
+        project_data = json.loads(response.text)
+        return {"status": "success", "project": project_data}
+    except Exception as e:
+        return {"status": "error", "message": f"Lỗi sinh Project: {str(e)}"}
             
 # Hàm lấy dữ liệu ai chat response
 def get_ai_chat_response(user, user_message):
@@ -180,26 +314,59 @@ def suggest_skills_with_ai(profile):
         return {"status": "error", "message": str(e)}
 
 # Hàm thực hiện analyze cv strengths weaknesses
-def analyze_cv_strengths_weaknesses(freelancer_profile_id, cv_absolute_path):
+def analyze_cv_strengths_weaknesses(freelancer_profile_id, cv_absolute_path, career_goal=None):
     """
     Hàm đọc CV và phân tích điểm mạnh, điểm yếu, và lời khuyên sự nghiệp.
     Sử dụng Gemini 2.5 Flash để xử lý tài liệu.
     """
-    system_instruction = """
-    Bạn là chuyên gia tư vấn sự nghiệp (Career Coach) cao cấp và chuyên gia HR. 
-    Hãy đọc kỹ nội dung trong file CV/Hồ sơ đính kèm và thực hiện phân tích chuyên sâu.
+    goal_text = f"Mục tiêu nghề nghiệp: {career_goal}" if career_goal else "Mục tiêu: Phát triển sự nghiệp tổng quát."
+
+    system_instruction = f"""
+    Bạn là chuyên gia tư vấn sự nghiệp (Career Coach) cao cấp. 
+    Hãy đọc kỹ nội dung trong file CV/Hồ sơ đính kèm và mục tiêu của ứng viên: "{goal_text}".
     
-    Yêu cầu cấu trúc phản hồi:
-    1. 🌟 **Tóm tắt chuyên môn**: (2-3 câu tổng quan nhất về ứng viên).
-    2. 💪 **Điểm mạnh nổi bật**: (Liệt kê 3-4 điểm mạnh về kỹ năng cứng, mềm hoặc kinh nghiệm dự án).
-    3. 🎯 **Điểm cần cải thiện**: (Những kỹ năng còn thiếu hoặc cách trình bày CV chưa tối ưu).
-    4. 🚀 **Lộ trình phát triển (Action Plan)**: (Gợi ý các công nghệ nên học thêm hoặc các chứng chỉ nên lấy).
-    
-    Lưu ý quan trọng:
-    - Trình bày bằng tiếng Việt.
-    - Ngôn ngữ chuyên nghiệp, mang tính xây dựng và khích lệ.
-    - Sử dụng định dạng Markdown (Emoji, Bullet points, Bold) để nội dung dễ đọc và đẹp mắt.
-    - Tuyệt đối không trả về JSON, hãy trả về văn bản Markdown thuần.
+    Hãy thực hiện phân tích chuyên sâu và trả về kết quả dưới định dạng JSON duy nhất.
+    Yêu cầu cấu trúc JSON (version v2.1):
+    {{
+      "version": "v2.1",
+      "summary": "Tóm tắt chuyên môn (2-3 câu)",
+      "job_readiness_score": 75,
+      "jd_skills": ["Kỹ năng 1", "Kỹ năng 2"],
+      "skills_gap": ["Kỹ năng thiếu 1", "Kỹ năng thiếu 2"],
+      "estimated_total_time": "6 tháng",
+      "next_milestone_recommendation": "Gợi ý hành động ngắn gọn cho 7-14 ngày tới.",
+      "certificate_recommendations": ["Tên chứng chỉ 1", "Tên chứng chỉ 2"],
+      "strengths": ["Điểm mạnh 1", "Điểm mạnh 2"],
+      "weaknesses": ["Điểm cần cải thiện 1"],
+      "roadmap": [
+        {{
+          "milestone": "Giai đoạn 1: Nền tảng",
+          "key_outcomes": ["Kết quả đạt được 1", "Kết quả đạt được 2"],
+          "milestone_badge": "icon_name",
+          "suggested_projects": [
+            {{ "title": "Tên project", "description": "Mô tả ngắn", "difficulty": "beginner/intermediate/advanced", "github_template": "Link template nếu có" }}
+          ],
+          "tasks": [
+            {{ 
+              "task": "Nội dung công việc", 
+              "priority": "Critical/Important/Recommended",
+              "estimated_time": "2 tuần",
+              "difficulty": "beginner/intermediate/advanced",
+              "resource_type": "course/youtube/docs/project/book",
+              "multiple_learning_links": [
+                {{ "title": "Tên khóa/Tài liệu", "url": "https://...", "type": "video/reading/coding" }}
+              ]
+            }}
+          ]
+        }}
+      ]
+    }}
+
+    Lưu ý: 
+    - Phản hồi hoàn toàn bằng tiếng Việt.
+    - Phân tích sát với mục tiêu "{goal_text}".
+    - Roadmap phải có tính hành động cao và chia theo giai đoạn.
+    - Trả về JSON thuần, không có markdown code blocks (```json).
     """
     
     cv_file_uploaded = None
@@ -210,18 +377,233 @@ def analyze_cv_strengths_weaknesses(freelancer_profile_id, cv_absolute_path):
         # 2. Gọi AI phân tích
         response = client.models.generate_content(
             model="gemini-flash-latest", 
-            contents=[cv_file_uploaded, system_instruction]
+            contents=[cv_file_uploaded, system_instruction],
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+            )
         )
         
-        analysis_text = response.text
-        return {"status": "success", "analysis": analysis_text}
+        analysis_data = json.loads(response.text)
+        return {"status": "success", "analysis": analysis_data}
 
     except Exception as e:
         return {"status": "error", "message": f"Lỗi AI: {str(e)}"}
-    finally:
-        # 3. Dọn dẹp file
-        if cv_file_uploaded:
+
+def review_interview_answer_with_ai(question_text, question_type, user_answer):
+    """
+    Sử dụng Gemini để đánh giá câu trả lời phỏng vấn của người dùng.
+    """
+    import json
+    
+    system_instruction = f"""
+    Bạn là một Senior Technical Recruiter chuyên nghiệp.
+    Hãy đánh giá câu trả lời của ứng viên cho câu hỏi phỏng vấn sau:
+    
+    CÂU HỎI: {question_text}
+    LOẠI CÂU HỎI: {question_type}
+    CÂU TRẢ LỜI CỦA ỨNG VIÊN: {user_answer}
+    
+    Yêu cầu đánh giá:
+    1. Score: Chấm điểm từ 0-100 dựa trên độ chính xác, sự tự tin và cấu trúc (ví dụ: dùng STAR cho Behavioral).
+    2. Feedback: Nhận xét tổng quan (ngắn gọn, chân thành).
+    3. Strengths: Danh sách 2-3 điểm tốt.
+    4. Weaknesses: Danh sách 1-2 điểm cần cải thiện.
+    5. Better Version: Viết lại một phiên bản câu trả lời mẫu xuất sắc dựa trên ý tưởng của ứng viên.
+    
+    CHỈ TRẢ VỀ JSON hợp lệ, KHÔNG bọc trong markdown ```json.
+    Định dạng:
+    {{
+        "score": <số nguyên>,
+        "feedback": "<nhận xét>",
+        "strengths": ["<điểm 1>", "<điểm 2>"],
+        "weaknesses": ["<điểm 1>", "<điểm 2>"],
+        "better_version": "<câu trả lời mẫu>"
+    }}
+    """
+    
+    try:
+        response = client.models.generate_content(
+            model="gemini-flash-latest",
+            contents=[system_instruction],
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+            )
+        )
+        
+        raw_text = response.text.strip()
+        if raw_text.startswith("```json"):
+            raw_text = raw_text[7:]
+        if raw_text.endswith("```"):
+            raw_text = raw_text[:-3]
+            
+        data = json.loads(raw_text.strip())
+        return {"status": "success", "review": data}
+    except Exception as e:
+        print("AI Review Error:", e)
+        return {"status": "error", "message": f"Lỗi AI khi đánh giá: {str(e)}"}
+
+def generate_interview_prep(career_goal, user=None, current_roadmap_context=None, force_ai=False, company_type="All"):
+    from .models import InterviewQuestion
+    import random
+    import json
+    
+    goal_text = career_goal if career_goal else "IT Professional"
+    company_filter = company_type if company_type and company_type != "All" else None
+    
+    # Calculate readiness score from history
+    readiness_score = 50 # Default
+    if user:
+        from .models import InterviewPracticeHistory
+        recent_practice = InterviewPracticeHistory.objects.filter(freelancer__user=user).order_by('-created_at')[:5]
+        if recent_practice.exists():
+            avg_score = sum(p.score for p in recent_practice) / len(recent_practice)
+            readiness_score = int(avg_score)
+    
+    selected_qs = []
+    
+    if not force_ai:
+        try:
+            qs = InterviewQuestion.objects.filter(is_approved=True, is_deleted=False)
+            if company_filter:
+                qs = qs.filter(company_type=company_filter)
+                
+            approved_questions = list(qs)
+            
+            def score_match(q):
+                score = 0
+                goal_lower = goal_text.lower()
+                cat_lower = q.category.lower()
+                
+                if goal_lower == cat_lower:
+                    score += 50
+                elif goal_lower in cat_lower or cat_lower in goal_lower:
+                    score += 20
+                    
+                for word in goal_lower.split():
+                    if len(word) > 2 and word in q.question_text.lower():
+                        score += 2
+                    if any(word in tag.lower() for tag in q.tags):
+                        score += 5
+                return score
+
+            tech_qs = [q for q in approved_questions if q.question_type == 'Technical']
+            behav_qs = [q for q in approved_questions if q.question_type == 'Behavioral']
+            other_qs = [q for q in approved_questions if q.question_type not in ['Technical', 'Behavioral']]
+            
+            tech_qs.sort(key=score_match, reverse=True)
+            behav_qs.sort(key=score_match, reverse=True)
+            other_qs.sort(key=score_match, reverse=True)
+            
+            if tech_qs: selected_qs.extend(random.sample(tech_qs[:15], min(5, len(tech_qs[:15]))))
+            if behav_qs: selected_qs.extend(random.sample(behav_qs[:10], min(3, len(behav_qs[:10]))))
+            if other_qs: selected_qs.extend(random.sample(other_qs[:10], min(2, len(other_qs[:10]))))
+            
+            if len(selected_qs) >= 8:
+                qb = []
+                for q in selected_qs:
+                    q.used_count += 1
+                    q.save()
+                    qb.append({
+                        "id": q.id,
+                        "question": q.question_text,
+                        "type": q.question_type,
+                        "difficulty": q.difficulty,
+                        "key_concepts_or_star": q.key_concepts_or_star,
+                        "category": q.category,
+                        "company_type": q.company_type
+                    })
+                
+                return {"status": "success", "data": {
+                    "interview_readiness_score": readiness_score,
+                    "practice_suggestions": f"Luyện tập trả lời bằng phương pháp STAR cho các câu hỏi hành vi. Chú ý khái niệm về {goal_text}.",
+                    "question_bank": qb
+                }}
+        except Exception as e:
+            print("DB Query Error:", e)
+            selected_qs = []
+    
+    # AI GENERATION
+    company_context = f"dành cho môi trường {company_filter}" if company_filter else "chuẩn mực chung"
+    system_instruction = f"""
+    Bạn là Senior Technical Recruiter có 10 năm kinh nghiệm.
+    Nhiệm vụ: Dựa trên mục tiêu "{goal_text}", hãy tạo bộ "Interview Preparation Kit" {company_context}.
+    
+    Yêu cầu:
+    - Tập trung vào thực tế 2025–2026.
+    - Diversity Control: Trả về chính xác 5 câu Technical, 3 câu Behavioral, và 2 câu System Design hoặc Soft Skill.
+    - Mỗi câu hỏi phải có key technical concepts hoặc phương pháp STAR.
+    
+    CHỈ TRẢ VỀ JSON hợp lệ, KHÔNG bọc trong markdown ```json.
+    Định dạng bắt buộc:
+    {{
+        "interview_readiness_score": <số nguyên 0-100>,
+        "practice_suggestions": "<gợi ý luyện tập>",
+        "question_bank": [
+            {{
+                "question": "<nội dung câu hỏi>",
+                "type": "Technical", "Behavioral", "System Design", hoặc "Soft Skill",
+                "difficulty": "Easy", "Medium", hoặc "Hard",
+                "key_concepts_or_star": "<các ý chính cần trả lời (hoặc áp dụng STAR)>",
+                "category": "<phân loại kỹ năng>"
+            }}
+        ]
+    }}
+    """
+    
+    try:
+        response = client.models.generate_content(
+            model="gemini-flash-latest",
+            contents=[system_instruction],
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+            )
+        )
+        
+        # Robust JSON Parsing
+        raw_text = response.text.strip()
+        if raw_text.startswith("```json"):
+            raw_text = raw_text[7:]
+        if raw_text.endswith("```"):
+            raw_text = raw_text[:-3]
+            
+        data = json.loads(raw_text.strip())
+        
+        # Auto-save new questions to DB
+        for i, q in enumerate(data.get("question_bank", [])):
             try:
-                client.files.delete(name=cv_file_uploaded.name)
-            except Exception:
-                pass
+                new_q = InterviewQuestion.objects.create(
+                    question_text=q.get("question", ""),
+                    question_type=q.get("type", "Technical"),
+                    difficulty=q.get("difficulty", "Medium"),
+                    company_type=company_filter,
+                    key_concepts_or_star=q.get("key_concepts_or_star", ""),
+                    category=q.get("category", "General"),
+                    tags=[goal_text],
+                    is_approved=False
+                )
+                data["question_bank"][i]["id"] = new_q.id
+                data["question_bank"][i]["company_type"] = company_filter
+            except Exception as e:
+                print("Failed to save question to DB:", e)
+                
+        return {"status": "success", "data": data}
+    except Exception as e:
+        print("AI Gen Error:", e)
+        if selected_qs:
+            qb = []
+            for q in selected_qs:
+                qb.append({
+                    "id": q.id,
+                    "question": q.question_text,
+                    "type": q.question_type,
+                    "difficulty": q.difficulty,
+                    "key_concepts_or_star": q.key_concepts_or_star,
+                    "category": q.category,
+                    "company_type": q.company_type
+                })
+            return {"status": "success", "data": {
+                "interview_readiness_score": readiness_score,
+                "practice_suggestions": "Hệ thống AI đang quá tải, đây là bộ câu hỏi offline (từ Cache DB) dành cho bạn.",
+                "question_bank": qb
+            }}
+        return {"status": "error", "message": f"Lỗi AI: {str(e)}"}

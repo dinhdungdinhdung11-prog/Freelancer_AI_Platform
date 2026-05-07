@@ -178,20 +178,55 @@ const FindJobs = () => {
 
   const handleApply = async (jobId) => {
     if (!freelancerProfile) {
-      alert("Please complete your profile first!");
+      alert("Vui lòng hoàn thiện hồ sơ freelancer trước khi ứng tuyển!");
       return;
     }
+    
+    if (appliedJobIds.includes(jobId)) {
+      alert("Bạn đã ứng tuyển công việc này rồi.");
+      return;
+    }
+
     setApplyingId(jobId);
     try {
       const response = await api.post(`jobs/${jobId}/calculate_match/`, {
         freelancer_id: freelancerProfile.id
       });
-      alert(`Applied successfully! Your AI Match Score is: ${response.data.matching_score}%`);
+      
+      // Thêm jobId vào danh sách đã ứng tuyển để cập nhật UI ngay lập tức
+      setAppliedJobIds(prev => [...prev, jobId]);
+      
+      alert(`Chúc mừng! Bạn đã ứng tuyển thành công. \nĐiểm tương thích AI của bạn là: ${response.data.matching_score}%`);
     } catch (error) {
       console.error('Error applying:', error);
-      alert("Failed to apply. You might have already applied to this job.");
+      if (error.response?.status === 400 || error.response?.status === 409) {
+        setAppliedJobIds(prev => [...prev, jobId]);
+        alert("Bạn đã ứng tuyển công việc này từ trước.");
+      } else {
+        alert("Có lỗi xảy ra khi ứng tuyển. Vui lòng thử lại sau.");
+      }
     } finally {
       setApplyingId(null);
+    }
+  };
+
+  const handleCancelApply = async (jobId) => {
+    if (!window.confirm("Bạn có chắc chắn muốn hủy ứng tuyển công việc này không?")) return;
+    
+    try {
+      // Tìm Application ID
+      const response = await api.get(`applications/?freelancer_id=${freelancerProfile.id}`);
+      const apps = response.data.results || response.data;
+      const appToCancel = apps.find(a => a.job === jobId);
+      
+      if (appToCancel) {
+        await api.delete(`applications/${appToCancel.id}/`);
+        setAppliedJobIds(prev => prev.filter(id => id !== jobId));
+        alert("Đã hủy ứng tuyển thành công.");
+      }
+    } catch (error) {
+      console.error('Error cancelling application:', error);
+      alert("Không thể hủy ứng tuyển. Vui lòng thử lại sau.");
     }
   };
 
@@ -538,17 +573,39 @@ const FindJobs = () => {
                       </div>
                     </div>
 
-                    <div className="flex flex-col justify-end gap-3 min-w-[160px]">
-                      <Link to={`/jobs/${job.id}`} className="w-full bg-emerald-50 text-emerald-700 py-3 rounded-xl font-bold text-center hover:bg-emerald-100 transition-colors border border-emerald-100">
+                    <div className="flex flex-col justify-end items-center gap-3 min-w-[180px]">
+                      <Link 
+                        to={`/jobs/${job.id}`} 
+                        className="w-full bg-[#e0f7f1] text-[#006b5c] py-3 rounded-full font-bold text-center hover:bg-[#c9f0e6] transition-colors shadow-sm"
+                      >
                         Xem chi tiết
                       </Link>
-                      <button
-                        onClick={() => handleApply(job.id)}
-                        disabled={applyingId === job.id}
-                        className="w-full bg-emerald-600 text-white py-3 rounded-xl font-bold shadow-lg shadow-emerald-600/10 hover:bg-emerald-700 hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50"
-                      >
-                        {applyingId === job.id ? 'Đang gửi...' : (appliedJobIds.includes(job.id) ? 'Đã ứng tuyển' : 'Ứng tuyển nhanh')}
-                      </button>
+                      
+                      {appliedJobIds.includes(job.id) ? (
+                        <div className="w-full flex flex-col items-center gap-2">
+                          <button
+                            disabled
+                            className="w-full bg-[#f9a825] text-white py-3 rounded-full font-bold shadow-md flex items-center justify-center gap-2"
+                          >
+                            <span className="material-symbols-outlined text-sm">schedule</span>
+                            Đang ứng tuyển
+                          </button>
+                          <button 
+                            onClick={() => handleCancelApply(job.id)}
+                            className="text-xs font-bold text-[#d81b60] hover:underline"
+                          >
+                            Hủy ứng tuyển
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => handleApply(job.id)}
+                          disabled={applyingId === job.id}
+                          className="w-full bg-emerald-600 text-white py-3 rounded-full font-bold shadow-lg shadow-emerald-600/10 hover:bg-emerald-700 hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50"
+                        >
+                          {applyingId === job.id ? 'Đang gửi...' : 'Ứng tuyển nhanh'}
+                        </button>
+                      )}
                     </div>
 
                     {/* Nút Save Job (Floating Heart) */}
@@ -583,45 +640,6 @@ const FindJobs = () => {
             </div>
           )}
         </div>
-
-        {/* Right Sidebar: AI Analytics */}
-        <aside className="hidden xl:block w-80 space-y-6">
-          <div className="bg-white/50 backdrop-blur-md p-6 rounded-2xl sticky top-24 border border-outline-variant/10">
-            <h3 className="font-bold text-lg mb-4 flex items-center gap-2">
-              <span className="material-symbols-outlined text-[#00bfa5]" style={{ fontVariationSettings: "'FILL' 1" }}>bolt</span>
-              Phân tích từ AI
-            </h3>
-            
-            {freelancerProfile ? (
-              <>
-                <p className="text-sm text-[#3c4a46] mb-6 leading-relaxed">
-                  Dựa trên <strong>{freelancerProfile.skill_list?.length || 0} kỹ năng</strong> của bạn, chúng tôi tìm thấy <strong>{filteredJobs.filter(j => calculateMatchingScore(j) >= 80).length} công việc</strong> có độ tương thích cực cao (&gt;80%).
-                </p>
-                <ul className="space-y-4">
-                  <li className="flex items-start gap-4">
-                    <span className="material-symbols-outlined text-[#006b5c] bg-[#eef5f1] rounded-full p-1.5 text-lg">verified</span>
-                    <div>
-                      <span className="text-sm font-bold block">Độ tin cậy</span>
-                      <span className="text-[10px] text-[#6c7a76]">Hồ sơ của bạn đã đầy đủ để AI phân tích chính xác.</span>
-                    </div>
-                  </li>
-                  <li className="flex items-start gap-4">
-                    <span className="material-symbols-outlined text-amber-500 bg-amber-50 rounded-full p-1.5 text-lg">trending_up</span>
-                    <div>
-                      <span className="text-sm font-bold block">Xu hướng thị trường</span>
-                      <span className="text-[10px] text-[#6c7a76]">Các kỹ năng {freelancerProfile.skill_list?.slice(0, 2).join(', ')} đang có nhu cầu cao.</span>
-                    </div>
-                  </li>
-                </ul>
-              </>
-            ) : (
-              <div className="text-center py-4">
-                <p className="text-sm text-slate-500 mb-4">Hãy hoàn thiện hồ sơ để AI có thể phân tích độ tương thích cho bạn!</p>
-                <Link to="/profile" className="text-xs font-bold text-primary hover:underline">Cập nhật ngay →</Link>
-              </div>
-            )}
-          </div>
-        </aside>
       </main>
     </div>
   );

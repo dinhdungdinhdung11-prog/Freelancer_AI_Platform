@@ -17,6 +17,7 @@ import JobApplicants from './pages/JobApplicants';
 import PublicFreelancerProfile from './pages/PublicFreelancerProfile';
 import Chat from './pages/Chat';
 import WalletPage from './pages/WalletPage';
+import Learning from './pages/Learning';
 import './App.css';
 import MyAISkills from './pages/MyAISkills';
 
@@ -130,6 +131,11 @@ function App() {
         <Route path="/wallet" element={
           <ProtectedRoute>
             <WalletPage />
+          </ProtectedRoute>
+        } />
+        <Route path="/learning" element={
+          <ProtectedRoute allowedRole="freelancer">
+            <Learning />
           </ProtectedRoute>
         } />
         <Route path="/public-profile/:id" element={<PublicCompanyProfile />} />

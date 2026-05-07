@@ -105,7 +105,7 @@ class FreelancerProfileSerializer(serializers.ModelSerializer):
             'bio', 'cv_url', 'portfolio_url', 'ai_summary_report',
             'work_experiences', 'educations', 'first_name', 'last_name',
             'professional_title', 'hourly_rate', 'location', 'skills', 'skill_list',
-            'experience_level'
+            'experience_level', 'career_goal', 'xp', 'level', 'learning_roadmap', 'completed_tasks', 'saved_projects', 'interview_prep_data'
         ]
 
     # Hàm lấy dữ liệu skill list

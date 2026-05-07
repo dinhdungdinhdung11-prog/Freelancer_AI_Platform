@@ -204,7 +204,10 @@ const MyAISkills = () => {
                         </div>
                         <div className="prose prose-sm prose-emerald max-w-none text-slate-600 flex-1 whitespace-pre-wrap text-left">
                           <ReactMarkdown>
-                            {analysis.split(/điểm yếu|cần cải thiện/i)[0]}
+                            {typeof analysis === 'string' 
+                              ? (analysis.split(/điểm yếu|cần cải thiện/i)[0] || "AI đang đánh giá các điểm mạnh của bạn...")
+                              : (analysis.strengths?.join("\n\n") || "AI đang đánh giá các điểm mạnh của bạn...")
+                            }
                           </ReactMarkdown>
                         </div>
                       </div>
@@ -223,9 +226,10 @@ const MyAISkills = () => {
                         </div>
                         <div className="prose prose-sm prose-orange max-w-none text-slate-600 flex-1 whitespace-pre-wrap text-left">
                           <ReactMarkdown>
-                            {analysis.match(
-                              /điểm yếu|cần cải thiện([\s\S]*?)(?=lộ trình|kế hoạch)/i,
-                            )?.[1] || "AI không tìm thấy điểm yếu cụ thể."}
+                            {typeof analysis === 'string'
+                              ? (analysis.match(/điểm yếu|cần cải thiện([\s\S]*?)(?=lộ trình|kế hoạch)/i)?.[1] || "AI không tìm thấy điểm yếu cụ thể.")
+                              : (analysis.weaknesses?.join("\n\n") || "AI không tìm thấy điểm yếu cụ thể.")
+                            }
                           </ReactMarkdown>
                         </div>
                       </div>
@@ -266,12 +270,12 @@ const MyAISkills = () => {
                     border-t border-white/10 pt-6 text-left whitespace-pre-wrap"
                         >
                           <ReactMarkdown>
-                            {analysis.split(/lộ trình|kế hoạch|chiến lược/i)
-                              .length > 1
-                              ? analysis
-                                  .split(/lộ trình|kế hoạch|chiến lược/i)
-                                  .pop()
-                              : "Đang tổng hợp lộ trình..."}
+                            {typeof analysis === 'string'
+                              ? (analysis.split(/lộ trình|kế hoạch|chiến lược/i).length > 1 
+                                  ? analysis.split(/lộ trình|kế hoạch|chiến lược/i).slice(1).join("\n")
+                                  : "AI đang chuẩn bị lộ trình phù hợp cho bạn...")
+                              : (analysis.roadmap ? JSON.stringify(analysis.roadmap, null, 2) : "AI đang chuẩn bị lộ trình phù hợp cho bạn...")
+                            }
                           </ReactMarkdown>
                         </div>
                       </div>
