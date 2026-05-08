@@ -30,7 +30,7 @@ function FreelancerSidebar({ profile, username, handleLogout }) {
                     </div>
                 </div>
             </div>
-            
+
             <nav className="flex-1 space-y-1">
                 {menuItems.map((item) => {
                     const isActive = location.pathname === item.path;
@@ -38,11 +38,10 @@ function FreelancerSidebar({ profile, username, handleLogout }) {
                         <Link
                             key={item.name}
                             to={item.path}
-                            className={`flex items-center gap-3 px-6 py-3 transition-all duration-300 ease-in-out ${
-                                isActive 
-                                ? 'text-teal-700 bg-teal-50 border-r-4 border-teal-500' 
-                                : 'text-slate-500 hover:bg-slate-200/50'
-                            }`}
+                            className={`flex items-center gap-3 px-6 py-3 transition-all duration-300 ease-in-out ${isActive
+                                    ? 'text-teal-700 bg-teal-50 border-r-4 border-teal-500'
+                                    : 'text-slate-500 hover:bg-slate-200/50'
+                                }`}
                         >
                             <span className="material-symbols-outlined">{item.icon}</span>
                             <span className="text-sm font-semibold">{item.name}</span>

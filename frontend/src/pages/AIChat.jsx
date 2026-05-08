@@ -4,10 +4,12 @@ import ReactMarkdown from 'react-markdown';
 import api from '../api';
 import ClientSidebar from '../components/ClientSidebar';
 import FreelancerSidebar from '../components/FreelancerSidebar';
+import FreelancerTopNav from '../components/FreelancerTopNav';
+import ClientTopNav from '../components/ClientTopNav';
 import { useTranslation } from 'react-i18next';
-import i18n from '../i18n';
 
 function AIChat() {
+    const { t } = useTranslation();
     const navigate = useNavigate();
     const userId = sessionStorage.getItem('user_id');
     const messagesEndRef = useRef(null);
@@ -18,16 +20,25 @@ function AIChat() {
     const [loading, setLoading] = useState(true);
 
     // STATE QUẢN LÝ CHAT
-    const { t } = useTranslation();
     const [inputValue, setInputValue] = useState("");
     const [isTyping, setIsTyping] = useState(false);
-    const [messages, setMessages] = useState([
-        {
-            id: 1,
-            sender: 'ai',
-            text: t('aiChat.welcome')
+    const [messages, setMessages] = useState([]);
+    const [chatHistoryList, setChatHistoryList] = useState([]);
+    const [selectedHistoryId, setSelectedHistoryId] = useState(null);
+    const [currentSessionId, setCurrentSessionId] = useState(() => {
+        let sid = sessionStorage.getItem('current_ai_chat_session_id');
+        if (!sid) {
+            sid = 'session-' + Date.now();
+            sessionStorage.setItem('current_ai_chat_session_id', sid);
         }
-    ]);
+        return sid;
+    });
+
+    const welcomeMessage = {
+        id: 'welcome',
+        sender: 'ai',
+        text: t('aiChat.welcome') || 'Xin chào! Tôi là AI Assistant của FreelanceAI. Tôi có thể giúp bạn tối ưu JD, phân tích thị trường lương, hoặc đánh giá ứng viên. Bạn muốn bắt đầu từ đâu?'
+    };
 
     // Cuộn xuống cuối mỗi khi có tin nhắn mới
     const scrollToBottom = () => {
@@ -41,7 +52,7 @@ function AIChat() {
     // XỬ LÝ ĐĂNG XUẤT
     const handleLogout = (e) => {
         if (e) e.preventDefault();
-        if (window.confirm(t('aiChat.logoutConfirm'))) {
+        if (window.confirm(t('aiChat.logoutConfirm') || "Bạn có chắc chắn muốn đăng xuất?")) {
             sessionStorage.clear();
             navigate('/');
         }
@@ -73,47 +84,72 @@ function AIChat() {
         else setLoading(false);
     }, [userId, role]);
 
-    // HÀM TẢI LỊCH SỬ CHAT TỪ DJANGO
-    useEffect(() => {
-        const fetchChatHistory = async () => {
-            try {
-                // Gọi API lấy lịch sử chat
-                const response = await api.get('chat-history/');
-                const historyData = response.data.results || response.data;
-
-                // Mặc định Backend đang xếp tin mới nhất lên đầu (-timestamp)
-                // Đảo ngược mảng lại để tin cũ ở trên, tin mới ở dưới cùng
-                const sortedHistory = historyData.reverse();
-
-                // Biến đổi dữ liệu Backend thành định dạng mảng messages của React
-                const formattedMessages = [];
-                sortedHistory.forEach(item => {
-                    formattedMessages.push({
-                        id: `user-${item.id}`,
-                        sender: 'user',
-                        text: item.user_message
-                    });
-                    formattedMessages.push({
-                        id: `ai-${item.id}`,
-                        sender: 'ai',
-                        text: item.ai_response
-                    });
-                });
-
-                // Nếu có lịch sử, chèn nó vào ngay sau câu chào mặc định của AI
-                if (formattedMessages.length > 0) {
-                    setMessages(prev => [
-                        prev[0], // Giữ lại câu "Xin chào! Tôi là AI..." ở trên cùng
-                        ...formattedMessages
-                    ]);
+    // HÀM TẢI DANH SÁCH LỊCH SỬ ĐỂ HIỂN THỊ Ở SIDEBAR
+    const fetchChatHistoryList = async () => {
+        try {
+            const response = await api.get('chat-history/');
+            const historyData = response.data.results || response.data;
+            
+            // Group by session_id
+            const groups = {};
+            historyData.forEach(item => {
+                const sid = item.session_id || 'legacy-no-session';
+                if (!groups[sid]) {
+                    groups[sid] = [];
                 }
-            } catch (error) {
-                console.error("Lỗi khi tải lịch sử chat:", error);
-            }
-        };
+                groups[sid].push(item);
+            });
+            
+            // Convert to array of sessions for sidebar
+            const sessionList = Object.keys(groups).map(sid => {
+                // Sort messages in this session by timestamp ascending
+                const sessionMessages = groups[sid].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+                return {
+                    sessionId: sid,
+                    title: sessionMessages[0].user_message, // Use the first message of the session as title
+                    messages: sessionMessages,
+                    timestamp: sessionMessages[0].timestamp
+                };
+            }).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)); // Most recent sessions first
+            
+            setChatHistoryList(sessionList);
+        } catch (error) {
+            console.error("Lỗi khi tải danh sách lịch sử:", error);
+        }
+    };
 
-        if (userId) fetchChatHistory();
+    useEffect(() => {
+        if (userId) fetchChatHistoryList();
     }, [userId]);
+
+    // HÀM CHỌN MỘT TIN NHẮN CŨ ĐỂ XEM
+    const handleSelectHistory = (session) => {
+        setSelectedHistoryId(session.sessionId);
+        setCurrentSessionId(session.sessionId);
+        
+        const sessionMsgs = [welcomeMessage];
+        session.messages.forEach(item => {
+            sessionMsgs.push({ id: `msg-user-${item.id}`, sender: 'user', text: item.user_message });
+            sessionMsgs.push({ id: `msg-ai-${item.id}`, sender: 'ai', text: item.ai_response });
+        });
+        
+        setMessages(sessionMsgs);
+    };
+
+    // HÀM BẮT ĐẦU CHAT MỚI
+    const handleNewChat = () => {
+        setSelectedHistoryId(null);
+        // Start a fresh session
+        const sid = 'session-' + Date.now();
+        sessionStorage.setItem('current_ai_chat_session_id', sid);
+        setCurrentSessionId(sid);
+        setMessages([welcomeMessage]);
+    };
+
+    // Khởi tạo tin nhắn chào mừng
+    useEffect(() => {
+        if (messages.length === 0) setMessages([welcomeMessage]);
+    }, []);
 
     // HÀM GỬI TIN NHẮN
     const handleSendMessage = async (textToSend) => {
@@ -126,16 +162,21 @@ function AIChat() {
         setIsTyping(true);
 
         try {
-            const response = await api.post('ai-chat/', { user_message: text });
+            const response = await api.post('ai-chat/', { 
+                user_message: text,
+                session_id: currentSessionId
+            });
             const newAiMessage = {
                 id: Date.now() + 1,
                 sender: 'ai',
                 text: response.data.ai_response
             };
             setMessages(prev => [...prev, newAiMessage]);
+            fetchChatHistoryList(); // Cập nhật lại danh sách bên trái
         } catch (error) {
             console.error("Lỗi gửi tin nhắn:", error);
-            const errorMessage = { id: Date.now() + 1, sender: 'ai', text: t('aiChat.overload') };
+            const errorText = error.response?.data?.error || t('aiChat.overload') || "AI đang quá tải, vui lòng thử lại sau!";
+            const errorMessage = { id: Date.now() + 1, sender: 'ai', text: errorText };
             setMessages(prev => [...prev, errorMessage]);
         } finally {
             setIsTyping(false);
@@ -145,25 +186,25 @@ function AIChat() {
     // HÀM PHÂN TÍCH CV (DÀNH RIÊNG CHO FREELANCER)
     const handleAnalyzeCV = async () => {
         if (role !== 'freelancer') {
-            alert(t('aiChat.freelancerOnly'));
+            alert(t('aiChat.freelancerOnly') || "Tính năng này chỉ dành cho Freelancer!");
             return;
         }
 
-        const newUserMessage = { id: Date.now(), sender: 'user', text: t('aiChat.analyzeCVPrompt') };
+        const newUserMessage = { id: Date.now(), sender: 'user', text: t('aiChat.analyzeCVPrompt') || "Phân tích CV của tôi" };
         setMessages(prev => [...prev, newUserMessage]);
         setIsTyping(true);
 
         try {
             const response = await api.post('ai-analyze-cv/');
             let analysisText = "";
-            
+
             if (typeof response.data.analysis === 'object') {
                 const data = response.data.analysis;
-                analysisText = `### ${t('aiChat.cvAnalysisTitle')}\n\n`;
-                analysisText += `**🌟 ${t('aiChat.summary')}:** ${data.summary}\n\n`;
-                analysisText += `**💪 ${t('aiChat.strengths')}:**\n${data.strengths.map(s => `- ${s}`).join('\n')}\n\n`;
-                analysisText += `**🎯 ${t('aiChat.weaknesses')}:**\n${data.weaknesses.map(w => `- ${w}`).join('\n')}\n\n`;
-                analysisText += `**🚀 ${t('aiChat.proposedRoadmap')}:**\n`;
+                analysisText = `### ${t('aiChat.cvAnalysisTitle') || "KẾT QUẢ PHÂN TÍCH CV"}\n\n`;
+                analysisText += `**🌟 ${t('aiChat.summary') || "Tổng quan"}:** ${data.summary}\n\n`;
+                analysisText += `**💪 ${t('aiChat.strengths') || "Điểm mạnh"}:**\n${data.strengths.map(s => `- ${s}`).join('\n')}\n\n`;
+                analysisText += `**🎯 ${t('aiChat.weaknesses') || "Điểm yếu"}:**\n${data.weaknesses.map(w => `- ${w}`).join('\n')}\n\n`;
+                analysisText += `**🚀 ${t('aiChat.proposedRoadmap') || "Lộ trình đề xuất"}:**\n`;
                 data.roadmap.forEach(m => {
                     analysisText += `\n**${m.milestone}**\n`;
                     m.tasks.forEach(t => {
@@ -182,7 +223,7 @@ function AIChat() {
             setMessages(prev => [...prev, newAiMessage]);
         } catch (error) {
             console.error("Lỗi phân tích CV:", error);
-            const msg = error.response?.data?.error || t('aiChat.cvReadError');
+            const msg = error.response?.data?.error || t('aiChat.cvReadError') || "Lỗi đọc CV!";
             const errorMessage = { id: Date.now() + 1, sender: 'ai', text: msg };
             setMessages(prev => [...prev, errorMessage]);
         } finally {
@@ -197,38 +238,24 @@ function AIChat() {
         }
     };
 
-    if (loading) return <div className="flex justify-center items-center min-h-screen text-primary font-bold">{t('aiChat.loading')}</div>;
+    if (loading) return <div className="flex justify-center items-center min-h-screen text-primary font-bold">{t('aiChat.loading') || "Đang tải..."}</div>;
 
     return (
         <div className="bg-surface font-body text-on-surface antialiased min-h-screen overflow-hidden">
             {/* TopNavBar Đồng bộ */}
-            <nav className="fixed top-0 w-full z-50 glass-nav flex justify-between items-center px-6 py-3 shadow-xl shadow-teal-950/5">
-                <div className="flex items-center gap-4">
-                    <span className="text-xl font-bold tracking-tighter text-teal-700">FreelanceAI</span>
-                </div>
-                <div className="flex items-center gap-4">
-                    <button 
-                        onClick={() => navigate('/notifications')}
-                        className="p-2 text-slate-500 hover:bg-teal-50/50 rounded-full transition-colors active:scale-95 duration-200 relative"
-                    >
-                        <span className="material-symbols-outlined">notifications</span>
-                    </button>
-                    <button className="p-2 text-slate-500 hover:bg-teal-50/50 rounded-full transition-colors active:scale-95 duration-200">
-                        <span className="material-symbols-outlined">dark_mode</span>
-                    </button>
-                    <div className="h-8 w-[1px] bg-outline-variant/30 mx-2"></div>
-                    <span className="text-sm font-medium tracking-tight text-teal-600">
-                        {sessionStorage.getItem('username') || 'User'}
-                    </span>
-                    <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-primary-container/20 bg-slate-100">
-                        <img 
-                            alt="User Profile" 
-                            className="w-full h-full object-cover" 
-                            src={(role === 'client' ? company?.logo : profile?.avatar) || `https://ui-avatars.com/api/?name=${sessionStorage.getItem('username') || 'User'}`} 
-                        />
-                    </div>
-                </div>
-            </nav>
+            {role === 'client' ? (
+                <ClientTopNav
+                    company={company}
+                    username={sessionStorage.getItem('username')}
+                    notifications={[]}
+                />
+            ) : (
+                <FreelancerTopNav
+                    profile={profile}
+                    username={sessionStorage.getItem('username')}
+                    notifications={[]}
+                />
+            )}
 
             {/* Sidebar Đồng bộ */}
             {role === 'client' ? (
@@ -237,14 +264,54 @@ function AIChat() {
                 <FreelancerSidebar profile={profile} username={sessionStorage.getItem('username')} handleLogout={handleLogout} />
             )}
 
+            {/* INNER SIDEBAR: CHAT HISTORY (ChatGPT Style) */}
+            <aside className="hidden md:flex flex-col fixed left-64 top-16 w-72 h-[calc(100vh-64px)] bg-white border-r border-slate-200 z-30">
+                <div className="p-4">
+                    <button
+                        onClick={handleNewChat}
+                        className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold transition-all shadow-md shadow-teal-600/20 mb-4"
+                    >
+                        <span className="material-symbols-outlined text-sm">add</span>
+                        {t('aiChat.newChat') || 'Chat mới'}
+                    </button>
+
+                    <h3 className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-4 px-2">{t('aiChat.recentHistory') || 'Lịch sử gần đây'}</h3>
+
+                    <div className="space-y-1 overflow-y-auto max-h-[calc(100vh-200px)] custom-scrollbar pr-1">
+                        {chatHistoryList.length === 0 ? (
+                            <div className="px-4 py-8 text-center border-2 border-dashed border-slate-100 rounded-2xl">
+                                <span className="material-symbols-outlined text-slate-300 text-3xl mb-2">history</span>
+                                <p className="text-xs text-slate-400">{t('aiChat.noHistory') || 'Chưa có lịch sử chat'}</p>
+                            </div>
+                        ) : (
+                            chatHistoryList.map((session) => (
+                                <button
+                                    key={session.sessionId}
+                                    onClick={() => handleSelectHistory(session)}
+                                    className={`w-full text-left p-3 rounded-xl transition-all group flex items-start gap-3 ${selectedHistoryId === session.sessionId
+                                            ? 'bg-teal-50 text-teal-700 border border-teal-100'
+                                            : 'hover:bg-slate-50 text-slate-600'
+                                        }`}
+                                >
+                                    <span className="material-symbols-outlined text-sm mt-0.5 opacity-50 group-hover:opacity-100">chat_bubble</span>
+                                    <span className="text-xs font-semibold line-clamp-2 leading-relaxed">
+                                        {session.title}
+                                    </span>
+                                </button>
+                            ))
+                        )}
+                    </div>
+                </div>
+            </aside>
+
             {/* MAIN CONTENT AREA */}
-            <main className="md:ml-64 lg:mr-80 pt-16 h-screen flex flex-col relative">
+            <main className="md:ml-[544px] lg:mr-80 pt-24 h-screen flex flex-col relative transition-all">
 
                 {/* Header Info */}
                 <div className="px-8 py-4 flex items-center justify-between bg-surface/90 backdrop-blur-sm sticky top-0 z-10 border-b border-outline-variant/10">
                     <div>
-                        <h1 className="text-xl font-bold text-on-surface">{t('aiChat.title')}</h1>
-                        <p className="text-sm text-on-surface-variant/70">{t('aiChat.subtitle')}</p>
+                        <h1 className="text-xl font-bold text-on-surface">{t('aiChat.title') || 'AI Chat Assistant'}</h1>
+                        <p className="text-sm text-on-surface-variant/70">{t('aiChat.subtitle') || 'Hỗ trợ tuyển dụng và phân tích kỹ năng'}</p>
                     </div>
                     <div className="flex items-center gap-2 px-3 py-1.5 bg-primary-container/10 rounded-full">
                         <div className="w-2 h-2 rounded-full bg-primary-container animate-pulse"></div>
@@ -255,24 +322,28 @@ function AIChat() {
                 {/* Chat History Area */}
                 <div className="flex-1 overflow-y-auto px-8 pb-32 pt-6 space-y-8 scroll-smooth custom-scrollbar">
                     {messages.map((msg) => (
-                        <div key={msg.id} className={`flex items-start gap-4 max-w-3xl ${msg.sender === 'user' ? 'ml-auto flex-row-reverse' : ''}`}>
+                        <div
+                            key={msg.id}
+                            id={msg.id}
+                            className={`flex items-start gap-4 max-w-3xl animate-in fade-in slide-in-from-bottom-2 duration-300 ${msg.sender === 'user' ? 'ml-auto flex-row-reverse' : ''}`}
+                        >
                             {/* Avatar */}
                             {msg.sender === 'ai' ? (
                                 <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-primary-container flex items-center justify-center shrink-0 shadow-sm">
                                     <span className="material-symbols-outlined text-white text-lg">smart_toy</span>
                                 </div>
                             ) : (
-                                <img 
-                                    alt="Me" 
-                                    className="w-10 h-10 rounded-full border-2 border-primary-container/30 shrink-0 object-cover" 
-                                    src={(role === 'client' ? company?.logo : profile?.avatar) || `https://ui-avatars.com/api/?name=${sessionStorage.getItem('username') || 'User'}`} 
+                                <img
+                                    alt="Me"
+                                    className="w-10 h-10 rounded-full border-2 border-primary-container/30 shrink-0 object-cover"
+                                    src={(role === 'client' ? company?.logo : profile?.avatar) || `https://ui-avatars.com/api/?name=${sessionStorage.getItem('username') || 'User'}`}
                                 />
                             )}
 
                             {/* Message Bubble */}
                             <div className={`p-4 leading-relaxed ${msg.sender === 'user'
-                                ? 'bg-primary text-white rounded-3xl rounded-tr-none shadow-md font-medium' 
-                                : 'bg-white text-slate-800 rounded-2xl rounded-tl-none shadow-sm border border-outline-variant/20 prose prose-slate prose-sm max-w-none' 
+                                ? 'bg-primary text-white rounded-3xl rounded-tr-none shadow-md font-medium'
+                                : 'bg-white text-slate-800 rounded-2xl rounded-tl-none shadow-sm border border-outline-variant/20 prose prose-slate prose-sm max-w-none'
                                 }`}
                             >
                                 {msg.sender === 'ai' ? (
@@ -311,7 +382,7 @@ function AIChat() {
                             onChange={(e) => setInputValue(e.target.value)}
                             onKeyDown={handleKeyDown}
                             className="flex-1 bg-transparent border-none focus:ring-0 py-4 text-on-surface resize-none max-h-32 min-h-[56px] text-sm"
-                            placeholder={t('aiChat.placeholder')}
+                            placeholder={t('aiChat.placeholder') || "Nhập câu hỏi tại đây..."}
                             rows="1"
                         ></textarea>
                         <button
@@ -328,25 +399,25 @@ function AIChat() {
             {/* Right Sidebar: AI Insights & Suggestions */}
             <aside className="hidden lg:block w-80 h-screen fixed right-0 top-0 pt-24 pb-8 px-6 bg-slate-50/50 border-l border-outline-variant/20 overflow-y-auto">
                 <div className="flex items-center justify-between mb-6">
-                    <h3 className="font-bold text-slate-800">{t('aiChat.suggestions')}</h3>
+                    <h3 className="font-bold text-slate-800">{t('aiChat.suggestions') || 'Gợi ý từ AI'}</h3>
                     <span className="material-symbols-outlined text-primary text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
                 </div>
 
                 <div className="grid grid-cols-1 gap-3">
-                    <div onClick={() => handleSendMessage(t('aiChat.writeJDPrompt'))} className="group p-4 bg-white rounded-2xl border border-slate-200 hover:border-primary/40 transition-all cursor-pointer shadow-sm hover:shadow-md">
+                    <div onClick={() => handleSendMessage(t('aiChat.writeJDPrompt') || "Viết một JD cho vị trí Senior React Developer")} className="group p-4 bg-white rounded-2xl border border-slate-200 hover:border-primary/40 transition-all cursor-pointer shadow-sm hover:shadow-md">
                         <div className="w-8 h-8 rounded-lg bg-teal-50 flex items-center justify-center mb-2 group-hover:bg-primary transition-colors">
                             <span className="material-symbols-outlined text-primary text-sm group-hover:text-white">edit_document</span>
                         </div>
-                        <h4 className="font-bold text-sm mb-1 text-slate-800">{t('aiChat.writeJD')}</h4>
-                        <p className="text-xs text-slate-500">{t('aiChat.writeJDDesc')}</p>
+                        <h4 className="font-bold text-sm mb-1 text-slate-800">{t('aiChat.writeJD') || 'Viết JD chuẩn'}</h4>
+                        <p className="text-xs text-slate-500">{t('aiChat.writeJDDesc') || 'AI giúp bạn tạo mô tả công việc thu hút.'}</p>
                     </div>
 
-                    <div onClick={() => handleSendMessage(t('aiChat.salaryPrompt'))} className="group p-4 bg-white rounded-2xl border border-slate-200 hover:border-primary/40 transition-all cursor-pointer shadow-sm hover:shadow-md">
+                    <div onClick={() => handleSendMessage(t('aiChat.salaryPrompt') || "Mức lương trung bình của Designer là bao nhiêu?")} className="group p-4 bg-white rounded-2xl border border-slate-200 hover:border-primary/40 transition-all cursor-pointer shadow-sm hover:shadow-md">
                         <div className="w-8 h-8 rounded-lg bg-indigo-50 flex items-center justify-center mb-2 group-hover:bg-indigo-500 transition-colors">
                             <span className="material-symbols-outlined text-indigo-600 text-sm group-hover:text-white">payments</span>
                         </div>
-                        <h4 className="font-bold text-sm mb-1 text-slate-800">{t('aiChat.salaryAnalysis')}</h4>
-                        <p className="text-xs text-slate-500">{t('aiChat.salaryAnalysisDesc')}</p>
+                        <h4 className="font-bold text-sm mb-1 text-slate-800">{t('aiChat.salaryAnalysis') || 'Phân tích lương'}</h4>
+                        <p className="text-xs text-slate-500">{t('aiChat.salaryAnalysisDesc') || 'Xem báo cáo mức lương thị trường.'}</p>
                     </div>
 
                     {role === 'freelancer' ? (
@@ -354,16 +425,16 @@ function AIChat() {
                             <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center mb-2 group-hover:bg-white transition-colors">
                                 <span className="material-symbols-outlined text-white text-sm group-hover:text-primary">psychology</span>
                             </div>
-                            <h4 className="font-bold text-sm mb-1">{t('aiChat.analyzeCV')}</h4>
-                            <p className="text-xs opacity-70">{t('aiChat.analyzeCVDesc')}</p>
+                            <h4 className="font-bold text-sm mb-1">{t('aiChat.analyzeCV') || 'Phân tích CV'}</h4>
+                            <p className="text-xs opacity-70">{t('aiChat.analyzeCVDesc') || 'Khám phá kỹ năng qua CV của bạn.'}</p>
                         </div>
                     ) : (
-                        <div onClick={() => handleSendMessage(t('aiChat.analyzeCandidatePrompt'))} className="group p-4 bg-white rounded-2xl border border-slate-200 hover:border-primary/40 transition-all cursor-pointer shadow-sm hover:shadow-md">
+                        <div onClick={() => handleSendMessage(t('aiChat.analyzeCandidatePrompt') || "Đánh giá ứng viên này có phù hợp không?")} className="group p-4 bg-white rounded-2xl border border-slate-200 hover:border-primary/40 transition-all cursor-pointer shadow-sm hover:shadow-md">
                             <div className="w-8 h-8 rounded-lg bg-orange-50 flex items-center justify-center mb-2 group-hover:bg-orange-500 transition-colors">
                                 <span className="material-symbols-outlined text-orange-600 text-sm group-hover:text-white">quick_reference_all</span>
                             </div>
-                            <h4 className="font-bold text-sm mb-1 text-slate-800">{t('aiChat.analyzeCandidate')}</h4>
-                            <p className="text-xs text-slate-500">{t('aiChat.analyzeCandidateDesc')}</p>
+                            <h4 className="font-bold text-sm mb-1 text-slate-800">{t('aiChat.analyzeCandidate') || 'Đánh giá ứng viên'}</h4>
+                            <p className="text-xs text-slate-500">{t('aiChat.analyzeCandidateDesc') || 'Phân tích độ phù hợp của ứng viên.'}</p>
                         </div>
                     )}
                 </div>

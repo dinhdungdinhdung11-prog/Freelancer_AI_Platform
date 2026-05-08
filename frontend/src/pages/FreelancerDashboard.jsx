@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import ReviewModal from '../components/ReviewModal';
 import FreelancerSidebar from '../components/FreelancerSidebar';
+import FreelancerTopNav from '../components/FreelancerTopNav';
 import api from '../api';
 
 function FreelancerDashboard() {
@@ -62,7 +63,7 @@ function FreelancerDashboard() {
             setApplications(appsRes.data.results || appsRes.data || []);
             setNotifications(notifRes.data.results || notifRes.data || []);
             setCompanies(companiesRes.data.results || companiesRes.data || []);
-            
+
             if (walletRes && walletRes.data) {
                 setWallet(walletRes.data);
             }
@@ -124,38 +125,8 @@ function FreelancerDashboard() {
 
     return (
         <div className="bg-surface text-on-surface overflow-x-hidden min-h-screen">
-            {/* TopNavBar */}
-            <nav className="fixed top-0 w-full z-50 glass-nav flex justify-between items-center px-6 py-3 shadow-xl shadow-teal-950/5">
-                <div className="flex items-center gap-4">
-                    <span className="text-xl font-bold tracking-tighter text-teal-700 dark:text-teal-300">FreelanceAI</span>
-                    <div className="hidden md:flex ml-8 gap-6"></div>
-                </div>
-                <div className="flex items-center gap-4">
-                    <button
-                        onClick={() => navigate('/notifications')}
-                        className="p-2 text-slate-500 hover:bg-teal-50/50 rounded-full transition-colors active:scale-95 duration-200 relative"
-                    >
-                        <span className="material-symbols-outlined">notifications</span>
-                        {notifications.filter(n => !n.is_read).length > 0 && (
-                            <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-rose-500 rounded-full border border-white"></span>
-                        )}
-                    </button>
-                    <button className="p-2 text-slate-500 hover:bg-teal-50/50 rounded-full transition-colors active:scale-95 duration-200">
-                        <span className="material-symbols-outlined">dark_mode</span>
-                    </button>
-                    <div className="h-8 w-[1px] bg-outline-variant/30 mx-2"></div>
-                    <span className="text-sm font-medium tracking-tight text-teal-600">
-                        {profile?.user_info?.last_name || profile?.user_info?.first_name
-                            ? `${profile.user_info.last_name || ''} ${profile.user_info.first_name || ''}`.trim()
-                            : profile?.full_name || t('sidebar.profile')}
-                    </span>
-                    <img
-                        alt="User Avatar"
-                        className="w-10 h-10 rounded-full object-cover ring-2 ring-primary/10"
-                        src={profile?.avatar || `https://ui-avatars.com/api/?name=${username}&background=006B5C&color=fff`}
-                    />
-                </div>
-            </nav>
+            <FreelancerTopNav profile={profile} username={username} notifications={notifications} />
+
 
             {/* SideNavBar */}
             <FreelancerSidebar profile={profile} username={username} handleLogout={handleLogout} />

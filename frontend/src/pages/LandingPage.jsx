@@ -11,7 +11,6 @@ const LandingPage = () => {
     const [companies, setCompanies] = useState([]);
     const [topJobs, setTopJobs] = useState([]);
     const [freelancers, setFreelancers] = useState([]);
-    const [skillCounts, setSkillCounts] = useState({});
     const [loading, setLoading] = useState(true);
 
     const skillsToTrack = ['Java', 'Python', 'ReactJS', 'AWS', 'Android', 'NodeJS', 'C++', 'Data Eng'];
@@ -24,16 +23,16 @@ const LandingPage = () => {
                     axios.get('jobs/'),
                     axios.get('freelancers/')
                 ]);
-                
+
                 let fetchedCompanies = companiesRes.data.results || companiesRes.data;
                 if (!fetchedCompanies || fetchedCompanies.length === 0) {
                     fetchedCompanies = [
-                        { id: 'm1', company_name: 'VNG Corporation', logo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBBBs8b6M6l7yAXpwKxMssj0CTFRBrBXn1jWXTe8aEPeE8m8zAkwFoSQsA70B1oGsqrb2Yh-jPK2uoIYzZBit6EUUKq8K4HyI6bWLr6kz4DrU3md8WQLe_O5YtvDHsv8k0Q856NWhk45edC6nX05gBXvL8nvINKis_A3N4cbbXQCi6U_OiN_T954Roc4ByqIq-XbRDmW5MnNB-H76cg2NYe8YSuh0MrwPxbxw4X-MsYB21-2J_UFM5svH8VNsc5WSnEVY3GGlQsWAkq', industries: ['Game', 'Social', 'Tech'], address: 'Ho Chi Minh', jobs: {length: 12} },
-                        { id: 'm2', company_name: 'FPT Software', logo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuB7FHYE7z49mG4jqf60Fr5cCCYX--536tI2yFI_EMDExbH7v_wK2YVwFKEMjQo4DvIirJC_-B3PVD8Js3G_Hes_0swQY16tQdJWTq4E7df59akCwT48ik5Gn9aivZfNKMVyjF_XF-U3F5_xiZimPMI-YFXRrVo5m5FN9bybbfY7M8t0gT7e6PTk9KFdWSpn0JbbNgoRKZJ17zdGtXxsU9MQNQOop4ZaAt5tMT_LiJx1THRUcfEjlNGJDhDmXWqc0KRo9B1mx3-1DBsJ', industries: ['Cloud', 'AI', 'Outsourcing'], address: 'Ho Chi Minh', jobs: {length: 45} },
-                        { id: 'm3', company_name: 'Axon Enterprise', logo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuB4vLSC8sATMVZgyildOmY-V-eBurzmaxAogRAyREnTcTpwPT2JiIrrBteIgicGM7G8cDq12SEZYucwq4loxcGZ9JS4JlosbORONUlAjFAbm3c6jrH9b3E3P3Y7M90d3LmXRgvlo-XZUMh7GsTj7kIS7HXAIDQqmBdI3Zg5QyUDVbYyHbiFXooU_GX7Je2b0jhu-XChn0Ssgueuhwxi81Ip0Dl3lQNZSkqtzm-A1SUslTV7tHF8N69stD7BuV9yfDVPik5aM6-uAf2E', industries: ['Security', 'Hardware', 'IoT'], address: 'Ho Chi Minh', jobs: {length: 8} }
+                        { id: 'm1', company_name: 'VNG Corporation', logo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBBBs8b6M6l7yAXpwKxMssj0CTFRBrBXn1jWXTe8aEPeE8m8zAkwFoSQsA70B1oGsqrb2Yh-jPK2uoIYzZBit6EUUKq8K4HyI6bWLr6kz4DrU3md8WQLe_O5YtvDHsv8k0Q856NWhk45edC6nX05gBXvL8nvINKis_A3N4cbbXQCi6U_OiN_T954Roc4ByqIq-XbRDmW5MnNB-H76cg2NYe8YSuh0MrwPxbxw4X-MsYB21-2J_UFM5svH8VNsc5WSnEVY3GGlQsWAkq', industries: ['Game', 'Social', 'Tech'], address: 'Ho Chi Minh', jobs: { length: 12 } },
+                        { id: 'm2', company_name: 'FPT Software', logo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuB7FHYE7z49mG4jqf60Fr5cCCYX--536tI2yFI_EMDExbH7v_wK2YVwFKEMjQo4DvIirJC_-B3PVD8Js3G_Hes_0swQY16tQdJWTq4E7df59akCwT48ik5Gn9aivZfNKMVyjF_XF-U3F5_xiZimPMI-YFXRrVo5m5FN9bybbfY7M8t0gT7e6PTk9KFdWSpn0JbbNgoRKZJ17zdGtXxsU9MQNQOop4ZaAt5tMT_LiJx1THRUcfEjlNGJDhDmXWqc0KRo9B1mx3-1DBsJ', industries: ['Cloud', 'AI', 'Outsourcing'], address: 'Ho Chi Minh', jobs: { length: 45 } },
+                        { id: 'm3', company_name: 'Axon Enterprise', logo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuB4vLSC8sATMVZgyildOmY-V-eBurzmaxAogRAyREnTcTpwPT2JiIrrBteIgicGM7G8cDq12SEZYucwq4loxcGZ9JS4JlosbORONUlAjFAbm3c6jrH9b3E3P3Y7M90d3LmXRgvlo-XZUMh7GsTj7kIS7HXAIDQqmBdI3Zg5QyUDVbYyHbiFXooU_GX7Je2b0jhu-XChn0Ssgueuhwxi81Ip0Dl3lQNZSkqtzm-A1SUslTV7tHF8N69stD7BuV9yfDVPik5aM6-uAf2E', industries: ['Security', 'Hardware', 'IoT'], address: 'Ho Chi Minh', jobs: { length: 8 } }
                     ];
                 }
-                
+
                 const companiesWithJobs = fetchedCompanies
                     .filter(c => (c.jobs?.length || 0) > 0)
                     .sort((a, b) => (a.jobs?.length || 0) - (b.jobs?.length || 0));
@@ -43,14 +42,6 @@ const LandingPage = () => {
                 const allJobs = jobsRes.data.results || jobsRes.data;
                 const sortedJobs = [...allJobs].sort((a, b) => (b.budget || 0) - (a.budget || 0)).slice(0, 6);
                 setTopJobs(sortedJobs);
-
-                const counts = {};
-                skillsToTrack.forEach(skill => {
-                    counts[skill] = allJobs.filter(job => 
-                        (job.title + job.description + (job.skills || []).join(' ')).toLowerCase().includes(skill.toLowerCase())
-                    ).length;
-                });
-                setSkillCounts(counts);
 
                 let fetchedFreelancers = freelancersRes.data.results || freelancersRes.data;
                 if (!fetchedFreelancers || fetchedFreelancers.length === 0) {
@@ -64,11 +55,10 @@ const LandingPage = () => {
 
             } catch (error) {
                 console.error("Lỗi lấy dữ liệu:", error);
-                // Fallback data in case of error
                 setCompanies([
-                    { id: 'm3', company_name: 'Axon Enterprise', logo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuB4vLSC8sATMVZgyildOmY-V-eBurzmaxAogRAyREnTcTpwPT2JiIrrBteIgicGM7G8cDq12SEZYucwq4loxcGZ9JS4JlosbORONUlAjFAbm3c6jrH9b3E3P3Y7M90d3LmXRgvlo-XZUMh7GsTj7kIS7HXAIDQqmBdI3Zg5QyUDVbYyHbiFXooU_GX7Je2b0jhu-XChn0Ssgueuhwxi81Ip0Dl3lQNZSkqtzm-A1SUslTV7tHF8N69stD7BuV9yfDVPik5aM6-uAf2E', industries: ['Security', 'Hardware', 'IoT'], address: 'Ho Chi Minh', jobs: {length: 8} },
-                    { id: 'm1', company_name: 'VNG Corporation', logo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBBBs8b6M6l7yAXpwKxMssj0CTFRBrBXn1jWXTe8aEPeE8m8zAkwFoSQsA70B1oGsqrb2Yh-jPK2uoIYzZBit6EUUKq8K4HyI6bWLr6kz4DrU3md8WQLe_O5YtvDHsv8k0Q856NWhk45edC6nX05gBXvL8nvINKis_A3N4cbbXQCi6U_OiN_T954Roc4ByqIq-XbRDmW5MnNB-H76cg2NYe8YSuh0MrwPxbxw4X-MsYB21-2J_UFM5svH8VNsc5WSnEVY3GGlQsWAkq', industries: ['Game', 'Social', 'Tech'], address: 'Ho Chi Minh', jobs: {length: 12} },
-                    { id: 'm2', company_name: 'FPT Software', logo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuB7FHYE7z49mG4jqf60Fr5cCCYX--536tI2yFI_EMDExbH7v_wK2YVwFKEMjQo4DvIirJC_-B3PVD8Js3G_Hes_0swQY16tQdJWTq4E7df59akCwT48ik5Gn9aivZfNKMVyjF_XF-U3F5_xiZimPMI-YFXRrVo5m5FN9bybbfY7M8t0gT7e6PTk9KFdWSpn0JbbNgoRKZJ17zdGtXxsU9MQNQOop4ZaAt5tMT_LiJx1THRUcfEjlNGJDhDmXWqc0KRo9B1mx3-1DBsJ', industries: ['Cloud', 'AI', 'Outsourcing'], address: 'Ho Chi Minh', jobs: {length: 45} }
+                    { id: 'm3', company_name: 'Axon Enterprise', logo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuB4vLSC8sATMVZgyildOmY-V-eBurzmaxAogRAyREnTcTpwPT2JiIrrBteIgicGM7G8cDq12SEZYucwq4loxcGZ9JS4JlosbORONUlAjFAbm3c6jrH9b3E3P3Y7M90d3LmXRgvlo-XZUMh7GsTj7kIS7HXAIDQqmBdI3Zg5QyUDVbYyHbiFXooU_GX7Je2b0jhu-XChn0Ssgueuhwxi81Ip0Dl3lQNZSkqtzm-A1SUslTV7tHF8N69stD7BuV9yfDVPik5aM6-uAf2E', industries: ['Security', 'Hardware', 'IoT'], address: 'Ho Chi Minh', jobs: { length: 8 } },
+                    { id: 'm1', company_name: 'VNG Corporation', logo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBBBs8b6M6l7yAXpwKxMssj0CTFRBrBXn1jWXTe8aEPeE8m8zAkwFoSQsA70B1oGsqrb2Yh-jPK2uoIYzZBit6EUUKq8K4HyI6bWLr6kz4DrU3md8WQLe_O5YtvDHsv8k0Q856NWhk45edC6nX05gBXvL8nvINKis_A3N4cbbXQCi6U_OiN_T954Roc4ByqIq-XbRDmW5MnNB-H76cg2NYe8YSuh0MrwPxbxw4X-MsYB21-2J_UFM5svH8VNsc5WSnEVY3GGlQsWAkq', industries: ['Game', 'Social', 'Tech'], address: 'Ho Chi Minh', jobs: { length: 12 } },
+                    { id: 'm2', company_name: 'FPT Software', logo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuB7FHYE7z49mG4jqf60Fr5cCCYX--536tI2yFI_EMDExbH7v_wK2YVwFKEMjQo4DvIirJC_-B3PVD8Js3G_Hes_0swQY16tQdJWTq4E7df59akCwT48ik5Gn9aivZfNKMVyjF_XF-U3F5_xiZimPMI-YFXRrVo5m5FN9bybbfY7M8t0gT7e6PTk9KFdWSpn0JbbNgoRKZJ17zdGtXxsU9MQNQOop4ZaAt5tMT_LiJx1THRUcfEjlNGJDhDmXWqc0KRo9B1mx3-1DBsJ', industries: ['Cloud', 'AI', 'Outsourcing'], address: 'Ho Chi Minh', jobs: { length: 45 } }
                 ]);
             } finally {
                 setLoading(false);
@@ -170,18 +160,16 @@ const LandingPage = () => {
                 }
             `}</style>
 
-            {/* Navigation */}
             <nav className="fixed top-0 w-full z-50 bg-slate-900/95 glass-effect border-b border-slate-800">
                 <div className="flex justify-between items-center w-full px-10 py-5 max-w-[1440px] mx-auto">
                     <div className="flex items-center space-x-12">
-                        <Link to="/" className="text-3xl font-black tracking-tighter text-white" style={{}}>FreelanceAI</Link>
+                        <Link to="/" className="text-3xl font-black tracking-tighter text-white">FreelanceAI</Link>
                         <div className="hidden md:flex space-x-10 text-base font-semibold">
                             <Link to="/about" className="text-slate-300 hover:text-white transition-colors">{t('nav.about')}</Link>
                             <Link to="/blog" className="text-slate-300 hover:text-white transition-colors">{t('nav.blog')}</Link>
                         </div>
                     </div>
                     <div className="flex items-center space-x-6">
-                        {/* Language Switcher */}
                         <div className="flex items-center">
                             <button 
                                 onClick={() => i18n.changeLanguage(i18n.language === 'vi' ? 'en' : 'vi')}
@@ -207,18 +195,15 @@ const LandingPage = () => {
                 </div>
             </nav>
 
-            {/* Hero Section */}
             <section className="pt-48 pb-32 bg-slate-900 relative overflow-hidden">
                 <div className="max-w-7xl mx-auto px-10 text-center relative z-10">
                     <h1 className="text-4xl md:text-6xl lg:text-7xl font-black text-white mb-12 tracking-tight leading-tight">
-                        {t('hero.title')}
+                        {t('hero.title') || 'Tìm việc Freelance IT tốt nhất với AI Matching'}
                     </h1>
                 </div>
-                {/* Decorative Element */}
                 <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-[#00bfa5]/10 rounded-full blur-[120px] pointer-events-none"></div>
             </section>
 
-            {/* Top Employers Section */}
             <section className="py-32 bg-white">
                 <div className="max-w-[1440px] mx-auto px-10">
                     <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-20 gap-6">
@@ -257,7 +242,6 @@ const LandingPage = () => {
                 </div>
             </section>
 
-            {/* Top Freelancers Section - MỚI THÊM */}
             <section className="py-32 bg-slate-50">
                 <div className="max-w-[1440px] mx-auto px-10">
                     <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-20 gap-6">
@@ -278,7 +262,7 @@ const LandingPage = () => {
                                 </div>
                                 <div className="pt-16 px-6 pb-6 text-center flex-grow flex flex-col">
                                     <h3 className="text-lg font-bold text-[#121212] mb-1 group-hover:text-[#00bfa5] transition-colors">{fl.full_name}</h3>
-                                    <p className="text-sm font-semibold text-primary mb-4">{fl.professional_title || fl.title || t('common.itProfessional')}</p>
+                                    <p className="text-sm font-semibold text-[#00bfa5] mb-4">{fl.professional_title || fl.title || t('common.itProfessional')}</p>
                                     <div className="flex flex-wrap justify-center gap-2 mb-auto">
                                         {(fl.skill_list || ['Developer']).slice(0, 3).map((skill, idx) => (
                                             <span key={idx} className="bg-emerald-50 text-emerald-700 text-[11px] font-bold px-3 py-1 rounded-full border border-emerald-100">{skill}</span>
@@ -308,8 +292,8 @@ const LandingPage = () => {
                                     <span className="text-3xl font-black text-slate-900">{skill}</span>
                                     {['Java', 'ReactJS'].includes(skill) && <span className="bg-red-500 text-white text-xs px-3 py-1 rounded-full font-black tracking-widest">{t('skills.hot')}</span>}
                                 </div>
-                                <div className="text-xl text-slate-500 font-semibold group-hover:text-[#00bfa5] transition-colors">
-                                    {skillCounts[skill] || 0} {t('skills.available')} <span className="material-symbols-outlined align-middle ml-1">trending_up</span>
+                                <div className="text-xl text-slate-400 font-semibold group-hover:text-[#00bfa5] transition-colors flex items-center gap-2">
+                                    {t('topEmployers.viewAll')} <span className="material-symbols-outlined">trending_up</span>
                                 </div>
                             </Link>
                         ))}
@@ -317,7 +301,6 @@ const LandingPage = () => {
                 </div>
             </section>
 
-            {/* Footer */}
             <footer className="bg-slate-950 text-slate-400 py-24 px-10">
                 <div className="max-w-[1440px] mx-auto grid grid-cols-1 md:grid-cols-4 gap-20">
                     <div className="space-y-8">

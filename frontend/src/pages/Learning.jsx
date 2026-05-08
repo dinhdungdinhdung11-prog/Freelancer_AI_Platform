@@ -44,6 +44,16 @@ function Learning() {
     const [quizAnswers, setQuizAnswers] = useState({}); // { questionIndex: selectedOptionIndex }
     const [quizResult, setQuizResult] = useState(null);
 
+    // Scroll to result when quiz ends
+    useEffect(() => {
+        if (quizResult) {
+            setTimeout(() => {
+                const element = document.getElementById('quiz-result-view');
+                if (element) element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 100);
+        }
+    }, [quizResult]);
+
     // STATES FOR MINI PROJECT GENERATOR
     const [projectModalOpen, setProjectModalOpen] = useState(false);
     const [projectLoading, setProjectLoading] = useState(false);
@@ -330,7 +340,8 @@ function Learning() {
             updateProfileData({ completed_tasks: newTasks, xp: newXp, level: newLevel });
             generateMockRadarData(analysis, newTasks); // Cập nhật lại Radar
             
-            setTimeout(() => setQuizModalOpen(false), 3000);
+            // let user read explanations if they want
+            // setTimeout(() => setQuizModalOpen(false), 3000);
         } else {
             setQuizResult({ success: false, score: score, total: currentQuiz.length, message: t('learning.quiz.passingScore', { count: passingScore }) + " " + t('learning.quiz.tryAgain') });
         }
@@ -1013,17 +1024,71 @@ function Learning() {
                                     <p className="text-slate-600 font-medium animate-pulse">{t('learning.quiz.loading')}</p>
                                 </div>
                             ) : quizResult ? (
-                                <div className="py-12">
-                                    <div className={`max-w-md mx-auto p-8 rounded-3xl text-center border shadow-xl ${quizResult.success ? 'bg-gradient-to-b from-teal-50 to-white border-teal-200' : 'bg-gradient-to-b from-rose-50 to-white border-rose-200'}`}>
-                                        <span className={`material-symbols-outlined text-7xl mb-6 ${quizResult.success ? 'text-teal-500' : 'text-rose-500'}`}>
-                                            {quizResult.success ? 'verified' : 'cancel'}
-                                        </span>
-                                        <h3 className={`text-4xl font-black mb-3 ${quizResult.success ? 'text-teal-700' : 'text-rose-700'}`}>
-                                            {quizResult.score} / {quizResult.total}
-                                        </h3>
-                                        <p className={`font-medium ${quizResult.success ? 'text-teal-600' : 'text-rose-600'}`}>
-                                            {quizResult.success ? 'Excellent! Competency verified by AI (+100 XP).' : quizResult.message}
-                                        </p>
+                                <div className="py-8" id="quiz-result-view">
+                                    <div className={`max-w-4xl mx-auto p-8 rounded-[2rem] border shadow-2xl mb-8 ${quizResult.success ? 'bg-gradient-to-b from-teal-50 to-white border-teal-200' : 'bg-gradient-to-b from-rose-50 to-white border-rose-200'}`}>
+                                        <div className="text-center">
+                                            <span className={`material-symbols-outlined text-7xl mb-4 ${quizResult.success ? 'text-teal-500' : 'text-rose-500'}`}>
+                                                {quizResult.success ? 'verified' : 'cancel'}
+                                            </span>
+                                            <h3 className={`text-5xl font-black mb-2 ${quizResult.success ? 'text-teal-700' : 'text-rose-700'}`}>
+                                                {quizResult.score} / {quizResult.total}
+                                            </h3>
+                                            <p className={`text-lg font-bold mb-6 ${quizResult.success ? 'text-teal-600' : 'text-rose-600'}`}>
+                                                {quizResult.success ? 'Tuyệt vời! Bạn đã vượt qua bài đánh giá (+100 XP).' : quizResult.message}
+                                            </p>
+                                            {!quizResult.success && (
+                                                <button 
+                                                    onClick={() => {
+                                                        setQuizResult(null);
+                                                        setQuizAnswers({});
+                                                    }}
+                                                    className="px-8 py-3 bg-rose-600 text-white rounded-xl font-bold hover:bg-rose-700 transition-all shadow-lg shadow-rose-900/20"
+                                                >
+                                                    Thử lại ngay
+                                                </button>
+                                            )}
+                                        </div>
+
+                                        {/* Review Section */}
+                                        <div className="mt-12 space-y-6">
+                                            <h4 className="text-xl font-black text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-4">
+                                                <span className="material-symbols-outlined">menu_book</span>
+                                                Chi tiết và Giải thích
+                                            </h4>
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                {currentQuiz.map((q, idx) => {
+                                                    const isCorrect = quizAnswers[idx] === q.correct_answer_index;
+                                                    return (
+                                                        <div key={idx} className={`p-5 rounded-2xl border transition-all ${isCorrect ? 'bg-emerald-50/30 border-emerald-100' : 'bg-rose-50/30 border-rose-100'}`}>
+                                                            <div className="flex items-start gap-3 mb-3">
+                                                                <span className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-[10px] font-black ${isCorrect ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white'}`}>
+                                                                    {isCorrect ? '✓' : '✗'}
+                                                                </span>
+                                                                <p className="text-sm font-bold text-slate-800 leading-relaxed">{q.question}</p>
+                                                            </div>
+                                                            <div className="ml-9 space-y-2">
+                                                                <p className="text-xs">
+                                                                    <span className="font-bold text-slate-500">Đáp án của bạn: </span>
+                                                                    <span className={isCorrect ? 'text-emerald-600 font-bold' : 'text-rose-600 font-bold'}>
+                                                                        {q.options[quizAnswers[idx]] || 'Chưa chọn'}
+                                                                    </span>
+                                                                </p>
+                                                                {!isCorrect && (
+                                                                    <p className="text-xs">
+                                                                        <span className="font-bold text-slate-500">Đáp án đúng: </span>
+                                                                        <span className="text-emerald-600 font-bold">{q.options[q.correct_answer_index]}</span>
+                                                                    </p>
+                                                                )}
+                                                                <div className="mt-3 p-3 bg-white/60 rounded-xl border border-slate-100 italic text-[11px] text-slate-600 leading-relaxed">
+                                                                    <span className="font-bold not-italic text-slate-800 block mb-1">💡 Giải thích:</span>
+                                                                    {q.explanation}
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             ) : (

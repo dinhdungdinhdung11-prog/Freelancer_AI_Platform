@@ -53,7 +53,31 @@ i18n
             projectLabel: "Project",
             unupdatedLabel: "Not updated",
             itProfessional: "IT Professional",
-            remote: "Remote"
+            remote: "Remote",
+            hiddenCompany: "Confidential Company"
+          },
+          applications: {
+            title: "My Applications",
+            subtitle: "Track the status of the jobs you have applied for.",
+            loading: "Loading applications data...",
+            noAppsTitle: "No applications yet",
+            noAppsDesc: "Start searching for jobs and apply now to see them here.",
+            findJobsBtn: "Find Jobs Now",
+            appliedOn: "Applied on",
+            loadingJob: "Loading job name...",
+            viewDetail: "View Details",
+            status: {
+              accepted: "Accepted",
+              rejected: "Rejected",
+              pending: "Pending"
+            },
+            table: {
+              jobCompany: "JOB & COMPANY",
+              date: "APPLIED DATE",
+              match: "AI MATCH",
+              status: "STATUS",
+              actions: "ACTIONS"
+            }
           },
           hero: {
             title: "Find the best Freelance IT jobs with AI Matching",
@@ -219,6 +243,43 @@ i18n
             oneToThreeMonths: "1 - 3 months",
             threeToSixMonths: "3 - 6 months",
             overSixMonths: "Over 6 months"
+          },
+          jobDetail: {
+            title: "Job Details",
+            projectDetail: "Project Details",
+            notFound: "Job not found",
+            backToSearch: "Back to Search",
+            applyConfirm: "Are you sure you want to apply for this job?",
+            description: "Job Description",
+            skillsRequirements: "Skills & Requirements",
+            aiSystem: "AI Recommendation",
+            aiSystemNote: "This project prioritizes candidates whose skills closely match the requirements. Ensure your profile is fully updated.",
+            benefits: "Benefits for You",
+            benefitsList: [
+              "Competitive salary and project-based bonuses",
+              "Work with experienced professionals",
+              "Access to large-scale AI projects",
+              "Flexible working hours, Remote priority"
+            ],
+            noCompanyDesc: "No description provided for this company.",
+            companySize: "Company Size",
+            employees: "employees",
+            visit: "Visit",
+            viewCompanyProfile: "View Company Profile",
+            directMessage: "Direct Message",
+            matchLevel: {
+              high: "High Match",
+              medium: "Good Match",
+              low: "Low Match"
+            },
+            matchComment: {
+              high: "Excellent! Your skills and experience closely match the project requirements. You are a top potential candidate!",
+              medium: "Good match! You have a solid foundation. Ensure your CV clearly highlights the required skills.",
+              low: "Low match level. Consider updating your profile with more relevant skills."
+            },
+            status: {
+              accepted: "Accepted"
+            }
           },
           myJobs: {
             title: "My Job Postings",
@@ -452,6 +513,28 @@ i18n
             privacy: "Privacy Policy",
             terms: "Terms of Service",
             cookies: "Cookie Policy"
+          },
+          myAISkills: {
+            title: "My AI Skills",
+            subtitle: "Competency evaluation & personalized growth roadmap with AI.",
+            mentorTitle: "AI Career Mentor",
+            mentorDesc: "Analyze your CV deeply with AI to discover hidden opportunities and the most optimal career path.",
+            startAnalysis: "Start Analysis",
+            readingCV: "Reading your CV...",
+            processingNote: "System is processing complex data, please wait...",
+            strategyTitle: "Growth Strategy 2026",
+            exportPDF: "Export Report (PDF)",
+            howToWriteCV: "How to write an AI-ready CV",
+            howToWriteCVDesc: "Tips to help AI extract your skills with 99% accuracy.",
+            yourRanking: "Your Ranking",
+            yourRankingDesc: "Your profile is in the top 15% of Freelancers.",
+            hotSkillInsight: "Your **{{skill}}** skill is highly sought after by Clients this week.",
+            steps: {
+              connecting: "Connecting with AI mentor...",
+              extracting: "Extracting data from your PDF CV...",
+              evaluating: "Evaluating your skills and strengths...",
+              roadmapping: "Building personalized development roadmap..."
+            }
           }
         }
       },
@@ -496,7 +579,31 @@ i18n
             projectLabel: "Dự án",
             unupdatedLabel: "Chưa cập nhật",
             itProfessional: "Chuyên gia IT",
-            remote: "Làm việc từ xa"
+            remote: "Làm việc từ xa",
+            hiddenCompany: "Công ty ẩn danh"
+          },
+          applications: {
+            title: "Đơn ứng tuyển của tôi",
+            subtitle: "Theo dõi trạng thái các công việc bạn đã nộp đơn.",
+            loading: "Đang tải dữ liệu ứng tuyển...",
+            noAppsTitle: "Chưa có đơn ứng tuyển nào",
+            noAppsDesc: "Bắt đầu tìm kiếm công việc và nộp đơn ngay để thấy chúng ở đây.",
+            findJobsBtn: "Tìm việc ngay",
+            appliedOn: "Ứng tuyển ngày",
+            loadingJob: "Đang tải tên công việc...",
+            viewDetail: "Xem chi tiết",
+            status: {
+              accepted: "Đã chấp nhận",
+              rejected: "Đã từ chối",
+              pending: "Đang chờ duyệt"
+            },
+            table: {
+              jobCompany: "CÔNG VIỆC & CÔNG TY",
+              date: "NGÀY NỘP",
+              match: "AI MATCH",
+              status: "TRẠNG THÁI",
+              actions: "THAO TÁC"
+            }
           },
           hero: {
             title: "Tìm việc Freelance IT tốt nhất với AI Matching",
@@ -679,6 +786,43 @@ i18n
             oneToThreeMonths: "1 - 3 tháng",
             threeToSixMonths: "3 - 6 tháng",
             overSixMonths: "Trên 6 tháng"
+          },
+          jobDetail: {
+            title: "Chi tiết công việc",
+            projectDetail: "Chi tiết dự án",
+            notFound: "Không tìm thấy công việc này",
+            backToSearch: "Quay lại tìm việc",
+            applyConfirm: "Bạn có chắc chắn muốn ứng tuyển vào công việc này?",
+            description: "Mô tả công việc",
+            skillsRequirements: "Kỹ năng & Yêu cầu",
+            aiSystem: "Hệ thống gợi ý",
+            aiSystemNote: "Dự án này ưu tiên những ứng viên có kỹ năng phù hợp với yêu cầu thực tế. Hãy đảm bảo hồ sơ của bạn cập nhật đầy đủ.",
+            benefits: "Quyền lợi dành cho bạn",
+            benefitsList: [
+              "Mức lương cạnh tranh và thưởng theo dự án",
+              "Làm việc cùng đội ngũ chuyên gia giàu kinh nghiệm",
+              "Cơ hội tiếp cận các dự án AI quy mô lớn",
+              "Thời gian làm việc linh hoạt, ưu tiên Remote"
+            ],
+            noCompanyDesc: "Công ty này chưa cập nhật mô tả.",
+            companySize: "Quy mô",
+            employees: "nhân viên",
+            visit: "Truy cập",
+            viewCompanyProfile: "Xem hồ sơ công ty",
+            directMessage: "Nhắn tin trực tiếp",
+            matchLevel: {
+              high: "Phù hợp cao",
+              medium: "Khá phù hợp",
+              low: "Phù hợp thấp"
+            },
+            matchComment: {
+              high: "Tuyệt vời! Kỹ năng và kinh nghiệm của bạn rất sát với yêu cầu dự án. Bạn là ứng viên tiềm năng hàng đầu!",
+              medium: "Khá phù hợp! Bạn có nền tảng tốt. Hãy đảm bảo CV của bạn thể hiện rõ các kỹ năng yêu cầu.",
+              low: "Mức độ phù hợp thấp. Hãy cân nhắc cập nhật thêm kỹ năng vào hồ sơ của bạn."
+            },
+            status: {
+              accepted: "Đã được nhận"
+            }
           },
           myJobs: {
             title: "Công việc đã đăng",
@@ -912,6 +1056,28 @@ i18n
             privacy: "Chính sách bảo mật",
             terms: "Điều khoản dịch vụ",
             cookies: "Chính sách Cookie"
+          },
+          myAISkills: {
+            title: "Kỹ năng AI của tôi",
+            subtitle: "Đánh giá năng lực & Lộ trình phát triển bằng giải pháp AI",
+            mentorTitle: "AI Career Mentor",
+            mentorDesc: "Phân tích sâu CV của bạn với AI để khám phá những cơ hội tiềm ẩn và lộ trình sự nghiệp tối ưu nhất.",
+            startAnalysis: "Bắt đầu Phân tích",
+            readingCV: "Đang đọc CV của bạn...",
+            processingNote: "Hệ thống đang xử lý dữ liệu phức tạp, vui lòng đợi...",
+            strategyTitle: "Chiến lược phát triển 2026",
+            exportPDF: "Xuất file báo cáo (PDF)",
+            howToWriteCV: "Cách viết CV chuẩn AI",
+            howToWriteCVDesc: "Mẹo giúp AI trích xuất kỹ năng chính xác 99%.",
+            yourRanking: "Xếp hạng của bạn",
+            yourRankingDesc: "Hồ sơ của bạn đang thuộc top 15% Freelancer.",
+            hotSkillInsight: "Kỹ năng **{{skill}}** của bạn đang rất được các Client săn đón tuần này.",
+            steps: {
+              connecting: "Đang kết nối với AI mentor...",
+              extracting: "Đang trích xuất dữ liệu từ PDF CV của bạn...",
+              evaluating: "Đang đánh giá kỹ năng và điểm mạnh của bạn...",
+              roadmapping: "Đang xây dựng lộ trình phát triển cá nhân hóa..."
+            }
           }
         }
       }

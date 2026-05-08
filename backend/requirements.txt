@@ -9,8 +9,6 @@ psycopg2-binary
 google-genai
 python-dotenv
 google-auth==2.49.1
-libmagic
 python-magic
-python-magic-bin==0.4.20
 requests
 stripe

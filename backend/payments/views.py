@@ -1,6 +1,8 @@
 import stripe
 import requests
 import time
+import json
+from decimal import Decimal
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
@@ -36,7 +38,7 @@ class DepositView(views.APIView):
 
         wallet, _ = Wallet.objects.get_or_create(user=request.user)
         with transaction.atomic():
-            wallet.balance += float(amount)
+            wallet.balance += Decimal(str(amount))
             wallet.save()
 
             Transaction.objects.create(
@@ -107,7 +109,7 @@ class StripeWebhookView(views.APIView):
                     wallet, _ = Wallet.objects.get_or_create(user=user)
                     
                     with transaction.atomic():
-                        wallet.balance += amount
+                        wallet.balance += Decimal(str(amount))
                         wallet.save()
 
                         Transaction.objects.create(
@@ -138,8 +140,10 @@ class MoMoCreatePaymentView(views.APIView):
         
         # Define URLs
         # In production, these should be absolute URLs
-        return_url = f"{settings.FRONTEND_URL}/wallet?status=success"
-        notify_url = f"{settings.BACKEND_URL}/api/payments/momo-ipn/"
+        frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:5173')
+        backend_url = getattr(settings, 'BACKEND_URL', 'http://127.0.0.1:8000')
+        return_url = f"{frontend_url}/wallet?status=success"
+        notify_url = f"{backend_url}/api/payments/momo-ipn/"
 
         response = create_momo_payment(amount, order_id, order_info, return_url, notify_url)
         
@@ -192,7 +196,7 @@ class MoMoIPNView(views.APIView):
 
                 if result_code == 0:
                     tx.status = Transaction.Status.COMPLETED
-                    tx.wallet.balance += float(amount)
+                    tx.wallet.balance += Decimal(str(amount))
                     tx.wallet.save()
                     tx.save()
                     
@@ -231,7 +235,7 @@ class MockPaymentSuccessView(views.APIView):
                     return Response({'message': 'Already processed'}, status=status.HTTP_200_OK)
 
                 tx.status = Transaction.Status.COMPLETED
-                tx.wallet.balance += float(amount)
+                tx.wallet.balance += Decimal(str(amount))
                 tx.wallet.save()
                 tx.save()
                 

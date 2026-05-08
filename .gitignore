@@ -10,9 +10,11 @@ __pycache__/
 *.pyc
 *.pyo
 *.pyd
+*.log
 
 # Django
 db.sqlite3
+*.sqlite3
 media/
 static_root/
 
@@ -32,3 +34,4 @@ out/
 .DS_Store
 *.swp
 *.swo
+*.log

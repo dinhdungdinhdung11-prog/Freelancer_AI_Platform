@@ -31,7 +31,7 @@ def process_cv_with_ai(freelancer_profile_id, cv_absolute_path):
         
         # 2. Gọi API sử dụng model Gemini 2.5 Flash, truyền cả file và system_instruction
         response = client.models.generate_content(
-            model="gemini-flash-latest", 
+            model="gemini-2.5-flash", 
             contents=[cv_file_uploaded, system_instruction],
             config=types.GenerateContentConfig(
                 response_mime_type="application/json", # Ép AI trả về JSON thuần
@@ -146,7 +146,7 @@ def generate_micro_quiz(task_title, career_goal):
         
         try:
             response = client.models.generate_content(
-                model="gemini-flash-latest", 
+                model="gemini-2.5-flash", 
                 contents=prompt,
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
@@ -207,7 +207,7 @@ def generate_mini_project(profile, topic_interest):
     
     try:
         response = client.models.generate_content(
-            model="gemini-flash-latest", 
+            model="gemini-2.5-flash", 
             contents=prompt,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
@@ -220,14 +220,14 @@ def generate_mini_project(profile, topic_interest):
         return {"status": "error", "message": f"Lỗi sinh Project: {str(e)}"}
             
 # Hàm lấy dữ liệu ai chat response
-def get_ai_chat_response(user, user_message):
+def get_ai_chat_response(user, user_message, session_id=None):
     """
     Hàm nhận tin nhắn của User, gửi cho Gemini và lưu lịch sử chat.
     """
     try:
         # 1. Gọi Gemini 2.5 Flash
         response = client.models.generate_content(
-            model="gemini-flash-latest",
+            model="gemini-2.5-flash",
             contents=user_message,
         )
         ai_reply = response.text
@@ -236,7 +236,8 @@ def get_ai_chat_response(user, user_message):
         AIChatHistory.objects.create(
             user=user,
             user_message=user_message,
-            ai_response=ai_reply
+            ai_response=ai_reply,
+            session_id=session_id
         )
 
         return {"status": "success", "ai_response": ai_reply}
@@ -272,7 +273,7 @@ def generate_bio_with_ai(profile):
         """
         
         response = client.models.generate_content(
-            model="gemini-flash-latest",
+            model="gemini-2.5-flash",
             contents=prompt,
         )
         bio_text = response.text.replace('"', '').replace('```', '').replace('json', '').strip()
@@ -298,7 +299,7 @@ def suggest_skills_with_ai(profile):
         """
         
         response = client.models.generate_content(
-            model="gemini-flash-latest",
+            model="gemini-2.5-flash",
             contents=prompt,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
@@ -376,17 +377,38 @@ def analyze_cv_strengths_weaknesses(freelancer_profile_id, cv_absolute_path, car
         
         # 2. Gọi AI phân tích
         response = client.models.generate_content(
-            model="gemini-flash-latest", 
+            model="gemini-2.5-flash", 
             contents=[cv_file_uploaded, system_instruction],
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
             )
         )
         
-        analysis_data = json.loads(response.text)
-        return {"status": "success", "analysis": analysis_data}
+        # Robust JSON Parsing
+        try:
+            raw_text = response.text.strip()
+            # Remove markdown code blocks if AI ignored the instruction
+            if raw_text.startswith("```"):
+                import re
+                raw_text = re.sub(r"```json\n?|```", "", raw_text).strip()
+            
+            analysis_data = json.loads(raw_text)
+            
+            # Ensure it's a dict and has 'roadmap'
+            if isinstance(analysis_data, list):
+                analysis_data = {"roadmap": analysis_data, "version": "v2.1_auto_wrapped"}
+            
+            if "roadmap" not in analysis_data:
+                analysis_data["roadmap"] = []
+
+            return {"status": "success", "analysis": analysis_data}
+        except Exception as parse_err:
+            print("AI Parsing Error:", parse_err, "Raw text:", response.text)
+            return {"status": "error", "message": f"Dữ liệu AI trả về không đúng định dạng JSON: {str(parse_err)}"}
 
     except Exception as e:
+        import traceback
+        traceback.print_exc()
         return {"status": "error", "message": f"Lỗi AI: {str(e)}"}
 
 def review_interview_answer_with_ai(question_text, question_type, user_answer):
@@ -423,7 +445,7 @@ def review_interview_answer_with_ai(question_text, question_type, user_answer):
     
     try:
         response = client.models.generate_content(
-            model="gemini-flash-latest",
+            model="gemini-2.5-flash",
             contents=[system_instruction],
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
@@ -562,7 +584,7 @@ def generate_interview_prep(career_goal, user=None, current_roadmap_context=None
     
     try:
         response = client.models.generate_content(
-            model="gemini-flash-latest",
+            model="gemini-2.5-flash",
             contents=[system_instruction],
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",

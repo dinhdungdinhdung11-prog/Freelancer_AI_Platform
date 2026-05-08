@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../api';
 import FreelancerSidebar from '../components/FreelancerSidebar';
+import FreelancerTopNav from '../components/FreelancerTopNav';
 
 const ChatPage = () => {
     const { t } = useTranslation();
@@ -26,6 +27,7 @@ const ChatPage = () => {
         if (e) e.preventDefault();
         if (window.confirm(t('common.logoutConfirm') || "Bạn có chắc chắn muốn đăng xuất không?")) {
             sessionStorage.clear();
+            localStorage.clear();
             navigate('/');
         }
     };
@@ -61,7 +63,7 @@ const ChatPage = () => {
                     avatar: existing.other_user_avatar
                 });
             } else {
-                setSelectedUser({ id: id, name: t('chat.newUser') });
+                setSelectedUser({ id: id, name: t('chat.newUser') || 'Người dùng mới' });
             }
         } catch (error) {
             console.error("Error fetching user info:", error);
@@ -135,7 +137,6 @@ const ChatPage = () => {
             formData.append('receiver', selectedUser.id);
             if (newMessage.trim()) formData.append('content', newMessage);
             if (selectedFile) {
-                // Determine if it's an image or a general file based on type
                 if (selectedFile.type.startsWith('image/')) {
                     formData.append('image', selectedFile);
                 } else {
@@ -166,246 +167,243 @@ const ChatPage = () => {
     };
 
     return (
-        <div className="bg-[#f8fafc] min-h-screen font-['Inter'] antialiased">
-            {/* SideNavBar */}
-            <FreelancerSidebar 
-                profile={profile} 
-                username={sessionStorage.getItem('username') || 'Freelancer'} 
-                handleLogout={handleLogout} 
-            />
+        <div className="bg-[#f8fafc] min-h-screen font-['Inter'] antialiased flex">
+            <FreelancerSidebar profile={profile} username={sessionStorage.getItem('username')} handleLogout={handleLogout} />
+            
+            <div className="flex-1 flex flex-col min-h-screen md:pl-64">
+                <FreelancerTopNav profile={profile} username={sessionStorage.getItem('username')} notifications={[]} />
 
-            <div className="md:ml-64">
-                <div className="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between sticky top-0 z-10">
-                <div className="flex items-center gap-4">
-                    <button onClick={() => navigate(-1)} className="p-2 hover:bg-slate-100 rounded-full transition-colors">
-                        <span className="material-symbols-outlined">arrow_back</span>
-                    </button>
-                    <h1 className="text-xl font-bold text-slate-800">{t('chat.title')}</h1>
-                </div>
-            </div>
-
-            <div className="max-w-6xl mx-auto mt-6 flex h-[calc(100vh-120px)] bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
-                <aside className="w-80 border-r border-slate-100 flex flex-col">
-                    <div className="p-6 border-b border-outline-variant/30">
-                        <div className="relative">
-                            <span className="absolute left-4 top-1/2 -translate-y-1/2 material-symbols-outlined text-slate-400 text-sm">search</span>
-                            <input 
-                                type="text" 
-                                placeholder={t('chat.searchPlaceholder')}
-                                className="w-full bg-slate-50 border-none rounded-xl pl-10 pr-4 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 transition-all"
-                            />
-                        </div>
-                    </div>
-                    <div className="flex-1 overflow-y-auto custom-scrollbar">
-                        {loadingConversations ? (
-                            <div className="p-10 text-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600 mx-auto"></div></div>
-                        ) : conversations.length === 0 ? (
-                            <div className="p-10 text-center text-outline text-xs italic">{t('chat.noConversations')}</div>
-                        ) : (
-                            conversations.map(convo => (
-                                <div 
-                                    key={convo.other_user_id}
-                                    onClick={() => setSelectedUser({ 
-                                        id: convo.other_user_id, 
-                                        name: convo.other_user_name,
-                                        avatar: convo.other_user_avatar 
-                                    })}
-                                    className={`p-4 flex items-center gap-4 cursor-pointer hover:bg-slate-50 transition-all border-l-4 ${selectedUser?.id === convo.other_user_id ? 'bg-emerald-50/50 border-emerald-500' : 'border-transparent'}`}
-                                >
-                                    <div className="relative">
-                                        <img 
-                                            src={convo.other_user_avatar || `https://ui-avatars.com/api/?name=${convo.other_user_name}&background=random`} 
-                                            alt="Avatar" 
-                                            className="w-12 h-12 rounded-full object-cover shadow-sm border border-slate-100" 
-                                        />
-                                        {convo.unread_count > 0 && (
-                                            <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-[10px] font-bold w-5 h-5 flex items-center justify-center rounded-full border-2 border-white">
-                                                {convo.unread_count}
-                                            </span>
-                                        )}
-                                    </div>
-                                    <div className="flex-1 min-w-0">
-                                        <div className="flex justify-between items-center mb-0.5">
-                                            <h3 className="font-bold text-sm text-slate-800 truncate">{convo.other_user_name}</h3>
-                                            <span className="text-[10px] text-slate-400">{formatTime(convo.timestamp)}</span>
-                                        </div>
-                                        <p className={`text-xs truncate ${convo.unread_count > 0 ? 'text-slate-900 font-bold' : 'text-slate-500'}`}>
-                                            {convo.last_message}
-                                        </p>
-                                    </div>
-                                </div>
-                            ))
-                        )}
-                    </div>
-                </aside>
-
-                <main className="flex-1 flex flex-col bg-[#fcfdfe]">
-                    {selectedUser ? (
-                        <>
-                            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-white">
-                                <div className="flex items-center gap-3">
-                                    <img 
-                                        src={selectedUser.avatar || `https://ui-avatars.com/api/?name=${selectedUser.name}&background=random`} 
-                                        alt="Avatar" 
-                                        className="w-10 h-10 rounded-full object-cover border border-slate-100" 
+                <div className="flex-1 p-4 md:p-8 flex flex-col items-center justify-center overflow-hidden">
+                    <div className="w-full max-w-[1400px] flex h-[calc(100vh-180px)] bg-white rounded-[2rem] shadow-[0_20px_50px_rgba(0,0,0,0.05)] border border-slate-200 overflow-hidden">
+                        
+                        <aside className="w-80 border-r border-slate-100 flex flex-col">
+                            <div className="p-4 border-b border-slate-50">
+                                <div className="relative">
+                                    <span className="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-slate-400 text-sm">search</span>
+                                    <input 
+                                        type="text" 
+                                        placeholder={t('chat.searchPlaceholder') || "Tìm kiếm hội thoại..."}
+                                        className="w-full bg-slate-50 border-none rounded-xl pl-10 pr-4 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 transition-all"
                                     />
-                                    <div>
-                                        <h2 className="font-bold text-slate-800 leading-tight">{selectedUser.name}</h2>
-                                        <div className="flex items-center gap-1.5">
-                                            <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></span>
-                                            <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider">{t('chat.online')}</span>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                    <button className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-all">
-                                        <span className="material-symbols-outlined">call</span>
-                                    </button>
-                                    <button className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-all">
-                                        <span className="material-symbols-outlined">videocam</span>
-                                    </button>
-                                    <button className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-all">
-                                        <span className="material-symbols-outlined">more_vert</span>
-                                    </button>
                                 </div>
                             </div>
-
-                            <div 
-                                ref={scrollRef}
-                                className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar"
-                            >
-                                {messages.map((msg, idx) => {
-                                    const isMe = String(msg.sender) === String(userId);
-                                    return (
-                                        <div key={msg.id || idx} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
-                                            <div className={`max-w-[70%] group`}>
-                                                <div className={`px-4 py-3 rounded-2xl text-sm shadow-sm relative ${
-                                                    isMe 
-                                                    ? 'bg-emerald-600 text-white rounded-br-none' 
-                                                    : 'bg-white text-slate-700 border border-slate-100 rounded-bl-none'
-                                                }`}>
-                                                    {msg.content && <p>{msg.content}</p>}
-                                                    
-                                                    {msg.image && (
-                                                        <div className="mt-2 rounded-lg overflow-hidden border border-white/20">
-                                                            <img 
-                                                                src={msg.image} 
-                                                                alt="Sent" 
-                                                                className="max-w-full h-auto cursor-pointer hover:opacity-90 transition-opacity"
-                                                                onClick={() => window.open(msg.image, '_blank')}
-                                                            />
-                                                        </div>
-                                                    )}
-
-                                                    {msg.file && (
-                                                        <a 
-                                                            href={msg.file} 
-                                                            target="_blank" 
-                                                            rel="noopener noreferrer"
-                                                            className={`mt-2 flex items-center gap-3 p-3 rounded-xl border transition-all ${
-                                                                isMe 
-                                                                ? 'bg-white/10 border-white/20 hover:bg-white/20' 
-                                                                : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
-                                                            }`}
-                                                        >
-                                                            <span className="material-symbols-outlined text-2xl">description</span>
-                                                            <div className="flex-1 min-w-0">
-                                                                <p className="text-[11px] font-bold truncate">
-                                                                    {msg.file.split('/').pop()}
-                                                                </p>
-                                                                <p className="text-[9px] opacity-70 uppercase font-black tracking-widest">{t('chat.file')}</p>
-                                                            </div>
-                                                            <span className="material-symbols-outlined text-lg">download</span>
-                                                        </a>
-                                                    )}
-
-                                                    <span className={`text-[9px] block mt-1.5 opacity-60 ${isMe ? 'text-right' : 'text-left'}`}>
-                                                        {formatTime(msg.created_at)}
+                            <div className="flex-1 overflow-y-auto custom-scrollbar">
+                                {loadingConversations ? (
+                                    <div className="p-10 text-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600 mx-auto"></div></div>
+                                ) : conversations.length === 0 ? (
+                                    <div className="p-10 text-center text-slate-400 text-sm">{t('chat.noConversations') || 'Chưa có hội thoại nào.'}</div>
+                                ) : (
+                                    conversations.map(convo => (
+                                        <div 
+                                            key={convo.other_user_id}
+                                            onClick={() => setSelectedUser({ 
+                                                id: convo.other_user_id, 
+                                                name: convo.other_user_name,
+                                                avatar: convo.other_user_avatar 
+                                            })}
+                                            className={`p-4 flex items-center gap-4 cursor-pointer hover:bg-slate-50 transition-all border-l-4 ${selectedUser?.id === convo.other_user_id ? 'bg-emerald-50/50 border-emerald-500' : 'border-transparent'}`}
+                                        >
+                                            <div className="relative">
+                                                <img 
+                                                    src={convo.other_user_avatar || `https://ui-avatars.com/api/?name=${convo.other_user_name}&background=random`} 
+                                                    alt="Avatar" 
+                                                    className="w-12 h-12 rounded-full object-cover shadow-sm border border-slate-100" 
+                                                />
+                                                {convo.unread_count > 0 && (
+                                                    <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-[10px] font-bold w-5 h-5 flex items-center justify-center rounded-full border-2 border-white">
+                                                        {convo.unread_count}
                                                     </span>
+                                                )}
+                                            </div>
+                                            <div className="flex-1 min-w-0">
+                                                <div className="flex justify-between items-center mb-0.5">
+                                                    <h3 className="font-bold text-sm text-slate-800 truncate">{convo.other_user_name}</h3>
+                                                    <span className="text-[10px] text-slate-400">{formatTime(convo.timestamp)}</span>
+                                                </div>
+                                                <p className={`text-xs truncate ${convo.unread_count > 0 ? 'text-slate-900 font-bold' : 'text-slate-500'}`}>
+                                                    {convo.last_message}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+                        </aside>
+
+                        <main className="flex-1 flex flex-col bg-[#fcfdfe]">
+                            {selectedUser ? (
+                                <>
+                                    <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-white">
+                                        <div className="flex items-center gap-3">
+                                            <img 
+                                                src={selectedUser.avatar || `https://ui-avatars.com/api/?name=${selectedUser.name}&background=random`} 
+                                                alt="Avatar" 
+                                                className="w-10 h-10 rounded-full object-cover border border-slate-100" 
+                                            />
+                                            <div>
+                                                <h2 className="font-bold text-slate-800 leading-tight">{selectedUser.name}</h2>
+                                                <div className="flex items-center gap-1.5">
+                                                    <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></span>
+                                                    <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider">{t('chat.online') || 'Đang trực tuyến'}</span>
                                                 </div>
                                             </div>
                                         </div>
-                                    );
-                                })}
-                            </div>
-
-                            <div className="p-4 bg-white border-t border-slate-100">
-                                {selectedFile && (
-                                    <div className="mb-3 p-3 bg-emerald-50 rounded-2xl flex items-center justify-between border border-emerald-100 animate-in fade-in slide-in-from-bottom-2">
-                                        <div className="flex items-center gap-3 min-w-0">
-                                            <div className="w-10 h-10 bg-emerald-100 rounded-xl flex items-center justify-center text-emerald-600">
-                                                <span className="material-symbols-outlined">
-                                                    {selectedFile.type.startsWith('image/') ? 'image' : 'description'}
-                                                </span>
-                                            </div>
-                                            <div className="min-w-0">
-                                                <p className="text-xs font-bold text-emerald-900 truncate">{selectedFile.name}</p>
-                                                <p className="text-[10px] text-emerald-600">{(selectedFile.size / 1024).toFixed(1)} KB</p>
-                                            </div>
+                                        <div className="flex items-center gap-2">
+                                            <button className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-all">
+                                                <span className="material-symbols-outlined">call</span>
+                                            </button>
+                                            <button className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-all">
+                                                <span className="material-symbols-outlined">videocam</span>
+                                            </button>
+                                            <button className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-all">
+                                                <span className="material-symbols-outlined">more_vert</span>
+                                            </button>
                                         </div>
-                                        <button 
-                                            onClick={() => setSelectedFile(null)}
-                                            className="p-1.5 hover:bg-emerald-200 rounded-full text-emerald-600 transition-colors"
-                                        >
-                                            <span className="material-symbols-outlined text-sm">close</span>
-                                        </button>
                                     </div>
-                                )}
 
-                                <form onSubmit={handleSendMessage} className="flex items-center gap-3">
-                                    <input 
-                                        type="file" 
-                                        ref={fileInputRef}
-                                        onChange={handleFileChange}
-                                        className="hidden"
-                                    />
-                                    <button 
-                                        type="button" 
-                                        onClick={() => fileInputRef.current?.click()}
-                                        className="p-2 text-slate-400 hover:text-emerald-600 transition-colors"
-                                        title={t('chat.attach')}
+                                    <div 
+                                        ref={scrollRef}
+                                        className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar"
                                     >
-                                        <span className="material-symbols-outlined">add_circle</span>
-                                    </button>
-                                    <div className="flex-1 relative">
-                                        <input 
-                                            type="text" 
-                                            value={newMessage}
-                                            onChange={(e) => setNewMessage(e.target.value)}
-                                            placeholder={t('chat.typeMessage')}
-                                            disabled={isUploading}
-                                            className="w-full bg-slate-50 border-none rounded-2xl px-4 py-3 text-sm focus:ring-2 focus:ring-emerald-500 transition-all pr-12 disabled:opacity-50"
-                                        />
-                                        <button type="button" className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-emerald-600 transition-colors">
-                                            <span className="material-symbols-outlined text-lg">mood</span>
-                                        </button>
+                                        {messages.map((msg, idx) => {
+                                            const isMe = String(msg.sender) === String(userId);
+                                            return (
+                                                <div key={msg.id || idx} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
+                                                    <div className={`max-w-[70%] group`}>
+                                                        <div className={`px-4 py-3 rounded-2xl text-sm shadow-sm relative ${
+                                                            isMe 
+                                                            ? 'bg-emerald-600 text-white rounded-br-none' 
+                                                            : 'bg-white text-slate-700 border border-slate-100 rounded-bl-none'
+                                                        }`}>
+                                                            {msg.content && <p>{msg.content}</p>}
+                                                            
+                                                            {msg.image && (
+                                                                <div className="mt-2 rounded-lg overflow-hidden border border-white/20">
+                                                                    <img 
+                                                                        src={msg.image} 
+                                                                        alt="Sent" 
+                                                                        className="max-w-full h-auto cursor-pointer hover:opacity-90 transition-opacity"
+                                                                        onClick={() => window.open(msg.image, '_blank')}
+                                                                    />
+                                                                </div>
+                                                            )}
+
+                                                            {msg.file && (
+                                                                <a 
+                                                                    href={msg.file} 
+                                                                    target="_blank" 
+                                                                    rel="noopener noreferrer"
+                                                                    className={`mt-2 flex items-center gap-3 p-3 rounded-xl border transition-all ${
+                                                                        isMe 
+                                                                        ? 'bg-white/10 border-white/20 hover:bg-white/20' 
+                                                                        : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+                                                                    }`}
+                                                                >
+                                                                    <span className="material-symbols-outlined text-2xl">description</span>
+                                                                    <div className="flex-1 min-w-0">
+                                                                        <p className="text-[11px] font-bold truncate">
+                                                                            {msg.file.split('/').pop()}
+                                                                        </p>
+                                                                        <p className="text-[9px] opacity-70 uppercase font-black tracking-widest">{t('chat.file') || 'Tệp tin'}</p>
+                                                                    </div>
+                                                                    <span className="material-symbols-outlined text-lg">download</span>
+                                                                </a>
+                                                            )}
+
+                                                            <span className={`text-[9px] block mt-1.5 opacity-60 ${isMe ? 'text-right' : 'text-left'}`}>
+                                                                {formatTime(msg.created_at)}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
                                     </div>
-                                    <button 
-                                        type="submit"
-                                        disabled={(!newMessage.trim() && !selectedFile) || isUploading}
-                                        className="bg-emerald-600 text-white p-3 rounded-2xl shadow-lg shadow-emerald-600/20 hover:bg-emerald-700 active:scale-95 transition-all disabled:opacity-50 disabled:scale-100"
-                                    >
-                                        {isUploading ? (
-                                            <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                                        ) : (
-                                            <span className="material-symbols-outlined">send</span>
+
+                                    <div className="p-4 bg-white border-t border-slate-100">
+                                        {selectedFile && (
+                                            <div className="mb-3 p-3 bg-emerald-50 rounded-2xl flex items-center justify-between border border-emerald-100 animate-in fade-in slide-in-from-bottom-2">
+                                                <div className="flex items-center gap-3 min-w-0">
+                                                    <div className="w-10 h-10 bg-emerald-100 rounded-xl flex items-center justify-center text-emerald-600">
+                                                        <span className="material-symbols-outlined">
+                                                            {selectedFile.type.startsWith('image/') ? 'image' : 'description'}
+                                                        </span>
+                                                    </div>
+                                                    <div className="min-w-0">
+                                                        <p className="text-xs font-bold text-emerald-900 truncate">{selectedFile.name}</p>
+                                                        <p className="text-[10px] text-emerald-600">{(selectedFile.size / 1024).toFixed(1)} KB</p>
+                                                    </div>
+                                                </div>
+                                                <button 
+                                                    onClick={() => setSelectedFile(null)}
+                                                    className="p-1.5 hover:bg-emerald-200 rounded-full text-emerald-600 transition-colors"
+                                                >
+                                                    <span className="material-symbols-outlined text-sm">close</span>
+                                                </button>
+                                            </div>
                                         )}
-                                    </button>
-                                </form>
-                            </div>
-                        </>
-                    ) : (
-                        <div className="flex-1 flex flex-col items-center justify-center text-center p-10 bg-slate-50/30">
-                            <div className="w-24 h-24 bg-white rounded-full flex items-center justify-center shadow-xl mb-6 border border-slate-100">
-                                <span className="material-symbols-outlined text-4xl text-emerald-500">chat_bubble</span>
-                            </div>
-                            <h2 className="text-xl font-bold text-slate-800 mb-2">{t('chat.selectToStart')}</h2>
-                            <p className="text-sm text-slate-400 max-w-xs">{t('chat.selectDesc')}</p>
-                        </div>
-                    )}
-                </main>
+
+                                        <form onSubmit={handleSendMessage} className="flex items-center gap-3">
+                                            <input 
+                                                type="file" 
+                                                ref={fileInputRef}
+                                                onChange={handleFileChange}
+                                                className="hidden"
+                                            />
+                                            <button 
+                                                type="button" 
+                                                onClick={() => fileInputRef.current?.click()}
+                                                className="p-2 text-slate-400 hover:text-emerald-600 transition-colors"
+                                                title={t('chat.attach') || "Đính kèm"}
+                                            >
+                                                <span className="material-symbols-outlined">add_circle</span>
+                                            </button>
+                                            <div className="flex-1 relative">
+                                                <input 
+                                                    type="text" 
+                                                    value={newMessage}
+                                                    onChange={(e) => setNewMessage(e.target.value)}
+                                                    placeholder={t('chat.typeMessage') || "Viết tin nhắn của bạn..."}
+                                                    disabled={isUploading}
+                                                    className="w-full bg-slate-50 border-none rounded-2xl px-4 py-3 text-sm focus:ring-2 focus:ring-emerald-500 transition-all pr-12 disabled:opacity-50"
+                                                />
+                                                <button type="button" className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-emerald-600 transition-colors">
+                                                    <span className="material-symbols-outlined text-lg">mood</span>
+                                                </button>
+                                            </div>
+                                            <button 
+                                                type="submit"
+                                                disabled={(!newMessage.trim() && !selectedFile) || isUploading}
+                                                className="bg-emerald-600 text-white p-3 rounded-2xl shadow-lg shadow-emerald-600/20 hover:bg-emerald-700 active:scale-95 transition-all disabled:opacity-50 disabled:scale-100"
+                                            >
+                                                {isUploading ? (
+                                                    <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                                                ) : (
+                                                    <span className="material-symbols-outlined">send</span>
+                                                )}
+                                            </button>
+                                        </form>
+                                    </div>
+                                </>
+                            ) : (
+                                <div className="flex-1 flex flex-col items-center justify-center text-center p-10 bg-slate-50/30">
+                                    <div className="w-24 h-24 bg-white rounded-full flex items-center justify-center shadow-xl mb-6 border border-slate-100">
+                                        <span className="material-symbols-outlined text-4xl text-emerald-500">chat_bubble</span>
+                                    </div>
+                                    <h2 className="text-xl font-bold text-slate-800 mb-2">{t('chat.selectToStart') || 'Chọn một hội thoại để bắt đầu'}</h2>
+                                    <p className="text-sm text-slate-400 max-w-xs">{t('chat.selectDesc') || 'Chọn người dùng từ danh sách bên trái để xem lịch sử tin nhắn và trao đổi về công việc.'}</p>
+                                </div>
+                            )}
+                        </main>
+                    </div>
+                </div>
             </div>
-          </div>
+            <style>{`
+                .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+                .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+                .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+                .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+            `}</style>
         </div>
     );
 };
