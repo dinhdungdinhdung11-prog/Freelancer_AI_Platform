@@ -21,6 +21,7 @@ import './App.css';
 import MyAISkills from './pages/MyAISkills';
 import Settings from './pages/Settings';
 import Applications from './pages/Applications';
+import Learning from './pages/Learning';
 
 
 // 🛡️ BẢO VỆ ROUTE (Đã được vá lỗi chống lặp vô hạn)
@@ -146,15 +147,15 @@ function App() {
           </ProtectedRoute>
         } />
         <Route path="/settings" element={
-              <ProtectedRoute>
-                <Settings />
-              </ProtectedRoute>
-            } />
-            <Route path="/public-profile/:id" element={<PublicCompanyProfile />} />
+          <ProtectedRoute>
+            <Settings />
+          </ProtectedRoute>
+        } />
+        <Route path="/public-profile/:id" element={<PublicCompanyProfile />} />
 
-            {/* Đường dẫn linh tinh (404) đẩy về trang chủ */}
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+        {/* Đường dẫn linh tinh (404) đẩy về trang chủ */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
     </BrowserRouter>
   );
 }
