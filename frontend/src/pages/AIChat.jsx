@@ -152,10 +152,29 @@ function AIChat() {
 
         try {
             const response = await api.post('ai-analyze-cv/');
+            let analysisText = "";
+            
+            if (typeof response.data.analysis === 'object') {
+                const data = response.data.analysis;
+                analysisText = `### Phân tích hồ sơ & Lộ trình đề xuất\n\n`;
+                analysisText += `**🌟 Tóm tắt:** ${data.summary}\n\n`;
+                analysisText += `**💪 Điểm mạnh:**\n${data.strengths.map(s => `- ${s}`).join('\n')}\n\n`;
+                analysisText += `**🎯 Cần cải thiện:**\n${data.weaknesses.map(w => `- ${w}`).join('\n')}\n\n`;
+                analysisText += `**🚀 Lộ trình đề xuất:**\n`;
+                data.roadmap.forEach(m => {
+                    analysisText += `\n**${m.milestone}**\n`;
+                    m.tasks.forEach(t => {
+                        analysisText += `- ${t.task} (${t.priority})\n`;
+                    });
+                });
+            } else {
+                analysisText = response.data.analysis;
+            }
+
             const newAiMessage = {
                 id: Date.now() + 1,
                 sender: 'ai',
-                text: response.data.analysis
+                text: analysisText
             };
             setMessages(prev => [...prev, newAiMessage]);
         } catch (error) {

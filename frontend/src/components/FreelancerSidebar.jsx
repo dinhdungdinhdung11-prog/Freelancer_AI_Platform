@@ -10,7 +10,7 @@ function FreelancerSidebar({ profile, username, handleLogout }) {
         { name: 'Find Jobs', icon: 'search', path: '/find-jobs' },
         { name: 'Applications', icon: 'description', path: '#' },
         { name: 'Messages', icon: 'chat', path: '/chat' },
-        { name: 'Learning', icon: 'school', path: '#' },
+        { name: 'Learning', icon: 'school', path: '/learning' },
         { name: 'AI Chat', icon: 'smart_toy', path: '/ai-chat' },
         { name: 'Profile', icon: 'account_circle', path: '/profile' },
     ];
