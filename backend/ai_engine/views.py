@@ -51,6 +51,7 @@ class AnalyzeCVView(APIView):
             
             if career_goal:
                 profile.career_goal = career_goal
+                profile.interview_prep_data = None # Clear stale interview data
                 profile.save()
 
             if not os.path.exists(cv_path):
@@ -197,6 +198,7 @@ class ReviewInterviewAnswerView(APIView):
                     question_type=question_type,
                     user_answer=user_answer,
                     ai_feedback=result["review"],
+                    career_goal=profile.career_goal,
                     score=result["review"].get("score", 0)
                 )
             except Exception as e:

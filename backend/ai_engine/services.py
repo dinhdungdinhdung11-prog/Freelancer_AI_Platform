@@ -450,14 +450,24 @@ def generate_interview_prep(career_goal, user=None, current_roadmap_context=None
     goal_text = career_goal if career_goal else "IT Professional"
     company_filter = company_type if company_type and company_type != "All" else None
     
-    # Calculate readiness score from history
-    readiness_score = 50 # Default
+    # Calculate readiness score from history (filtered by current career goal)
+    readiness_score = 0 # Default for new goals
     if user:
         from .models import InterviewPracticeHistory
-        recent_practice = InterviewPracticeHistory.objects.filter(freelancer__user=user).order_by('-created_at')[:5]
+        recent_practice = InterviewPracticeHistory.objects.filter(
+            freelancer__user=user, 
+            career_goal=career_goal
+        ).order_by('-created_at')[:5]
+        
         if recent_practice.exists():
             avg_score = sum(p.score for p in recent_practice) / len(recent_practice)
             readiness_score = int(avg_score)
+        else:
+            # Check if they have ANY history to decide baseline
+            if InterviewPracticeHistory.objects.filter(freelancer__user=user).exists():
+                readiness_score = 20 # Base score for someone with experience in other goals
+            else:
+                readiness_score = 0
     
     selected_qs = []
     

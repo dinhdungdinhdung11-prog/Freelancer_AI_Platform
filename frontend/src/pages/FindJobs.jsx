@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import api from '../api';
+import FreelancerSidebar from '../components/FreelancerSidebar';
 
 const FindJobs = () => {
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -22,16 +25,35 @@ const FindJobs = () => {
   });
   const [appliedJobIds, setAppliedJobIds] = useState([]);
   const [savedJobIds, setSavedJobIds] = useState([]);
-  const [sortBy, setSortBy] = useState('Mới nhất');
+  const [sortBy, setSortBy] = useState(t('findJobs.newest'));
   const [visibleCount, setVisibleCount] = useState(5);
 
+  const handleLogout = (e) => {
+    e.preventDefault();
+    if (window.confirm(t('common.logoutConfirm'))) {
+      sessionStorage.clear();
+      navigate('/');
+    }
+  };
+
   const categoriesList = [
-    "Frontend Development", "Backend Development", "Fullstack",
-    "Mobile (iOS/Android)", "DevOps / Cloud",
-    "Data / AI / Machine Learning", "UI/UX Design"
+    { value: "Frontend Development", label: t('findJobs.categories.frontend') },
+    { value: "Backend Development", label: t('findJobs.categories.backend') },
+    { value: "Fullstack", label: t('findJobs.categories.fullstack') },
+    { value: "Mobile (iOS/Android)", label: t('findJobs.categories.mobile') },
+    { value: "DevOps / Cloud", label: t('findJobs.categories.devops') },
+    { value: "Data / AI / Machine Learning", label: t('findJobs.categories.data') },
+    { value: "UI/UX Design", label: t('findJobs.categories.design') }
   ];
 
-  const expLevelsList = ['Intern', 'Fresher', 'Junior', 'Senior', 'Leader', 'Manager'];
+  const expLevelsList = [
+    { value: 'Intern', label: t('findJobs.expLevels.intern') },
+    { value: 'Fresher', label: t('findJobs.expLevels.fresher') },
+    { value: 'Junior', label: t('findJobs.expLevels.junior') },
+    { value: 'Senior', label: t('findJobs.expLevels.senior') },
+    { value: 'Leader', label: t('findJobs.expLevels.leader') },
+    { value: 'Manager', label: t('findJobs.expLevels.manager') }
+  ];
 
   const formatTimeAgo = (dateString) => {
     const now = new Date();
@@ -41,14 +63,14 @@ const FindJobs = () => {
     const diffInHours = Math.floor(diffInMs / (1000 * 60 * 60));
     const diffInDays = Math.floor(diffInMs / (1000 * 60 * 60 * 24));
 
-    if (diffInMinutes < 1) return 'Just now';
-    if (diffInMinutes < 60) return `${diffInMinutes} mins ago`;
-    if (diffInHours < 24) return `${diffInHours} hours ago`;
-    return `${diffInDays} days ago`;
+    if (diffInMinutes < 1) return t('notifications.time.justNow');
+    if (diffInMinutes < 60) return t('notifications.time.minutesAgo', { count: diffInMinutes });
+    if (diffInHours < 24) return t('notifications.time.hoursAgo', { count: diffInHours });
+    return t('notifications.time.daysAgo', { count: diffInDays });
   };
 
   const formatCurrency = (amount) => {
-    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
+    return new Intl.NumberFormat(t('common.locale'), { style: 'currency', currency: t('common.currency') }).format(amount);
   };
 
   const getLevelValue = (levelStr) => {
@@ -139,7 +161,7 @@ const FindJobs = () => {
   };
 
   const toggleSaveJob = async (jobId) => {
-    if (!freelancerProfile) return alert("Vui lòng đăng nhập!");
+    if (!freelancerProfile) return alert(t('findJobs.pleaseSignIn'));
     
     const isSaved = savedJobIds.includes(jobId);
     try {
@@ -178,12 +200,12 @@ const FindJobs = () => {
 
   const handleApply = async (jobId) => {
     if (!freelancerProfile) {
-      alert("Vui lòng hoàn thiện hồ sơ freelancer trước khi ứng tuyển!");
+      alert(t('findJobs.completeProfile'));
       return;
     }
     
     if (appliedJobIds.includes(jobId)) {
-      alert("Bạn đã ứng tuyển công việc này rồi.");
+      alert(t('findJobs.alreadyApplied'));
       return;
     }
 
@@ -196,14 +218,14 @@ const FindJobs = () => {
       // Thêm jobId vào danh sách đã ứng tuyển để cập nhật UI ngay lập tức
       setAppliedJobIds(prev => [...prev, jobId]);
       
-      alert(`Chúc mừng! Bạn đã ứng tuyển thành công. \nĐiểm tương thích AI của bạn là: ${response.data.matching_score}%`);
+      alert(t('findJobs.successApply', { score: response.data.matching_score }));
     } catch (error) {
       console.error('Error applying:', error);
       if (error.response?.status === 400 || error.response?.status === 409) {
         setAppliedJobIds(prev => [...prev, jobId]);
-        alert("Bạn đã ứng tuyển công việc này từ trước.");
+        alert(t('findJobs.alreadyApplied'));
       } else {
-        alert("Có lỗi xảy ra khi ứng tuyển. Vui lòng thử lại sau.");
+        alert(t('findJobs.failedApply'));
       }
     } finally {
       setApplyingId(null);
@@ -211,7 +233,7 @@ const FindJobs = () => {
   };
 
   const handleCancelApply = async (jobId) => {
-    if (!window.confirm("Bạn có chắc chắn muốn hủy ứng tuyển công việc này không?")) return;
+    if (!window.confirm(t('findJobs.cancelApplyConfirm'))) return;
     
     try {
       // Tìm Application ID
@@ -222,11 +244,11 @@ const FindJobs = () => {
       if (appToCancel) {
         await api.delete(`applications/${appToCancel.id}/`);
         setAppliedJobIds(prev => prev.filter(id => id !== jobId));
-        alert("Đã hủy ứng tuyển thành công.");
+        alert(t('findJobs.cancelledSuccess'));
       }
     } catch (error) {
       console.error('Error cancelling application:', error);
-      alert("Không thể hủy ứng tuyển. Vui lòng thử lại sau.");
+      alert(t('findJobs.cancelledFailed'));
     }
   };
 
@@ -279,9 +301,9 @@ const FindJobs = () => {
 
     return matchesSearch && matchesCategory && matchesExperience && matchesType && matchesBudget && matchesLocation;
   }).sort((a, b) => {
-    if (sortBy === 'Mới nhất') {
+    if (sortBy === t('findJobs.newest')) {
       return new Date(b.created_at) - new Date(a.created_at);
-    } else if (sortBy === 'Lương cao nhất') {
+    } else if (sortBy === t('findJobs.highestSalary')) {
       return b.budget - a.budget;
     }
     return 0;
@@ -291,64 +313,70 @@ const FindJobs = () => {
 
   return (
     <div className="bg-[#f4fbf7] font-['Inter'] text-[#161d1b] antialiased min-h-screen">
+      {/* SideNavBar */}
+      <FreelancerSidebar 
+        profile={freelancerProfile} 
+        username={sessionStorage.getItem('username') || 'Freelancer'} 
+        handleLogout={handleLogout} 
+      />
+
       {/* Top Navigation Bar */}
-      <nav className="fixed top-0 w-full z-50 flex items-center justify-between px-8 py-3 glass-nav bg-white/70 backdrop-blur-xl border-b border-outline-variant/10">
-        <div className="flex items-center gap-8">
-          <span className="text-xl font-bold tracking-tight text-[#006b5c]">Freelancer</span>
-          <div className="hidden md:flex gap-6 items-center">
-            <Link className="text-[#006b5c] font-semibold border-b-2 border-[#00bfa5]" to="/find-jobs">Find Jobs</Link>
-            <Link className="text-slate-600 hover:text-[#00bfa5] transition-colors font-medium" to="/freelancer">Dashboard</Link>
-          </div>
+      <nav className="fixed top-0 w-full z-50 glass-nav flex justify-between items-center px-6 py-3 shadow-xl shadow-teal-950/5">
+        <div className="flex items-center gap-4">
+          <span className="text-xl font-bold tracking-tighter text-teal-700">FreelanceAI</span>
+          <div className="hidden md:flex ml-8 gap-6"></div>
         </div>
         <div className="flex items-center gap-4">
           <button 
             onClick={() => navigate('/notifications')}
-            className="material-symbols-outlined text-on-surface-variant hover:bg-slate-50/50 p-2 rounded-full transition-all active:scale-95 relative"
+            className="p-2 text-slate-500 hover:bg-teal-50/50 rounded-full transition-colors active:scale-95 duration-200 relative"
           >
-            notifications
-            {/* Logic check unread would go here if we fetched it, for now we keep it simple or just navigate */}
+            <span className="material-symbols-outlined">notifications</span>
           </button>
-          <div className="h-9 w-9 rounded-full bg-surface-container-highest overflow-hidden border border-outline-variant/20">
-            <img alt="User avatar" className="w-full h-full object-cover" src={freelancerProfile?.avatar || "https://lh3.googleusercontent.com/a/default-user"} />
-          </div>
-          <Link to="/profile" className="bg-[#006b5c] text-white px-6 py-2 rounded-full font-medium active:scale-95 transition-all shadow-md hover:shadow-lg">Profile</Link>
+          <button className="p-2 text-slate-500 hover:bg-teal-50/50 rounded-full transition-colors active:scale-95 duration-200">
+            <span className="material-symbols-outlined">dark_mode</span>
+          </button>
+          <div className="h-8 w-[1px] bg-outline-variant/30 mx-2"></div>
+          <span className="text-sm font-medium tracking-tight text-teal-600">
+            {freelancerProfile?.full_name || t('sidebar.profile')}
+          </span>
+          <img alt="User avatar" className="w-10 h-10 rounded-full object-cover ring-2 ring-primary/10" src={freelancerProfile?.avatar || "https://lh3.googleusercontent.com/a/default-user"} />
         </div>
       </nav>
 
-      <main className="pt-24 pb-20 px-6 md:px-12 max-w-[1600px] mx-auto flex flex-col lg:flex-row gap-10">
+      <main className="md:ml-64 pt-24 pb-20 px-6 md:px-12 max-w-[1600px] mx-auto flex flex-col lg:flex-row gap-10">
         {/* Left Sidebar: Filters */}
         <aside className="lg:w-64 space-y-8 sticky top-24 h-fit">
           <div className="bg-white p-6 rounded-2xl shadow-sm border border-outline-variant/10">
             <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
               <span className="material-symbols-outlined text-[#00bfa5]">filter_alt</span>
-              Filters
+              {t('findJobs.filterTitle')}
             </h2>
 
             <div className="space-y-6">
               <div>
-                <label className="text-xs font-bold uppercase tracking-widest text-[#6c7a76] mb-3 block">Chuyên ngành (Category)</label>
+                <label className="text-xs font-bold uppercase tracking-widest text-[#6c7a76] mb-3 block">{t('postJob.aiSuggestCat').replace('AI Suggestion - Auto Mapping Category:', '')}</label>
                 <div className="space-y-2 max-h-48 overflow-y-auto pr-2 custom-scrollbar">
                   {categoriesList.map(cat => (
-                    <label key={cat} className="flex items-center gap-2 text-sm cursor-pointer hover:text-[#00bfa5] transition-colors">
+                    <label key={cat.value} className="flex items-center gap-2 text-sm cursor-pointer hover:text-[#00bfa5] transition-colors">
                       <input
                         type="checkbox"
                         className="rounded text-[#006b5c] focus:ring-[#00bfa5]"
-                        checked={filters.categories.includes(cat)}
+                        checked={filters.categories.includes(cat.value)}
                         onChange={(e) => {
                           const newCats = e.target.checked
-                            ? [...filters.categories, cat]
-                            : filters.categories.filter(c => c !== cat);
+                            ? [...filters.categories, cat.value]
+                            : filters.categories.filter(c => c !== cat.value);
                           setFilters({ ...filters, categories: newCats });
                         }}
                       />
-                      <span>{cat}</span>
+                      <span>{cat.label}</span>
                     </label>
                   ))}
                 </div>
               </div>
 
               <div>
-                <label className="text-xs font-bold uppercase tracking-widest text-[#6c7a76] mb-3 block">Job Type</label>
                 <div className="space-y-2">
                   <label className="flex items-center gap-2 text-sm cursor-pointer">
                     <input
@@ -357,7 +385,7 @@ const FindJobs = () => {
                       checked={filters.jobType.fixed}
                       onChange={(e) => setFilters({ ...filters, jobType: { ...filters.jobType, fixed: e.target.checked } })}
                     />
-                    <span>Fixed Price</span>
+                    <span>{t('findJobs.jobTypes.fixed')}</span>
                   </label>
                   <label className="flex items-center gap-2 text-sm cursor-pointer">
                     <input
@@ -366,24 +394,24 @@ const FindJobs = () => {
                       checked={filters.jobType.hourly}
                       onChange={(e) => setFilters({ ...filters, jobType: { ...filters.jobType, hourly: e.target.checked } })}
                     />
-                    <span>Hourly</span>
+                    <span>{t('findJobs.jobTypes.hourly')}</span>
                   </label>
                 </div>
               </div>
 
               <div>
-                <label className="text-xs font-bold uppercase tracking-widest text-[#6c7a76] mb-3 block">Ngân sách (Budget)</label>
+                <label className="text-xs font-bold uppercase tracking-widest text-[#6c7a76] mb-3 block">{t('findJobs.budgetRange')}</label>
                 <div className="grid grid-cols-2 gap-2">
                   <input
                     type="number"
-                    placeholder="Min"
+                    placeholder={t('findJobs.minBudget')}
                     className="w-full bg-slate-50 border-none rounded-lg p-2 text-xs focus:ring-1 focus:ring-[#00bfa5]"
                     value={filters.minBudget}
                     onChange={(e) => setFilters({ ...filters, minBudget: e.target.value })}
                   />
                   <input
                     type="number"
-                    placeholder="Max"
+                    placeholder={t('findJobs.maxBudget')}
                     className="w-full bg-slate-50 border-none rounded-lg p-2 text-xs focus:ring-1 focus:ring-[#00bfa5]"
                     value={filters.maxBudget}
                     onChange={(e) => setFilters({ ...filters, maxBudget: e.target.value })}
@@ -392,12 +420,12 @@ const FindJobs = () => {
               </div>
 
               <div>
-                <label className="text-xs font-bold uppercase tracking-widest text-[#6c7a76] mb-3 block">Địa điểm (Location)</label>
+                <label className="text-xs font-bold uppercase tracking-widest text-[#6c7a76] mb-3 block">{t('profile.location')}</label>
                 <div className="relative">
                   <span className="absolute left-2 top-1/2 -translate-y-1/2 material-symbols-outlined text-xs text-slate-400">location_on</span>
                   <input
                     type="text"
-                    placeholder="Tìm địa điểm..."
+                    placeholder={`${t('findJobs.searchPlaceholder')}...`}
                     className="w-full bg-slate-50 border-none rounded-lg pl-8 p-2 text-xs focus:ring-1 focus:ring-[#00bfa5]"
                     value={filters.location}
                     onChange={(e) => setFilters({ ...filters, location: e.target.value })}
@@ -406,22 +434,22 @@ const FindJobs = () => {
               </div>
 
               <div>
-                <label className="text-xs font-bold uppercase tracking-widest text-[#6c7a76] mb-3 block">Experience Level</label>
+                <label className="text-xs font-bold uppercase tracking-widest text-[#6c7a76] mb-3 block">{t('postJob.expLevel')}</label>
                 <div className="space-y-2">
                   {expLevelsList.map(level => (
-                    <label key={level} className="flex items-center gap-2 text-sm cursor-pointer hover:text-[#00bfa5] transition-colors">
+                    <label key={level.value} className="flex items-center gap-2 text-sm cursor-pointer hover:text-[#00bfa5] transition-colors">
                       <input
                         type="checkbox"
                         className="rounded text-[#006b5c] focus:ring-[#00bfa5]"
-                        checked={filters.experience_levels.includes(level)}
+                        checked={filters.experience_levels.includes(level.value)}
                         onChange={(e) => {
                           const newLevels = e.target.checked
-                            ? [...filters.experience_levels, level]
-                            : filters.experience_levels.filter(l => l !== level);
+                            ? [...filters.experience_levels, level.value]
+                            : filters.experience_levels.filter(l => l !== level.value);
                           setFilters({ ...filters, experience_levels: newLevels });
                         }}
                       />
-                      <span>{level}</span>
+                      <span>{level.label}</span>
                     </label>
                   ))}
                 </div>
@@ -438,7 +466,7 @@ const FindJobs = () => {
               AI Matcher
             </h3>
             <p className="text-xs text-white/80 leading-relaxed mb-4">
-              We've found {filteredJobs.length} jobs that match your current search and filters.
+                {t('findJobs.matchedDesc', { count: filteredJobs.length })}
             </p>
             <button
               onClick={() => setFilters({
@@ -451,7 +479,7 @@ const FindJobs = () => {
               })}
               className="w-full py-2 bg-white/20 hover:bg-white/30 rounded-xl text-xs font-bold transition-all"
             >
-              Reset Filters
+              {t('findJobs.resetFilters')}
             </button>
           </div>
         </aside>
@@ -461,29 +489,33 @@ const FindJobs = () => {
           {/* Header & Search */}
           <div className="flex flex-col md:flex-row justify-between items-end gap-6 mb-8">
             <div className="flex-1 w-full">
-              <h1 className="text-4xl font-black tracking-tight mb-2">Find your next dream job</h1>
-              <p className="text-[#6c7a76] mb-6">Explore high-quality projects and professional opportunities matched for you by AI.</p>
+              <h1 className="text-4xl font-black tracking-tight mb-2">{t('findJobs.title')}</h1>
+              <p className="text-[#6c7a76] mb-6">
+                {t('findJobs.subtitle')}
+              </p>
 
               <div className="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
                 <div className="relative w-full md:max-w-2xl">
                   <span className="absolute left-4 top-1/2 -translate-y-1/2 material-symbols-outlined text-[#6c7a76]">search</span>
                   <input
                     type="text"
-                    placeholder="Search by skill, title, or keyword..."
+                    placeholder={t('findJobs.searchPlaceholder')}
                     className="w-full bg-white border-none rounded-2xl pl-12 pr-4 py-4 shadow-sm focus:ring-2 focus:ring-[#00bfa5] transition-all text-lg"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                   />
                 </div>
                 <div className="flex items-center gap-4 shrink-0">
-                  <span className="text-sm font-bold text-slate-500">{filteredJobs.length} công việc phù hợp</span>
+                  <span className="text-sm font-bold text-slate-500">
+                    {filteredJobs.length} {t('findJobs.jobsMatched')}
+                  </span>
                   <select
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value)}
                     className="bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-500"
                   >
-                    <option>Mới nhất</option>
-                    <option>Lương cao nhất</option>
+                    <option value={t('findJobs.newest')}>{t('findJobs.newest')}</option>
+                    <option value={t('findJobs.highestSalary')}>{t('findJobs.highestSalary')}</option>
                   </select>
                 </div>
               </div>
@@ -499,8 +531,8 @@ const FindJobs = () => {
             ) : displayedJobs.length === 0 ? (
               <div className="bg-white p-20 rounded-3xl text-center border-2 border-dashed border-outline-variant/30">
                 <span className="material-symbols-outlined text-6xl text-[#6c7a76] mb-4">search_off</span>
-                <h3 className="text-xl font-bold mb-2">No jobs found</h3>
-                <p className="text-[#6c7a76]">Try adjusting your search or filters to find more opportunities.</p>
+                <h3 className="text-xl font-bold mb-2">{t('findJobs.noJobsTitle')}</h3>
+                <p className="text-[#6c7a76]">{t('findJobs.noJobs')}</p>
               </div>
             ) : (
               displayedJobs.map((job) => {
@@ -514,7 +546,7 @@ const FindJobs = () => {
                       'bg-rose-100 text-rose-700'
                     }`}>
                       <span className="material-symbols-outlined text-sm animate-pulse">auto_awesome</span>
-                      {matchScore}% Match
+                      {matchScore}% {t('findJobs.match')}
                     </div>
 
                   <div className="flex flex-col md:flex-row gap-6">
@@ -531,12 +563,12 @@ const FindJobs = () => {
 
                     <div className="flex-1">
                       <div className="flex items-center gap-3 mb-2">
-                        <span className="text-xs font-bold uppercase tracking-widest text-[#00bfa5]">{job.project_type || 'Dự án'}</span>
+                        <span className="text-xs font-bold uppercase tracking-widest text-[#00bfa5]">{job.project_type || t('findJobs.project')}</span>
                         <span className="text-[#6c7a76]">•</span>
-                        <span className="text-xs text-[#6c7a76]">Đăng {formatTimeAgo(job.created_at)}</span>
+                        <span className="text-xs text-[#6c7a76]">{t('findJobs.posted')} {formatTimeAgo(job.created_at)}</span>
                       </div>
                       <h2 className="text-2xl font-bold mb-1 group-hover:text-[#006b5c] transition-colors">{job.title}</h2>
-                      <h3 className="text-sm font-semibold text-slate-500 mb-3">{job.company?.company_name || 'Nhà tuyển dụng'}</h3>
+                      <h3 className="text-sm font-semibold text-slate-500 mb-3">{job.company?.company_name || t('findJobs.employer')}</h3>
 
                       <p className="text-[#3c4a46] line-clamp-2 mb-6 leading-relaxed">
                         {job.description}
@@ -553,7 +585,7 @@ const FindJobs = () => {
                             );
                           })
                         ) : (
-                          <span className="text-xs text-slate-400 italic">Không yêu cầu kỹ năng cụ thể</span>
+                          <span className="text-xs text-slate-400 italic">{t('findJobs.noSkills')}</span>
                         )}
                       </div>
 
@@ -564,11 +596,11 @@ const FindJobs = () => {
                         </div>
                         <div className="flex items-center gap-2 text-sm text-[#6c7a76]">
                           <span className="material-symbols-outlined text-sm">work</span>
-                          {job.duration || 'Liên hệ'}
+                          {job.duration || t('findJobs.contact')}
                         </div>
                         <div className="flex items-center gap-2 text-sm text-[#6c7a76]">
                           <span className="material-symbols-outlined text-sm">location_on</span>
-                          {job.location || 'Remote'}
+                          {job.location || t('common.remote')}
                         </div>
                       </div>
                     </div>
@@ -578,24 +610,24 @@ const FindJobs = () => {
                         to={`/jobs/${job.id}`} 
                         className="w-full bg-[#e0f7f1] text-[#006b5c] py-3 rounded-full font-bold text-center hover:bg-[#c9f0e6] transition-colors shadow-sm"
                       >
-                        Xem chi tiết
+                        {t('findJobs.viewDetail')}
                       </Link>
                       
                       {appliedJobIds.includes(job.id) ? (
                         <div className="w-full flex flex-col items-center gap-2">
-                          <button
-                            disabled
-                            className="w-full bg-[#f9a825] text-white py-3 rounded-full font-bold shadow-md flex items-center justify-center gap-2"
-                          >
-                            <span className="material-symbols-outlined text-sm">schedule</span>
-                            Đang ứng tuyển
-                          </button>
-                          <button 
-                            onClick={() => handleCancelApply(job.id)}
-                            className="text-xs font-bold text-[#d81b60] hover:underline"
-                          >
-                            Hủy ứng tuyển
-                          </button>
+                            <button
+                                                            disabled
+                                                            className="w-full bg-[#f9a825] text-white py-3 rounded-full font-bold shadow-md flex items-center justify-center gap-2"
+                                                          >
+                                                            <span className="material-symbols-outlined text-sm">schedule</span>
+                                                            {t('findJobs.applying')}
+                                                          </button>
+                                                          <button 
+                                                            onClick={() => handleCancelApply(job.id)}
+                                                            className="text-xs font-bold text-[#d81b60] hover:underline"
+                                                          >
+                                                            {t('findJobs.cancelApply')}
+                                                          </button>
                         </div>
                       ) : (
                         <button
@@ -603,7 +635,7 @@ const FindJobs = () => {
                           disabled={applyingId === job.id}
                           className="w-full bg-emerald-600 text-white py-3 rounded-full font-bold shadow-lg shadow-emerald-600/10 hover:bg-emerald-700 hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50"
                         >
-                          {applyingId === job.id ? 'Đang gửi...' : 'Ứng tuyển nhanh'}
+                          {applyingId === job.id ? t('findJobs.sending') : t('findJobs.quickApply')}
                         </button>
                       )}
                     </div>
@@ -616,7 +648,7 @@ const FindJobs = () => {
                         ? 'bg-rose-50 border-rose-200 text-rose-500'
                         : 'bg-white border-slate-100 text-slate-400 hover:text-rose-400'
                       }`}
-                      title={savedJobIds.includes(job.id) ? "Bỏ lưu" : "Lưu công việc"}
+                      title={savedJobIds.includes(job.id) ? t('findJobs.unsave') : t('findJobs.saveJob')}
                     >
                       <span className={`material-symbols-outlined text-xl ${savedJobIds.includes(job.id) ? 'fill-current' : ''}`} style={{ fontVariationSettings: savedJobIds.includes(job.id) ? "'FILL' 1" : "none" }}>
                         favorite
@@ -635,7 +667,7 @@ const FindJobs = () => {
                 onClick={() => setVisibleCount(visibleCount + 5)}
                 className="px-8 py-3 border-2 border-outline-variant/20 rounded-full font-bold text-[#6c7a76] hover:bg-[#eef5f1] transition-all active:scale-95"
               >
-                Load More Projects
+                {t('findJobs.loadMore')}
               </button>
             </div>
           )}

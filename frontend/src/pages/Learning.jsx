@@ -3,8 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import api from '../api';
 import FreelancerSidebar from '../components/FreelancerSidebar';
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from 'recharts';
+import { useTranslation } from 'react-i18next';
 
 function Learning() {
+    const { t, i18n } = useTranslation();
     const navigate = useNavigate();
     const userId = sessionStorage.getItem('user_id');
     const [profile, setProfile] = useState(null);
@@ -76,7 +78,7 @@ function Learning() {
     // XỬ LÝ ĐĂNG XUẤT
     const handleLogout = (e) => {
         if (e) e.preventDefault();
-        if (window.confirm("Bạn có chắc chắn muốn đăng xuất không?")) {
+        if (window.confirm(t('common.logoutConfirm'))) {
             sessionStorage.clear();
             navigate('/');
         }
@@ -162,7 +164,7 @@ function Learning() {
     // HÀM GỌI AI PHÂN TÍCH LỘ TRÌNH HỌC TẬP MỚI
     const handleGenerateRoadmap = async () => {
         if (!profile?.cv_url) {
-            setError("Vui lòng cập nhật CV tại trang cá nhân để AI có thể phân tích.");
+            setError(t('profile.noCV'));
             return;
         }
 
@@ -174,13 +176,14 @@ function Learning() {
             const data = response.data.analysis;
             setAnalysis(data);
             setCompletedTasks({}); // Reset
+            setInterviewData(null); // Clear stale interview data UI
             generateMockRadarData(data, {});
             setExpandedMilestones({0: true});
             
             updateProfileData({ completed_tasks: {} });
         } catch (error) {
             console.error("Lỗi phân tích lộ trình:", error);
-            setError(error.response?.data?.error || "Có lỗi xảy ra khi tạo lộ trình học tập.");
+            setError(error.response?.data?.error || t('learning.analyzing'));
         } finally {
             setAnalyzing(false);
         }
@@ -199,7 +202,7 @@ function Learning() {
             setExpandedQuestions({});
         } catch (error) {
             console.error("Lỗi khi tạo bộ câu hỏi:", error);
-            setError(error.response?.data?.error || "Không thể tạo bộ câu hỏi lúc này. Vui lòng thử lại sau.");
+            setError(error.response?.data?.error || t('learning.interview.generating'));
         } finally {
             setGeneratingInterview(false);
         }
@@ -226,7 +229,7 @@ function Learning() {
                 setSavedQuestionIds(prev => prev.filter(id => id !== qId));
             }
         } catch (error) {
-            alert(error.response?.data?.error || "Có lỗi xảy ra khi lưu câu hỏi.");
+            alert(error.response?.data?.error || t('common.loading'));
         }
     };
 
@@ -267,7 +270,7 @@ function Learning() {
             }
         } catch (error) {
             console.error("Lỗi đánh giá câu trả lời:", error);
-            alert("Không thể đánh giá câu trả lời lúc này. Thử lại sau.");
+            alert(t('learning.quiz.failed'));
         } finally {
             setReviewLoading(false);
         }
@@ -298,7 +301,7 @@ function Learning() {
             setCurrentQuiz(response.data.quiz);
         } catch (err) {
             console.error("Lỗi sinh quiz", err);
-            setQuizResult({ success: false, message: "Lỗi tạo bài kiểm tra AI. Thử lại sau." });
+            setQuizResult({ success: false, message: t('learning.quiz.failed') });
         } finally {
             setQuizLoading(false);
         }
@@ -329,7 +332,7 @@ function Learning() {
             
             setTimeout(() => setQuizModalOpen(false), 3000);
         } else {
-            setQuizResult({ success: false, score: score, total: currentQuiz.length, message: `Bạn cần đúng ít nhất ${passingScore} câu. Hãy xem lại giải thích và thử lại nhé!` });
+            setQuizResult({ success: false, score: score, total: currentQuiz.length, message: t('learning.quiz.passingScore', { count: passingScore }) + " " + t('learning.quiz.tryAgain') });
         }
     };
 
@@ -358,7 +361,7 @@ function Learning() {
         await updateProfileData({ saved_projects: newSaved });
         setSavingProject(false);
         setProjectModalOpen(false);
-        alert("Đã lưu dự án! Bạn có thể xem trong Portfolio cá nhân.");
+        alert(t('learning.project.saved'));
     };
 
     // TÍNH TOÁN TIẾN ĐỘ
@@ -377,20 +380,34 @@ function Learning() {
 
     const progress = calculateProgress();
 
-    if (loading) return <div className="flex justify-center items-center min-h-screen text-teal-600 font-bold">Đang tải trung tâm học tập...</div>;
+    if (loading) return <div className="flex justify-center items-center min-h-screen text-teal-600 font-bold">{t('common.loading')}</div>;
 
     return (
         <div className="bg-slate-50 min-h-screen font-['Inter'] relative">
-            <nav className="fixed top-0 w-full z-40 bg-white/70 backdrop-blur-xl flex items-center justify-between px-8 h-16 shadow-sm border-b border-slate-200/50">
-                <div className="flex items-center gap-8">
-                    <span className="text-xl font-black tracking-tight text-teal-700">FreelanceAI</span>
+            <nav className="fixed top-0 w-full z-50 glass-nav flex justify-between items-center px-6 py-3 shadow-xl shadow-teal-950/5">
+                <div className="flex items-center gap-4">
+                    <span className="text-xl font-bold tracking-tighter text-teal-700">FreelanceAI</span>
+                    <div className="hidden md:flex ml-8 gap-6"></div>
                 </div>
                 <div className="flex items-center gap-4">
-                    <div className="flex items-center gap-2 px-3 py-1 bg-teal-50 rounded-full border border-teal-100 shadow-sm cursor-help" title={`Cần thêm ${500 - (xp % 500)} XP để lên cấp`}>
+                    <div className="hidden sm:flex items-center gap-2 px-3 py-1 bg-teal-50 rounded-full border border-teal-100 shadow-sm cursor-help" title={`Next level in ${500 - (xp % 500)} XP`}>
                         <span className="material-symbols-outlined text-teal-600 text-sm">stars</span>
                         <span className="text-xs font-bold text-teal-700">{xp} XP</span>
                         <span className="text-[10px] bg-teal-600 text-white px-1.5 py-0.5 rounded-md ml-1">LV {level}</span>
                     </div>
+                    <button 
+                        onClick={() => navigate('/notifications')}
+                        className="p-2 text-slate-500 hover:bg-teal-50/50 rounded-full transition-colors active:scale-95 duration-200 relative"
+                    >
+                        <span className="material-symbols-outlined">notifications</span>
+                    </button>
+                    <button className="p-2 text-slate-500 hover:bg-teal-50/50 rounded-full transition-colors active:scale-95 duration-200">
+                        <span className="material-symbols-outlined">dark_mode</span>
+                    </button>
+                    <div className="h-8 w-[1px] bg-outline-variant/30 mx-2"></div>
+                    <span className="text-sm font-medium tracking-tight text-teal-600">
+                        {sessionStorage.getItem('username') || 'User'}
+                    </span>
                     <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-teal-100 bg-slate-100">
                         <img alt="User" className="w-full h-full object-cover" src={profile?.avatar || `https://ui-avatars.com/api/?name=${sessionStorage.getItem('username') || 'User'}`} />
                     </div>
@@ -408,10 +425,10 @@ function Learning() {
                             <div>
                                 <div className="inline-flex items-center gap-2 bg-rose-50 text-rose-600 px-3 py-1 rounded-full text-xs font-bold mb-4 border border-rose-100">
                                     <span className="material-symbols-outlined text-sm">local_fire_department</span>
-                                    Nhiệm vụ hôm nay: Hoàn thành 1 bài Quiz (+20 XP Streak)
+                                    {t('learning.xpStreak')}
                                 </div>
-                                <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight mb-4">Mục Tiêu Kỹ Năng</h1>
-                                <p className="text-slate-500 mb-6 leading-relaxed">AI sẽ thiết kế lộ trình học tập độc quyền dựa trên CV và mục tiêu của bạn.</p>
+                                <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight mb-4">{t('learning.targetTitle')}</h1>
+                                <p className="text-slate-500 mb-6 leading-relaxed">{t('learning.targetSubtitle')}</p>
                                 
                                 {!analysis ? (
                                     <div className="flex gap-3 max-w-md">
@@ -419,7 +436,7 @@ function Learning() {
                                             type="text" 
                                             value={careerGoal}
                                             onChange={(e) => setCareerGoal(e.target.value)}
-                                            placeholder="Ví dụ: AI Engineer, Senior Fullstack..."
+                                            placeholder={t('learning.goalPlaceholder')}
                                             className="flex-1 bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-sm focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none transition-all"
                                         />
                                         <button 
@@ -427,25 +444,26 @@ function Learning() {
                                             disabled={analyzing}
                                             className="bg-teal-600 text-white px-6 py-3 rounded-2xl font-bold hover:bg-teal-700 transition-all shadow-lg shadow-teal-900/10 disabled:bg-slate-200 disabled:text-slate-400 flex items-center justify-center min-w-[120px]"
                                         >
-                                            {analyzing ? <span className="material-symbols-outlined animate-spin">sync</span> : 'Lập Lộ Trình'}
+                                            {analyzing ? <span className="material-symbols-outlined animate-spin">sync</span> : t('learning.createRoadmap')}
                                         </button>
                                     </div>
                                 ) : (
                                     <div className="flex items-center gap-4">
                                         <div className="bg-slate-100 px-4 py-2 rounded-xl border border-slate-200 flex items-center gap-2">
-                                            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Mục tiêu hiện tại:</span>
-                                            <span className="font-bold text-slate-800">{careerGoal || profile?.career_goal || "Chưa xác định"}</span>
+                                            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">{t('learning.currentGoal')}</span>
+                                            <span className="font-bold text-slate-800">{careerGoal || profile?.career_goal || "Unknown"}</span>
                                         </div>
                                         <button 
                                             onClick={() => {
-                                                if (window.confirm("Bạn có chắc chắn muốn thay đổi mục tiêu và lập lộ trình mới? Tiến độ hiện tại có thể bị làm mới.")) {
+                                                if (window.confirm(t('learning.confirmChangeGoal'))) {
                                                     setAnalysis(null);
+                                                    setInterviewData(null); // Clear old interview data
                                                 }
                                             }}
                                             className="text-teal-600 text-sm font-bold hover:underline flex items-center gap-1"
                                         >
                                             <span className="material-symbols-outlined text-sm">refresh</span>
-                                            Đổi mục tiêu
+                                            {t('learning.changeGoal')}
                                         </button>
                                     </div>
                                 )}
@@ -453,13 +471,13 @@ function Learning() {
                             <div className="hidden lg:flex justify-end gap-4">
                                 <div className="bg-teal-50 rounded-3xl p-6 border border-teal-100 w-full max-w-[200px] flex flex-col justify-center">
                                     <div className="flex items-center justify-between mb-4">
-                                        <span className="text-xs font-bold text-teal-600 uppercase">Tiến độ tổng</span>
+                                        <span className="text-xs font-bold text-teal-600 uppercase">{t('learning.overallProgress')}</span>
                                         <span className="text-xl font-black text-teal-700">{progress}%</span>
                                     </div>
                                     <div className="w-full bg-teal-200/40 h-3 rounded-full mb-2 overflow-hidden">
                                         <div className="bg-teal-600 h-full transition-all duration-1000" style={{ width: `${progress}%` }}></div>
                                     </div>
-                                    <p className="text-[9px] text-teal-600/70 font-medium">Hoàn thành {Object.keys(completedTasks).length} nhiệm vụ</p>
+                                    <p className="text-[9px] text-teal-600/70 font-medium">Completed {Object.keys(completedTasks).length} {t('learning.tasksCompleted')}</p>
                                 </div>
                             </div>
                         </div>
@@ -478,14 +496,14 @@ function Learning() {
                             onClick={() => setActiveTab("roadmap")}
                             className={`px-6 py-3 font-bold text-sm border-b-2 transition-colors ${activeTab === "roadmap" ? "border-teal-600 text-teal-700" : "border-transparent text-slate-500 hover:text-slate-800"}`}
                         >
-                            Lộ Trình Học Tập
+                            {t('learning.roadmapTab')}
                         </button>
                         <button 
                             onClick={() => setActiveTab("interview")}
                             className={`px-6 py-3 font-bold text-sm border-b-2 transition-colors flex items-center gap-2 ${activeTab === "interview" ? "border-indigo-600 text-indigo-700" : "border-transparent text-slate-500 hover:text-slate-800"}`}
                         >
                             <span className="material-symbols-outlined text-sm">record_voice_over</span>
-                            Luyện Phỏng Vấn
+                            {t('learning.interviewTab')}
                         </button>
                     </div>
 
@@ -496,10 +514,10 @@ function Learning() {
                             <div className="flex items-center justify-between px-2">
                                 <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
                                     <span className="material-symbols-outlined text-teal-600">route</span>
-                                    Lộ Trình Cá Nhân Hóa
+                                    {t('learning.roadmapTab')}
                                 </h2>
                                 <span className="text-xs font-medium text-slate-500 bg-slate-200/50 px-3 py-1 rounded-full border border-slate-200">
-                                    Click vào Task để làm bài test
+                                    Click task to start AI Quiz
                                 </span>
                             </div>
 
@@ -518,13 +536,13 @@ function Learning() {
                                                     <div>
                                                         <h3 className="font-bold text-slate-800 text-lg">{milestone.milestone}</h3>
                                                         {milestone.key_outcomes && milestone.key_outcomes.length > 0 && (
-                                                            <p className="text-xs text-slate-500 mt-1">Mục tiêu: {milestone.key_outcomes.join(', ')}</p>
+                                                            <p className="text-xs text-slate-500 mt-1">Goal: {milestone.key_outcomes.join(', ')}</p>
                                                         )}
                                                     </div>
                                                 </div>
                                                 <div className="flex items-center gap-3">
                                                     <span className="text-[10px] bg-white border border-slate-200 px-2 py-1 rounded-lg text-slate-500 font-bold uppercase tracking-wider">
-                                                        {milestone.tasks?.length || 0} tasks
+                                                        {milestone.tasks?.length || 0} {t('learning.tasks')}
                                                     </span>
                                                     <span className={`material-symbols-outlined text-slate-400 transition-transform ${expandedMilestones[mIdx] ? 'rotate-180' : ''}`}>
                                                         expand_more
@@ -538,7 +556,7 @@ function Learning() {
                                                         <div className="bg-indigo-50/50 rounded-2xl p-4 border border-indigo-100/50">
                                                             <h4 className="text-xs font-bold text-indigo-800 uppercase tracking-wider mb-3 flex items-center gap-2">
                                                                 <span className="material-symbols-outlined text-sm">rocket_launch</span>
-                                                                Dự án thực hành gợi ý
+                                                                {t('learning.project.title')}
                                                             </h4>
                                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                                                 {milestone.suggested_projects.map((proj, pIdx) => (
@@ -574,7 +592,7 @@ function Learning() {
                                                                         <div 
                                                                             onClick={() => handleTaskClick(mIdx, tIdx, task.task)}
                                                                             className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center border-2 transition-all cursor-pointer ${isDone ? 'bg-teal-600 border-teal-600 text-white shadow-md shadow-teal-600/20' : 'border-slate-200 bg-slate-50 text-slate-400 group-hover:border-teal-500 group-hover:text-teal-500 group-hover:bg-teal-50'}`}
-                                                                            title="Click để làm bài kiểm tra hoàn thành task"
+                                                                            title={t('learning.startQuiz')}
                                                                         >
                                                                             {isDone ? <span className="material-symbols-outlined text-lg font-bold">check</span> : <span className="material-symbols-outlined text-lg">quiz</span>}
                                                                         </div>
@@ -585,7 +603,7 @@ function Learning() {
                                                                                     task.priority === 'Critical' ? 'bg-rose-50 text-rose-600 border border-rose-100' :
                                                                                     task.priority === 'Important' ? 'bg-amber-50 text-amber-600 border border-amber-100' : 'bg-slate-100 text-slate-500 border border-slate-200'
                                                                                 }`}>
-                                                                                    {task.priority || 'Recommended'}
+                                                                                    {task.priority || t('learning.recommended')}
                                                                                 </span>
                                                                                 {task.difficulty && (
                                                                                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200 uppercase">
@@ -633,7 +651,7 @@ function Learning() {
                             ) : (
                                 <div className="bg-white rounded-[2rem] p-12 text-center border border-dashed border-slate-300">
                                     <span className="material-symbols-outlined text-5xl text-slate-200 mb-4">rocket_launch</span>
-                                    <p className="text-slate-400 font-medium">Nhập mục tiêu và nhấn "Lập Lộ Trình" để bắt đầu!</p>
+                                    <p className="text-slate-400 font-medium">{t('learning.noRoadmap')}</p>
                                 </div>
                             )}
                         </div>
@@ -647,7 +665,7 @@ function Learning() {
                                     <div className="bg-white rounded-3xl p-6 border border-slate-200/60 shadow-sm flex flex-col items-center">
                                         <h3 className="font-bold text-slate-800 mb-6 flex items-center gap-2 w-full justify-center">
                                             <span className="material-symbols-outlined text-indigo-500">speed</span>
-                                            Độ Tương Thích Công Việc
+                                            {t('learning.skillScore')}
                                         </h3>
                                         <div className="relative w-32 h-32 flex items-center justify-center">
                                             <svg className="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
@@ -670,12 +688,12 @@ function Learning() {
                                         {analysis.estimated_total_time && (
                                             <div className="mt-6 px-4 py-2 bg-indigo-50 text-indigo-700 rounded-xl text-sm font-bold flex items-center gap-2 border border-indigo-100 w-full justify-center">
                                                 <span className="material-symbols-outlined text-lg">timelapse</span>
-                                                Thời gian dự kiến: {analysis.estimated_total_time}
+                                                Est. Time: {analysis.estimated_total_time}
                                             </div>
                                         )}
                                         {analysis.next_milestone_recommendation && (
                                             <p className="mt-4 text-xs text-slate-500 text-center leading-relaxed">
-                                                <span className="font-bold text-slate-700">Gợi ý tuần này: </span>
+                                                <span className="font-bold text-slate-700">Weekly Tip: </span>
                                                 {analysis.next_milestone_recommendation}
                                             </p>
                                         )}
@@ -690,7 +708,7 @@ function Learning() {
                                             
                                             {analysis.jd_skills?.length > 0 && (
                                                 <div className="mb-4">
-                                                    <p className="text-xs font-bold text-slate-500 uppercase mb-2">Thường gặp trong JD</p>
+                                                    <p className="text-xs font-bold text-slate-500 uppercase mb-2">Common in JD</p>
                                                     <div className="flex flex-wrap gap-1.5">
                                                         {analysis.jd_skills.map((skill, i) => (
                                                             <span key={i} className="px-2 py-1 bg-slate-100 text-slate-600 text-[10px] font-bold rounded-md border border-slate-200">{skill}</span>
@@ -701,7 +719,7 @@ function Learning() {
 
                                             {analysis.skills_gap?.length > 0 && (
                                                 <div>
-                                                    <p className="text-xs font-bold text-slate-500 uppercase mb-2">Kỹ năng còn thiếu</p>
+                                                    <p className="text-xs font-bold text-slate-500 uppercase mb-2">Missing Skills</p>
                                                     <div className="flex flex-wrap gap-1.5">
                                                         {analysis.skills_gap.map((skill, i) => (
                                                             <span key={i} className="px-2 py-1 bg-rose-50 text-rose-600 text-[10px] font-bold rounded-md border border-rose-200">{skill}</span>
@@ -719,10 +737,10 @@ function Learning() {
                                 <div className="bg-white rounded-3xl p-6 border border-slate-200/60 shadow-sm">
                                     <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
                                         <span className="material-symbols-outlined text-teal-600 text-sm">radar</span>
-                                        Biểu Đồ Năng Lực
+                                        {t('learning.aiAnalysis')}
                                     </h3>
                                     <div className="h-[200px] w-full">
-                                        <ResponsiveContainer width="100%" height="100%" minHeight={200}>
+                                        <ResponsiveContainer width="100%" height={200} minWidth={0}>
                                             <RadarChart cx="50%" cy="50%" outerRadius="70%" data={radarData}>
                                                 <PolarGrid stroke="#e2e8f0" />
                                                 <PolarAngleAxis dataKey="subject" tick={{ fill: '#64748b', fontSize: 10, fontWeight: 'bold' }} />
@@ -739,17 +757,17 @@ function Learning() {
                                 <div className="relative z-10">
                                     <div className="flex items-center gap-2 mb-2">
                                         <span className="material-symbols-outlined text-indigo-300">engineering</span>
-                                        <h3 className="font-bold text-lg">Tạo Dự Án Portfolio</h3>
+                                        <h3 className="font-bold text-lg">{t('learning.project.title')}</h3>
                                     </div>
                                     <p className="text-xs text-indigo-200 mb-4 leading-relaxed">
-                                        Học không phải để tích điểm, mà để có sản phẩm thực tế. AI sẽ thiết kế dự án cá nhân hóa để bạn thêm vào Portfolio, giúp chốt Job dễ dàng hơn.
+                                        Learning is not just about points, but real-world products. AI designs personalized projects for your Portfolio.
                                     </p>
                                     <button 
                                         onClick={() => setProjectModalOpen(true)}
                                         className="w-full py-3 bg-white text-indigo-900 rounded-xl text-sm font-bold hover:bg-indigo-50 transition-colors shadow-lg shadow-black/10 flex items-center justify-center gap-2"
                                     >
                                         <span className="material-symbols-outlined text-sm">magic_button</span>
-                                        Thiết Kế Dự Án
+                                        {t('learning.project.generate')}
                                     </button>
                                 </div>
                                 <span className="material-symbols-outlined absolute -right-8 -bottom-8 text-9xl text-white/5 rotate-12 pointer-events-none">code_blocks</span>
@@ -766,7 +784,7 @@ function Learning() {
                                         <div className="flex items-center justify-between px-2">
                                             <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
                                                 <span className="material-symbols-outlined text-indigo-600">forum</span>
-                                                Ngân hàng câu hỏi thực chiến
+                                                {t('learning.interview.title') || "Real-world Question Bank"}
                                             </h2>
                                             <div className="flex gap-2">
                                                 <select 
@@ -774,7 +792,7 @@ function Learning() {
                                                     onChange={(e) => setInterviewFilterCat(e.target.value)}
                                                     className="bg-white border border-slate-200 text-sm font-medium text-slate-600 px-3 py-1.5 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500/20"
                                                 >
-                                                    <option value="All">Tất cả kỹ năng</option>
+                                                    <option value="All">{t('findJobs.allCategories')}</option>
                                                     {[...new Set((interviewData.question_bank || []).map(q => q.category))].map((c, i) => (
                                                         <option key={i} value={c}>{c}</option>
                                                     ))}
@@ -784,21 +802,21 @@ function Learning() {
                                                     onChange={(e) => setInterviewFilterDiff(e.target.value)}
                                                     className="bg-white border border-slate-200 text-sm font-medium text-slate-600 px-3 py-1.5 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500/20 print:hidden"
                                                 >
-                                                    <option value="All">Mọi độ khó</option>
-                                                    <option value="Easy">Dễ</option>
-                                                    <option value="Medium">Trung bình</option>
-                                                    <option value="Hard">Khó</option>
+                                                    <option value="All">{t('findJobs.allLevels')}</option>
+                                                    <option value="Easy">Easy</option>
+                                                    <option value="Medium">Medium</option>
+                                                    <option value="Hard">Hard</option>
                                                 </select>
                                                 <select 
                                                     value={interviewFilterCompany}
                                                     onChange={(e) => setInterviewFilterCompany(e.target.value)}
                                                     className="bg-white border border-slate-200 text-sm font-medium text-slate-600 px-3 py-1.5 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500/20 print:hidden"
                                                 >
-                                                    <option value="All">Mọi Môi Trường</option>
+                                                    <option value="All">All Environments</option>
                                                     <option value="FAANG">FAANG / Big Tech</option>
-                                                    <option value="Startup">Startup Khởi Nghiệp</option>
-                                                    <option value="Product">Công ty Product</option>
-                                                    <option value="Outsource">Công ty Outsource</option>
+                                                    <option value="Startup">Startup</option>
+                                                    <option value="Product">Product Company</option>
+                                                    <option value="Outsource">Outsource Company</option>
                                                 </select>
                                             </div>
                                         </div>
@@ -818,7 +836,7 @@ function Learning() {
                                                         <div className="flex-1">
                                                             <div className="flex items-center gap-2 mb-2">
                                                                 <span className="text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-500 px-2 py-0.5 rounded-md">{q.category}</span>
-                                                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${q.difficulty === 'Easy' ? 'bg-green-50 text-green-600' : q.difficulty === 'Hard' ? 'bg-rose-50 text-rose-600' : 'bg-amber-50 text-amber-600'}`}>{q.difficulty}</span>
+                                                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${q.difficulty === 'Easy' ? 'bg-green-50 text-green-600' : q.difficulty === 'Hard' ? 'bg-rose-50 text-rose-600' : 'bg-amber-50 text-amber-600'}`}>{t(`learning.${q.difficulty.toLowerCase()}`)}</span>
                                                                 <span className="text-[10px] font-bold bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-md">{q.type}</span>
                                                                 {q.company_type && <span className="text-[10px] font-bold bg-purple-50 text-purple-600 px-2 py-0.5 rounded-md border border-purple-200">{q.company_type}</span>}
                                                             </div>
@@ -833,10 +851,10 @@ function Learning() {
                                                                     }} 
                                                                     className="px-3 py-1 bg-indigo-50 text-indigo-600 rounded-lg text-[10px] font-bold hover:bg-indigo-100 transition-colors border border-indigo-100"
                                                                 >
-                                                                    LUYỆN TẬP
+                                                                    {t('learning.practice').toUpperCase()}
                                                                 </button>
                                                                 {q.id && (
-                                                                    <button onClick={(e) => handleSaveQuestion(e, q.id)} className="p-1 hover:bg-slate-200 rounded-full text-slate-400 transition-colors" title="Lưu câu hỏi này">
+                                                                    <button onClick={(e) => handleSaveQuestion(e, q.id)} className="p-1 hover:bg-slate-200 rounded-full text-slate-400 transition-colors" title={t('learning.saveQuestion')}>
                                                                         <span className={`material-symbols-outlined ${savedQuestionIds.includes(q.id) ? 'fill-current text-indigo-500' : ''}`} style={savedQuestionIds.includes(q.id) ? {fontVariationSettings: "'FILL' 1"} : {}}>bookmark</span>
                                                                     </button>
                                                                 )}
@@ -865,9 +883,9 @@ function Learning() {
                                                 <div className="flex items-center justify-between mb-6">
                                                     <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
                                                         <span className="material-symbols-outlined text-indigo-600">history</span>
-                                                        Lịch sử luyện tập
+                                                        Practice History
                                                     </h2>
-                                                    <span className="text-xs text-slate-400 font-medium">Hiển thị 20 lần gần nhất</span>
+                                                    <span className="text-xs text-slate-400 font-medium">Showing last 20 attempts</span>
                                                 </div>
                                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                     {practiceHistory.map((h) => (
@@ -887,7 +905,7 @@ function Learning() {
                                                                 }}
                                                                 className="w-full py-2 text-xs font-bold text-indigo-600 bg-indigo-50 rounded-xl hover:bg-indigo-100 transition-colors"
                                                             >
-                                                                Xem chi tiết nhận xét
+                                                                View AI Feedback
                                                             </button>
                                                         </div>
                                                     ))}
@@ -927,14 +945,14 @@ function Learning() {
                                                     className="w-full py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl text-sm font-bold transition-colors border border-white/20 flex items-center justify-center gap-2 mb-3"
                                                 >
                                                     {generatingInterview ? <span className="material-symbols-outlined animate-spin">sync</span> : <span className="material-symbols-outlined">refresh</span>}
-                                                    {generatingInterview ? 'Đang tạo...' : 'Tạo Bộ Câu Hỏi Mới'}
+                                                    {generatingInterview ? t('common.loading') : 'Generate New Question Set'}
                                                 </button>
                                                 <button 
                                                     onClick={handlePrintPDF}
                                                     className="w-full py-2.5 bg-indigo-900/40 hover:bg-indigo-900/60 text-indigo-100 rounded-xl text-sm font-bold transition-colors border border-indigo-500/30 flex items-center justify-center gap-2"
                                                 >
                                                     <span className="material-symbols-outlined text-sm">print</span>
-                                                    Xuất PDF
+                                                    Export PDF
                                                 </button>
                                             </div>
                                             <span className="material-symbols-outlined absolute -right-8 -bottom-8 text-9xl text-white/5 rotate-12 pointer-events-none">model_training</span>
@@ -943,7 +961,7 @@ function Learning() {
                                         <div className="bg-white rounded-3xl p-6 border border-slate-200/60 shadow-sm">
                                             <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
                                                 <span className="material-symbols-outlined text-amber-500 text-sm">tips_and_updates</span>
-                                                Gợi Ý Luyện Tập
+                                                Practice Tips
                                             </h3>
                                             <p className="text-sm text-slate-600 leading-relaxed">
                                                 {interviewData.practice_suggestions}
@@ -956,17 +974,17 @@ function Learning() {
                                     <div className="w-20 h-20 bg-indigo-50 rounded-full flex items-center justify-center mx-auto mb-6">
                                         <span className="material-symbols-outlined text-4xl text-indigo-500">record_voice_over</span>
                                     </div>
-                                    <h3 className="text-xl font-bold text-slate-800 mb-2">Chưa Có Bộ Câu Hỏi Phỏng Vấn</h3>
-                                    <p className="text-slate-500 mb-8">AI Technical Recruiter sẽ tạo bộ câu hỏi sát với thực tế 2025-2026 dựa trên mục tiêu nghề nghiệp của bạn.</p>
+                                    <h3 className="text-xl font-bold text-slate-800 mb-2">No Interview Kit Found</h3>
+                                    <p className="text-slate-500 mb-8">AI Technical Recruiter will create a real-world question set based on your career goals.</p>
                                     <button 
                                         onClick={() => handleGenerateInterview(true)}
                                         disabled={generatingInterview || !careerGoal}
                                         className="bg-indigo-600 text-white px-8 py-4 rounded-2xl font-bold hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-900/20 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none inline-flex items-center gap-2"
                                     >
                                         {generatingInterview ? <span className="material-symbols-outlined animate-spin">sync</span> : <span className="material-symbols-outlined">magic_button</span>}
-                                        {generatingInterview ? 'AI đang biên soạn tài liệu...' : 'Khởi Tạo Interview Kit'}
+                                        {generatingInterview ? 'AI is drafting documents...' : 'Generate Interview Kit'}
                                     </button>
-                                    {!careerGoal && <p className="text-xs text-rose-500 mt-4">Vui lòng quay lại tab Lộ Trình Học Tập để xác định mục tiêu nghề nghiệp trước.</p>}
+                                    {!careerGoal && <p className="text-xs text-rose-500 mt-4">Please return to the Learning Roadmap tab to define your career goal first.</p>}
                                 </div>
                             )}
                         </div>
@@ -980,8 +998,8 @@ function Learning() {
                     <div className="bg-white rounded-3xl w-full max-w-4xl max-h-[90vh] overflow-y-auto shadow-2xl flex flex-col">
                         <div className="p-6 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white/95 backdrop-blur z-20 shadow-sm">
                             <div>
-                                <h3 className="font-bold text-lg text-slate-800">Kiểm tra năng lực (10 câu)</h3>
-                                <p className="text-xs text-slate-500">Trả lời đúng 80% để chứng minh năng lực và nhận 100 XP.</p>
+                                <h3 className="font-bold text-lg text-slate-800">{t('learning.quiz.title')}</h3>
+                                <p className="text-xs text-slate-500">Answer 80% correctly to verify competency and earn 100 XP.</p>
                             </div>
                             <button onClick={() => setQuizModalOpen(false)} className="p-2 text-slate-400 hover:bg-slate-100 rounded-full transition-colors">
                                 <span className="material-symbols-outlined">close</span>
@@ -992,7 +1010,7 @@ function Learning() {
                             {quizLoading ? (
                                 <div className="flex flex-col items-center justify-center py-20">
                                     <span className="material-symbols-outlined text-5xl text-teal-500 animate-spin mb-4">settings</span>
-                                    <p className="text-slate-600 font-medium animate-pulse">Đang trích xuất Question Bank & Sinh AI...</p>
+                                    <p className="text-slate-600 font-medium animate-pulse">{t('learning.quiz.loading')}</p>
                                 </div>
                             ) : quizResult ? (
                                 <div className="py-12">
@@ -1004,7 +1022,7 @@ function Learning() {
                                             {quizResult.score} / {quizResult.total}
                                         </h3>
                                         <p className={`font-medium ${quizResult.success ? 'text-teal-600' : 'text-rose-600'}`}>
-                                            {quizResult.success ? 'Tuyệt đỉnh! Năng lực đã được AI xác thực (+100 XP).' : quizResult.message}
+                                            {quizResult.success ? 'Excellent! Competency verified by AI (+100 XP).' : quizResult.message}
                                         </p>
                                     </div>
                                 </div>
@@ -1035,7 +1053,7 @@ function Learning() {
                                             disabled={Object.keys(quizAnswers).length < currentQuiz.length}
                                             className="w-full max-w-md mx-auto block py-4 bg-teal-600 text-white rounded-xl font-bold hover:bg-teal-700 transition-colors disabled:bg-slate-300 disabled:shadow-none shadow-lg shadow-teal-900/20 text-lg"
                                         >
-                                            Nộp Bài Đánh Giá
+                                            Submit Assessment
                                         </button>
                                     </div>
                                 </div>
@@ -1051,8 +1069,8 @@ function Learning() {
                     <div className="bg-white rounded-3xl w-full max-w-3xl max-h-[90vh] overflow-hidden shadow-2xl flex flex-col">
                         <div className="p-6 bg-indigo-900 text-white flex items-center justify-between shrink-0 shadow-md z-10">
                             <div>
-                                <h3 className="font-bold text-xl">Tạo Dự Án Portfolio Cá Nhân Hóa</h3>
-                                <p className="text-xs text-indigo-200 mt-1 opacity-90">Sở hữu ngay một dự án cực chất để ghi điểm với Client.</p>
+                                <h3 className="font-bold text-xl">{t('learning.project.title')}</h3>
+                                <p className="text-xs text-indigo-200 mt-1 opacity-90">Get a high-quality project to impress clients.</p>
                             </div>
                             <button onClick={() => setProjectModalOpen(false)} className="p-2 text-indigo-200 hover:bg-white/10 rounded-full transition-colors">
                                 <span className="material-symbols-outlined">close</span>
@@ -1066,13 +1084,13 @@ function Learning() {
                                         <div className="w-16 h-16 bg-indigo-50 rounded-full flex items-center justify-center mx-auto mb-4">
                                             <span className="material-symbols-outlined text-3xl text-indigo-500">draw</span>
                                         </div>
-                                        <label className="block text-lg font-bold text-slate-800 mb-2">Chủ đề bạn đam mê là gì?</label>
-                                        <p className="text-sm text-slate-500 mb-6">AI sẽ thiết kế một ứng dụng xoay quanh đam mê của bạn, kết hợp với các kỹ năng {careerGoal} mà bạn đang học.</p>
+                                        <label className="block text-lg font-bold text-slate-800 mb-2">{t('learning.project.topic')}</label>
+                                        <p className="text-sm text-slate-500 mb-6">AI will design an app around your passion, combining {careerGoal} skills.</p>
                                         <input 
                                             type="text" 
                                             value={projectTopic}
                                             onChange={(e) => setProjectTopic(e.target.value)}
-                                            placeholder="Ví dụ: Quản lý chi tiêu, Cứu hộ động vật, Phân tích chứng khoán..."
+                                            placeholder={t('learning.project.topicPlaceholder')}
                                             className="w-full bg-slate-50 border border-slate-300 rounded-2xl px-5 py-4 text-base focus:ring-4 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all mb-4 text-center"
                                         />
                                         <button 
@@ -1081,7 +1099,7 @@ function Learning() {
                                             className="w-full py-4 bg-indigo-600 text-white rounded-2xl font-bold hover:bg-indigo-700 transition-colors shadow-lg shadow-indigo-900/20 flex items-center justify-center gap-2 disabled:bg-slate-300 disabled:shadow-none text-lg"
                                         >
                                             {projectLoading ? <span className="material-symbols-outlined animate-spin">sync</span> : <span className="material-symbols-outlined">auto_awesome</span>}
-                                            {projectLoading ? 'Đang sáng tạo kiến trúc...' : 'Tạo Dự Án Ngay'}
+                                            {projectLoading ? 'Designing architecture...' : t('learning.project.generate')}
                                         </button>
                                     </div>
                                 </div>
@@ -1101,7 +1119,7 @@ function Learning() {
                                             <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-indigo-200 transition-colors">
                                                 <h4 className="font-bold text-slate-800 text-sm mb-4 flex items-center gap-2">
                                                     <span className="material-symbols-outlined text-indigo-500 bg-indigo-50 p-1.5 rounded-lg">code</span>
-                                                    Công Nghệ Sử Dụng
+                                                    Tech Stack
                                                 </h4>
                                                 <div className="flex flex-wrap gap-2">
                                                     {generatedProject.tech_stack.map((t, i) => (
@@ -1112,7 +1130,7 @@ function Learning() {
                                             <div className="bg-gradient-to-br from-amber-50 to-orange-50 p-5 rounded-2xl border border-amber-100 shadow-sm">
                                                 <h4 className="font-bold text-amber-900 text-sm mb-3 flex items-center gap-2">
                                                     <span className="material-symbols-outlined text-amber-600 bg-white p-1.5 rounded-lg shadow-sm">emoji_events</span>
-                                                    Lợi Ích Khi Hoàn Thành
+                                                    Key Outcomes
                                                 </h4>
                                                 <p className="text-sm text-amber-800 leading-relaxed font-medium">{generatedProject.learning_outcomes}</p>
                                             </div>
@@ -1121,7 +1139,7 @@ function Learning() {
                                         <div className="mb-8">
                                             <h4 className="font-bold text-slate-800 text-sm mb-4 flex items-center gap-2">
                                                 <span className="material-symbols-outlined text-teal-500 bg-teal-50 p-1.5 rounded-lg">task_alt</span>
-                                                Các Tính Năng Cốt Lõi (Nhiệm vụ của bạn)
+                                                Core Features (Your Tasks)
                                             </h4>
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                                 {generatedProject.core_features.map((f, i) => (
@@ -1135,14 +1153,14 @@ function Learning() {
                                     </div>
                                     
                                     <div className="flex justify-end gap-4 sticky bottom-0 bg-slate-50 pt-4 pb-2">
-                                        <button onClick={() => setGeneratedProject(null)} className="px-6 py-3 bg-white border border-slate-300 text-slate-700 font-bold rounded-xl hover:bg-slate-50 transition-colors shadow-sm">Tạo Dự Án Khác</button>
+                                        <button onClick={() => setGeneratedProject(null)} className="px-6 py-3 bg-white border border-slate-300 text-slate-700 font-bold rounded-xl hover:bg-slate-50 transition-colors shadow-sm">Generate Another</button>
                                         <button 
                                             onClick={handleSaveProject} 
                                             disabled={savingProject}
                                             className="px-8 py-3 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 transition-colors shadow-lg shadow-indigo-900/20 flex items-center gap-2"
                                         >
                                             {savingProject ? <span className="material-symbols-outlined animate-spin">sync</span> : <span className="material-symbols-outlined">bookmark_add</span>}
-                                            Lưu Vào Portfolio
+                                            {t('learning.project.saving')}
                                         </button>
                                     </div>
                                 </div>
@@ -1157,7 +1175,7 @@ function Learning() {
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
                     <div className="bg-white rounded-3xl w-full max-w-2xl max-h-[90vh] overflow-hidden shadow-2xl flex flex-col">
                         <div className="p-6 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white z-10">
-                            <h3 className="font-bold text-lg text-slate-800">Luyện Tập Phỏng Vấn</h3>
+                            <h3 className="font-bold text-lg text-slate-800">{t('learning.interviewPrep')}</h3>
                             <button onClick={() => setPracticeModalOpen(false)} className="p-2 text-slate-400 hover:bg-slate-100 rounded-full transition-colors">
                                 <span className="material-symbols-outlined">close</span>
                             </button>
@@ -1177,11 +1195,11 @@ function Learning() {
                                     {!reviewResult ? (
                                         <div className="space-y-4">
                                             <div>
-                                                <label className="block text-sm font-bold text-slate-700 mb-2">Câu trả lời của bạn:</label>
+                                                <label className="block text-sm font-bold text-slate-700 mb-2">Your Answer:</label>
                                                 <textarea 
                                                     value={userAnswer}
                                                     onChange={(e) => setUserAnswer(e.target.value)}
-                                                    placeholder="Nhập câu trả lời của bạn tại đây... (Nên dùng phương pháp STAR cho câu hỏi hành vi)"
+                                                    placeholder="Type your answer here... (Use STAR method for behavioral questions)"
                                                     className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-4 text-sm focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none transition-all h-40 resize-none"
                                                 />
                                             </div>
@@ -1191,14 +1209,14 @@ function Learning() {
                                                 className="w-full py-4 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition-colors shadow-lg shadow-indigo-900/20 flex items-center justify-center gap-2 disabled:bg-slate-300"
                                             >
                                                 {reviewLoading ? <span className="material-symbols-outlined animate-spin">sync</span> : <span className="material-symbols-outlined">analytics</span>}
-                                                {reviewLoading ? 'AI đang phân tích câu trả lời...' : 'Gửi Câu Trả Lời'}
+                                                {reviewLoading ? 'AI is analyzing your answer...' : 'Submit Answer'}
                                             </button>
                                         </div>
                                     ) : (
                                         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
                                             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                                 <div className="md:col-span-1 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col items-center justify-center text-center">
-                                                    <span className="text-xs font-bold text-slate-400 uppercase mb-2">Điểm Đánh Giá</span>
+                                                    <span className="text-xs font-bold text-slate-400 uppercase mb-2">Assessment Score</span>
                                                     <div className={`text-5xl font-black ${reviewResult.score >= 80 ? 'text-green-500' : reviewResult.score >= 60 ? 'text-amber-500' : 'text-rose-500'}`}>
                                                         {reviewResult.score}
                                                     </div>
@@ -1207,7 +1225,7 @@ function Learning() {
                                                 <div className="md:col-span-2 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
                                                     <h5 className="text-sm font-bold text-slate-800 mb-2 flex items-center gap-2">
                                                         <span className="material-symbols-outlined text-indigo-500 text-sm">reviews</span>
-                                                        Nhận Xét Từ AI Recruiter
+                                                        AI Recruiter Feedback
                                                     </h5>
                                                     <p className="text-sm text-slate-600 leading-relaxed italic">"{reviewResult.feedback}"</p>
                                                 </div>
@@ -1217,7 +1235,7 @@ function Learning() {
                                                 <div className="bg-green-50 p-5 rounded-2xl border border-green-100">
                                                     <h5 className="text-xs font-bold text-green-700 uppercase mb-3 flex items-center gap-2">
                                                         <span className="material-symbols-outlined text-sm">check_circle</span>
-                                                        Điểm tốt
+                                                        Strengths
                                                     </h5>
                                                     <ul className="space-y-2">
                                                         {reviewResult.strengths.map((s, i) => (
@@ -1231,7 +1249,7 @@ function Learning() {
                                                 <div className="bg-rose-50 p-5 rounded-2xl border border-rose-100">
                                                     <h5 className="text-xs font-bold text-rose-700 uppercase mb-3 flex items-center gap-2">
                                                         <span className="material-symbols-outlined text-sm">warning</span>
-                                                        Cần cải thiện
+                                                        Weaknesses
                                                     </h5>
                                                     <ul className="space-y-2">
                                                         {reviewResult.weaknesses.map((w, i) => (
@@ -1247,7 +1265,7 @@ function Learning() {
                                             <div className="bg-indigo-900 text-white p-6 rounded-2xl shadow-xl">
                                                 <h5 className="text-sm font-bold text-indigo-300 mb-4 flex items-center gap-2">
                                                     <span className="material-symbols-outlined text-sm">auto_awesome</span>
-                                                    Phiên Bản Trả Lời Mẫu Xuất Sắc
+                                                    AI Recommended Answer
                                                 </h5>
                                                 <div className="text-sm leading-relaxed whitespace-pre-wrap opacity-95">
                                                     {reviewResult.better_version}
@@ -1258,7 +1276,7 @@ function Learning() {
                                                 onClick={() => setReviewResult(null)}
                                                 className="w-full py-3 bg-white border border-slate-200 text-slate-700 font-bold rounded-xl hover:bg-slate-50 transition-colors"
                                             >
-                                                Thử Lại Câu Trả Lời Khác
+                                                Try Again
                                             </button>
                                         </div>
                                     )}

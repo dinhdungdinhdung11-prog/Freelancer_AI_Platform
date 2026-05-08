@@ -2,8 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api';
 import ClientSidebar from '../components/ClientSidebar';
+import { useTranslation } from 'react-i18next';
 
 function MyJobs() {
+    const { t } = useTranslation();
     const navigate = useNavigate();
     const userId = sessionStorage.getItem('user_id');
 
@@ -19,7 +21,7 @@ function MyJobs() {
     // ĐĂNG XUẤT
     const handleLogout = (e) => {
         if (e) e.preventDefault();
-        if (window.confirm("Bạn có chắc chắn muốn đăng xuất không?")) {
+        if (window.confirm(t('common.logoutConfirm'))) {
             sessionStorage.clear();
             navigate('/');
         }
@@ -147,7 +149,7 @@ function MyJobs() {
         }
     };
 
-    if (loading) return <div className="flex justify-center items-center min-h-screen text-primary font-bold">Đang tải dữ liệu...</div>;
+    if (loading) return <div className="flex justify-center items-center min-h-screen text-primary font-bold">{t('common.loading')}</div>;
 
     return (
         <div className="bg-surface font-body text-on-surface min-h-screen">
@@ -171,19 +173,19 @@ function MyJobs() {
             <main className="md:ml-64 pt-24 pb-20 px-4 md:px-10 max-w-7xl mx-auto">
                 <div className="mb-10 flex justify-between items-end border-b border-outline-variant/20 pb-4">
                     <div>
-                        <h1 className="text-3xl font-black tracking-tight text-on-surface">Công việc của tôi</h1>
-                        <p className="text-on-surface-variant mt-2">Quản lý các tin tuyển dụng và theo dõi ứng viên.</p>
+                        <h1 className="text-3xl font-black tracking-tight text-on-surface">{t('myJobs.title')}</h1>
+                        <p className="text-on-surface-variant mt-2">Manage your job postings and track applicants.</p>
                     </div>
                     <button onClick={() => navigate('/post-job')} className="px-6 py-2.5 bg-primary text-white rounded-full font-bold shadow-md hover:bg-teal-800 transition-all flex items-center gap-2">
-                        <span className="material-symbols-outlined text-sm">add</span> Đăng tin mới
+                        <span className="material-symbols-outlined text-sm">add</span> {t('clientDashboard.postNewJob')}
                     </button>
                 </div>
 
                 {myJobs.length === 0 ? (
                     <div className="text-center py-20 bg-surface-container-lowest rounded-2xl border-2 border-dashed border-outline-variant">
-                        <h3 className="text-xl font-bold text-on-surface mb-2">Chưa có công việc nào</h3>
+                        <h3 className="text-xl font-bold text-on-surface mb-2">{t('myJobs.noJobs')}</h3>
                         <button onClick={() => navigate('/post-job')} className="mt-4 px-8 py-3 bg-primary text-white font-bold rounded-full">
-                            Đăng tin đầu tiên ngay
+                            {t('clientDashboard.postNow')}
                         </button>
                     </div>
                 ) : (
@@ -200,11 +202,11 @@ function MyJobs() {
                                                 {isEditing ? (
                                                     <label className="flex items-center gap-2 cursor-pointer bg-emerald-50 px-3 py-1 rounded border border-emerald-200">
                                                         <input type="checkbox" name="is_active" checked={editFormData.is_active} onChange={handleEditChange} className="accent-primary w-4 h-4" />
-                                                        <span className="text-sm font-bold text-emerald-800">Đang hoạt động (Active)</span>
+                                                        <span className="text-sm font-bold text-emerald-800">{t('myJobs.active')}</span>
                                                     </label>
                                                 ) : (
                                                     <span className={`px-4 py-1.5 rounded-full text-xs font-black tracking-wider uppercase ${job.is_active ? 'bg-primary/10 text-primary' : 'bg-slate-100 text-slate-500'}`}>
-                                                        {job.is_active ? 'Đang tuyển (Active)' : 'Đã đóng (Inactive)'}
+                                                        {job.is_active ? t('myJobs.active') : t('myJobs.inactive')}
                                                     </span>
                                                 )}
                                             </div>
@@ -231,17 +233,17 @@ function MyJobs() {
                                         </header>
 
                                         <section>
-                                            <h3 className="text-sm font-bold uppercase tracking-widest text-outline mb-3">Mô tả công việc</h3>
+                                            <h3 className="text-sm font-bold uppercase tracking-widest text-outline mb-3">{t('postJob.jobDesc')}</h3>
                                             {isEditing ? (
                                                 <textarea name="description" value={editFormData.description} onChange={handleEditChange} rows="5" className="w-full bg-white border border-primary/30 focus:ring-2 focus:ring-primary rounded-xl p-4 text-base" />
                                             ) : (
-                                                <div className="text-on-surface-variant leading-relaxed text-base whitespace-pre-line bg-surface-container-low p-6 rounded-xl border border-outline-variant/10">{job.description || "Chưa có mô tả chi tiết."}</div>
+                                                <div className="text-on-surface-variant leading-relaxed text-base whitespace-pre-line bg-surface-container-low p-6 rounded-xl border border-outline-variant/10">{job.description || "No description provided."}</div>
                                             )}
                                         </section>
 
                                         {/* YÊU CẦU KỸ NĂNG: ĐÃ ĐỔI SANG SELECT DROPDOWN */}
                                         <section>
-                                            <h3 className="text-sm font-bold uppercase tracking-widest text-outline mb-3">Yêu cầu kỹ năng (Kèm trọng số)</h3>
+                                            <h3 className="text-sm font-bold uppercase tracking-widest text-outline mb-3">{t('postJob.requiredSkills')}</h3>
                                             {isEditing ? (
                                                 <div className="space-y-3 bg-surface-container-low p-4 rounded-xl">
                                                     {editFormData.requirements.map((req, idx) => (
@@ -253,7 +255,7 @@ function MyJobs() {
                                                                 onChange={(e) => handleRequirementChange(idx, 'skill', e.target.value)}
                                                                 className="flex-1 w-full bg-white border border-slate-300 rounded px-3 py-2 text-sm font-bold text-primary focus:ring-primary focus:border-primary"
                                                             >
-                                                                <option value="">-- Chọn kỹ năng --</option>
+                                                                <option value="">-- {t('postJob.skillPlaceholder')} --</option>
                                                                 {availableSkills.map(skill => (
                                                                     <option key={skill.id} value={skill.name}>{skill.name}</option>
                                                                 ))}
@@ -274,7 +276,7 @@ function MyJobs() {
                                                         </div>
                                                     ))}
                                                     <button onClick={addRequirement} className="text-sm font-bold text-primary flex items-center gap-1 hover:underline mt-4 px-2">
-                                                        <span className="material-symbols-outlined text-sm">add</span> Thêm kỹ năng
+                                                        <span className="material-symbols-outlined text-sm">add</span> {t('companyProfile.addIndustry')}
                                                     </button>
                                                 </div>
                                             ) : (
@@ -282,13 +284,13 @@ function MyJobs() {
                                                     {job.requirements && job.requirements.length > 0 ? (
                                                         job.requirements.map((req, idx) => (
                                                             <div key={idx} className="flex items-center gap-2 bg-white border border-primary/20 px-4 py-2 rounded-lg shadow-sm">
-                                                                <span className="font-bold text-primary">{req.skill?.name || req.skill || "Kỹ năng"}</span>
+                                                                <span className="font-bold text-primary">{req.skill?.name || req.skill || "Skill"}</span>
                                                                 <span className="w-1 h-4 bg-outline-variant/50 rounded"></span>
                                                                 <span className="text-xs font-medium text-slate-500">Weight: <span className="text-slate-800 font-bold">{req.weight || '1.0'}</span></span>
                                                             </div>
                                                         ))
                                                     ) : (
-                                                        <p className="text-sm text-slate-400 italic">Không có yêu cầu kỹ năng.</p>
+                                                        <p className="text-sm text-slate-400 italic">No skill requirements.</p>
                                                     )}
                                                 </div>
                                             )}
@@ -299,13 +301,13 @@ function MyJobs() {
                                     <aside className="lg:col-span-4 space-y-4">
                                         {!isEditing && (
                                             <div className="bg-gradient-to-br from-primary to-teal-700 p-6 rounded-2xl text-black shadow-lg shadow-teal-900/20 text-center">
-                                                <h3 className="text-sm font-bold opacity-80 uppercase tracking-widest mb-4">Lượt ứng tuyển</h3>
+                                                <h3 className="text-sm font-bold opacity-80 uppercase tracking-widest mb-4">{t('myJobs.applicants')}</h3>
                                                 <div className="text-5xl font-black mb-6">{job.application_count || 0}</div>
                                                 <button
                                                     onClick={() => navigate(`/job-applicants/${job.id}`)}
                                                     className="w-full py-3 bg-white text-black font-black rounded-xl hover:bg-teal-50 transition-colors shadow-md flex items-center justify-center gap-2"
                                                 >
-                                                    Xem ứng viên <span className="material-symbols-outlined text-sm">arrow_forward</span>
+                                                    {t('clientDashboard.reviewApps')} <span className="material-symbols-outlined text-sm">arrow_forward</span>
                                                 </button>
                                             </div>
                                         )}
@@ -323,13 +325,13 @@ function MyJobs() {
                                             ) : (
                                                 <div className="space-y-2">
                                                     <button onClick={() => startEditing(job)} className="w-full flex items-center gap-3 px-4 py-3 bg-white hover:bg-slate-50 text-slate-700 font-medium rounded-lg transition-colors border border-slate-200">
-                                                        <span className="material-symbols-outlined text-slate-400">edit</span> Chỉnh sửa
+                                                        <span className="material-symbols-outlined text-slate-400">edit</span> {t('myJobs.edit')}
                                                     </button>
                                                     <button
                                                         onClick={() => handleDeleteJob(job.id)}
                                                         className="w-full flex items-center gap-3 px-4 py-3 bg-red-50 hover:bg-red-100 text-red-600 font-medium rounded-lg transition-colors border border-red-100"
                                                     >
-                                                        <span className="material-symbols-outlined">delete</span> Xóa tin
+                                                        <span className="material-symbols-outlined">delete</span> {t('myJobs.delete')}
                                                     </button>
                                                 </div>
                                             )}
