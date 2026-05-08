@@ -35,7 +35,7 @@ function FreelancerTopNav({ profile, username, notifications = [] }) {
                     </span>
                     <span className="text-[10px] font-bold text-teal-600 uppercase tracking-widest mt-1">Freelancer</span>
                 </div>
-                <div 
+                <div
                     className="h-10 w-10 rounded-full overflow-hidden border-2 border-teal-50 bg-slate-100 cursor-pointer hover:ring-2 hover:ring-teal-500/20 transition-all shadow-sm"
                     onClick={() => navigate('/profile')}
                 >
