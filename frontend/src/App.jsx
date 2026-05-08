@@ -20,6 +20,8 @@ import WalletPage from './pages/WalletPage';
 import Learning from './pages/Learning';
 import './App.css';
 import MyAISkills from './pages/MyAISkills';
+import Applications from './pages/Applications';
+import Settings from './pages/Settings';
 
 // 🛡️ BẢO VỆ ROUTE (Đã được vá lỗi chống lặp vô hạn)
 const ProtectedRoute = ({ children, allowedRole }) => {
@@ -136,6 +138,16 @@ function App() {
         <Route path="/learning" element={
           <ProtectedRoute allowedRole="freelancer">
             <Learning />
+          </ProtectedRoute>
+        } />
+        <Route path="/applications" element={
+          <ProtectedRoute allowedRole="freelancer">
+            <Applications />
+          </ProtectedRoute>
+        } />
+        <Route path="/settings" element={
+          <ProtectedRoute>
+            <Settings />
           </ProtectedRoute>
         } />
         <Route path="/public-profile/:id" element={<PublicCompanyProfile />} />

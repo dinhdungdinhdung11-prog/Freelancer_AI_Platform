@@ -10,7 +10,7 @@ function FreelancerSidebar({ profile, username, handleLogout }) {
         { name: t('sidebar.dashboard'), icon: 'dashboard', path: '/freelancer' },
         { name: t('sidebar.aiSkills'), icon: 'psychology', path: '/my-ai-skills' },
         { name: t('sidebar.findJobs'), icon: 'search', path: '/find-jobs' },
-        { name: t('sidebar.applications'), icon: 'description', path: '#' },
+        { name: t('sidebar.applications'), icon: 'description', path: '/applications' },
         { name: t('sidebar.messages'), icon: 'chat', path: '/chat' },
         { name: t('sidebar.learning'), icon: 'school', path: '/learning' },
         { name: t('sidebar.aiChat'), icon: 'smart_toy', path: '/ai-chat' },
@@ -72,10 +72,10 @@ function FreelancerSidebar({ profile, username, handleLogout }) {
                     </button>
                 </div>
 
-                <a className="flex items-center gap-3 px-4 py-3 text-slate-500 hover:bg-slate-200/50 rounded-lg" href="#">
+                <Link className="flex items-center gap-3 px-4 py-3 text-slate-500 hover:bg-slate-200/50 rounded-lg" to="/settings">
                     <span className="material-symbols-outlined">settings</span>
                     <span className="text-sm font-semibold">{t('sidebar.settings')}</span>
-                </a>
+                </Link>
                 <a
                     href="#"
                     onClick={handleLogout}
