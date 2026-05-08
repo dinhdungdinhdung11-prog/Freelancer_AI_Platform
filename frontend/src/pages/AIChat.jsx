@@ -219,7 +219,7 @@ function AIChat() {
                 <FreelancerSidebar profile={profile} username={sessionStorage.getItem('username')} handleLogout={handleLogout} />
             )}
 
-            {/* INNER SIDEBAR: CHAT HISTORY (ChatGPT Style) */}
+            {/* INNER SIDEBAR: CHAT HISTORY */}
             <aside className="hidden md:flex flex-col fixed left-64 top-16 w-72 h-[calc(100vh-64px)] bg-white border-r border-slate-200 z-30">
                 <div className="p-4">
                     <button
@@ -244,8 +244,8 @@ function AIChat() {
                                     key={item.id}
                                     onClick={() => handleSelectHistory(item)}
                                     className={`w-full text-left p-3 rounded-xl transition-all group flex items-start gap-3 ${selectedHistoryId === item.id
-                                            ? 'bg-teal-50 text-teal-700 border border-teal-100'
-                                            : 'hover:bg-slate-50 text-slate-600'
+                                        ? 'bg-teal-50 text-teal-700 border border-teal-100'
+                                        : 'hover:bg-slate-50 text-slate-600'
                                         }`}
                                 >
                                     <span className="material-symbols-outlined text-sm mt-0.5 opacity-50 group-hover:opacity-100">chat_bubble</span>
