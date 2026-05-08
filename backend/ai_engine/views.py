@@ -20,12 +20,13 @@ class ChatWithAIView(APIView):
     # Hàm thực hiện post
     def post(self, request):
         user_message = request.data.get('user_message')
+        session_id = request.data.get('session_id')
         
         if not user_message:
             return Response({"error": "Tin nhắn không được để trống."}, status=status.HTTP_400_BAD_REQUEST)
             
         # Gọi hàm xử lý AI từ services.py
-        result = get_ai_chat_response(request.user, user_message)
+        result = get_ai_chat_response(request.user, user_message, session_id=session_id)
         
         if result["status"] == "success":
             return Response({"ai_response": result["ai_response"]}, status=status.HTTP_200_OK)
@@ -53,6 +54,7 @@ class AnalyzeCVView(APIView):
             
             if career_goal:
                 profile.career_goal = career_goal
+                profile.interview_prep_data = None # Clear stale interview data
                 profile.save()
 
             if not os.path.exists(cv_path):
@@ -72,6 +74,8 @@ class AnalyzeCVView(APIView):
         except FreelancerProfile.DoesNotExist:
             return Response({"error": "Hồ sơ Freelancer không tồn tại."}, status=status.HTTP_404_NOT_FOUND)
         except Exception as e:
+            import traceback
+            traceback.print_exc()
             return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 class GenerateQuizView(APIView):
@@ -199,6 +203,7 @@ class ReviewInterviewAnswerView(APIView):
                     question_type=question_type,
                     user_answer=user_answer,
                     ai_feedback=result["review"],
+                    career_goal=profile.career_goal,
                     score=result["review"].get("score", 0)
                 )
             except Exception as e:

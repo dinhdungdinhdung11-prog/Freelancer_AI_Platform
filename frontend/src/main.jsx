@@ -3,8 +3,9 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
 import { GoogleOAuthProvider } from '@react-oauth/google'
+import './i18n'
 
-const clientId = '535459234396-4ja3s3fcoa0fffkqihk718tr9brscaut.apps.googleusercontent.com'
+const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 console.log("Senior Debug: Google Client ID is", clientId);
 
 createRoot(document.getElementById('root')).render(

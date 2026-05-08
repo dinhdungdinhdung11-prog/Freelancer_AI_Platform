@@ -23,7 +23,6 @@ import Settings from './pages/Settings';
 import Applications from './pages/Applications';
 import Learning from './pages/Learning';
 
-
 // 🛡️ BẢO VỆ ROUTE (Đã được vá lỗi chống lặp vô hạn)
 const ProtectedRoute = ({ children, allowedRole }) => {
   const token = sessionStorage.getItem('access_token') || localStorage.getItem('access_token');

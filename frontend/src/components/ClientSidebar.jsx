@@ -1,19 +1,21 @@
-import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import i18n from '../i18n';
 
 function ClientSidebar({ companyName, handleLogout }) {
+    const { t } = useTranslation();
     const location = useLocation();
 
     // Danh sách menu
     const menuItems = [
-        { name: 'Dashboard', icon: 'dashboard', path: '/client' },
-        { name: 'Post a Job', icon: 'add_circle', path: '/post-job' },
-        { name: 'My Jobs', icon: 'work', path: '/my-jobs' },
-        { name: 'Messages', icon: 'chat', path: '/chat' },
-        { name: 'Company Profile', icon: 'domain', path: '/company' },
-        { name: 'Talent Pool', icon: 'group', path: '#' },
-        { name: 'AI Chat', icon: 'smart_toy', path: '/ai-chat' },
-        { name: 'Settings', icon: 'settings', path: '/settings' },
+        { name: t('sidebar.dashboard'), icon: 'dashboard', path: '/client' },
+        { name: t('sidebar.postJob'), icon: 'add_circle', path: '/post-job' },
+        { name: t('sidebar.myJobs'), icon: 'work', path: '/my-jobs' },
+        { name: t('sidebar.messages'), icon: 'chat', path: '/chat' },
+        { name: t('sidebar.companyProfile'), icon: 'domain', path: '/company' },
+        { name: t('sidebar.talentPool'), icon: 'group', path: '#' },
+        { name: t('sidebar.aiChat'), icon: 'smart_toy', path: '/ai-chat' },
+        { name: t('sidebar.settings'), icon: 'settings', path: '/settings' },
     ];
 
     return (
@@ -37,14 +39,34 @@ function ClientSidebar({ companyName, handleLogout }) {
                 })}
             </div>
 
-            <div className="mt-auto px-6 py-6">
+            <div className="mt-auto px-6 py-6 space-y-2">
+                {/* Language Switcher */}
+                <div className="px-4 py-2">
+                    <button 
+                        onClick={() => i18n.changeLanguage(i18n.language === 'vi' ? 'en' : 'vi')}
+                        className="w-full flex items-center gap-3 px-3 py-2 bg-slate-200/50 hover:bg-slate-200 rounded-lg transition-all"
+                    >
+                        {i18n.language === 'vi' ? (
+                            <>
+                                <img src="https://flagcdn.com/w40/vn.png" alt="VN" className="w-5 h-3.5 object-cover rounded-sm" />
+                                <span className="text-xs font-bold">Tiếng Việt</span>
+                            </>
+                        ) : (
+                            <>
+                                <img src="https://flagcdn.com/w40/us.png" alt="EN" className="w-5 h-3.5 object-cover rounded-sm" />
+                                <span className="text-xs font-bold">English</span>
+                            </>
+                        )}
+                    </button>
+                </div>
+
                 <a
                     onClick={handleLogout}
                     className="flex items-center gap-3 px-4 py-3 text-slate-600 hover:text-teal-600 hover:bg-slate-100 transition-all duration-300 ease-in-out cursor-pointer"
                     href="#"
                 >
                     <span className="material-symbols-outlined">logout</span>
-                    <span>Logout</span>
+                    <span>{t('sidebar.logout')}</span>
                 </a>
             </div>
         </aside>

@@ -1,0 +1,127 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+
+function ClientTopNav({ company, username, notifications = [] }) {
+    const { t } = useTranslation();
+    const navigate = useNavigate();
+    const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const menuRef = useRef(null);
+    const unreadCount = notifications.filter(n => !n.is_read).length;
+
+    // Đóng menu khi click bên ngoài
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (menuRef.current && !menuRef.current.contains(event.target)) {
+                setIsMenuOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
+
+    const handleLogout = () => {
+        if (window.confirm(t('common.logoutConfirm') || "Bạn có chắc chắn muốn đăng xuất không?")) {
+            sessionStorage.clear();
+            localStorage.clear();
+            navigate('/');
+        }
+    };
+
+    const companyDisplayName = company?.company_name || username;
+    const companyLogo = company?.logo || `https://ui-avatars.com/api/?name=${companyDisplayName}&background=006B5C&color=fff`;
+
+    return (
+        <nav className="fixed top-0 left-0 right-0 z-[100] bg-white/80 backdrop-blur-md border-b border-slate-200/50 shadow-xl shadow-teal-950/5 flex justify-between items-center px-6 py-3 font-['Inter'] antialiased">
+            {/* Left: Branding */}
+            <div className="flex items-center gap-4">
+                <span 
+                    className="text-xl font-bold tracking-tighter text-teal-700 dark:text-teal-300 cursor-pointer" 
+                    onClick={() => navigate('/client')}
+                >
+                    FreelanceAI
+                </span>
+                <div className="hidden md:flex ml-8 gap-6">
+                    <span className="text-teal-700 font-semibold text-sm">{t('clientDashboard.clientLabel') || "Nhà tuyển dụng"}</span>
+                </div>
+            </div>
+
+            {/* Right: Actions & User Menu */}
+            <div className="flex items-center gap-4">
+                {/* Notifications */}
+                <button
+                    onClick={() => navigate('/notifications')}
+                    className="p-2 text-slate-500 hover:bg-teal-50/50 rounded-full transition-colors active:scale-95 duration-200 relative"
+                >
+                    <span className="material-symbols-outlined">notifications</span>
+                    {unreadCount > 0 && (
+                        <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-rose-500 rounded-full border-2 border-white"></span>
+                    )}
+                </button>
+
+                {/* Theme Toggle */}
+                <button className="p-2 text-slate-500 hover:bg-teal-50/50 rounded-full transition-colors active:scale-95 duration-200">
+                    <span className="material-symbols-outlined">dark_mode</span>
+                </button>
+
+                {/* Divider */}
+                <div className="h-8 w-[1px] bg-slate-200 mx-2"></div>
+
+                {/* User Dropdown Profile */}
+                <div className="relative flex items-center gap-4 cursor-pointer group" ref={menuRef} onClick={() => setIsMenuOpen(!isMenuOpen)}>
+                    <div className="flex flex-col items-end hidden sm:flex">
+                        <span className="text-sm font-bold tracking-tight text-slate-900 leading-none group-hover:text-teal-700 transition-colors">
+                            {companyDisplayName}
+                        </span>
+                        <span className="text-[10px] font-bold text-teal-600 uppercase tracking-widest mt-1">Client</span>
+                    </div>
+                    
+                    <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-teal-50 bg-slate-100 hover:ring-2 hover:ring-teal-500/20 transition-all shadow-sm">
+                        <img
+                            alt="Company Logo"
+                            className="w-full h-full object-cover"
+                            src={companyLogo}
+                        />
+                    </div>
+
+                    {/* Dropdown Menu */}
+                    {isMenuOpen && (
+                        <div className="absolute right-0 top-full mt-2 w-56 bg-white rounded-2xl border border-slate-100 shadow-2xl py-2 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 z-[110]">
+                            <div className="px-4 py-3 border-b border-slate-50 mb-1">
+                                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">{t('common.account') || 'Tài khoản'}</p>
+                                <p className="text-sm font-bold text-slate-800 truncate">{companyDisplayName}</p>
+                            </div>
+                            
+                            <button 
+                                onClick={() => { navigate('/client-profile'); setIsMenuOpen(false); }}
+                                className="w-full flex items-center gap-3 px-4 py-2.5 text-slate-600 hover:bg-teal-50 hover:text-teal-700 transition-all"
+                            >
+                                <span className="material-symbols-outlined text-xl opacity-60">business</span>
+                                <span className="text-sm font-bold">{t('sidebar.companyProfile') || 'Hồ sơ công ty'}</span>
+                            </button>
+                            <button 
+                                onClick={() => { navigate('/post-job'); setIsMenuOpen(false); }}
+                                className="w-full flex items-center gap-3 px-4 py-2.5 text-slate-600 hover:bg-teal-50 hover:text-teal-700 transition-all"
+                            >
+                                <span className="material-symbols-outlined text-xl opacity-60">add_box</span>
+                                <span className="text-sm font-bold">{t('clientDashboard.postNewJob') || 'Đăng tin mới'}</span>
+                            </button>
+                            
+                            <div className="h-[1px] bg-slate-50 my-1"></div>
+                            
+                            <button 
+                                onClick={handleLogout}
+                                className="w-full flex items-center gap-3 px-4 py-2.5 text-rose-600 hover:bg-rose-50 transition-all"
+                            >
+                                <span className="material-symbols-outlined text-xl opacity-60">logout</span>
+                                <span className="text-sm font-bold">{t('common.logout') || 'Đăng xuất'}</span>
+                            </button>
+                        </div>
+                    )}
+                </div>
+            </div>
+        </nav>
+    );
+}
+
+export default ClientTopNav;

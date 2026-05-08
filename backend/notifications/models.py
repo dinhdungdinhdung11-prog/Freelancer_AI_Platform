@@ -29,4 +29,5 @@ class AIChatHistory(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     user_message = models.TextField()
     ai_response = models.TextField()
+    session_id = models.CharField(max_length=100, null=True, blank=True, db_index=True)
     timestamp = models.DateTimeField(auto_now_add=True)

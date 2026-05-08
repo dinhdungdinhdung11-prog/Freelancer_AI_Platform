@@ -1,18 +1,20 @@
-import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import i18n from '../i18n';
 
 function FreelancerSidebar({ profile, username, handleLogout }) {
+    const { t } = useTranslation();
     const location = useLocation();
 
     const menuItems = [
-        { name: 'Dashboard', icon: 'dashboard', path: '/freelancer' },
-        { name: 'My AI Skills', icon: 'psychology', path: '/my-ai-skills' },
-        { name: 'Find Jobs', icon: 'search', path: '/find-jobs' },
-        { name: 'Applications', icon: 'description', path: '/applications' },
-        { name: 'Messages', icon: 'chat', path: '/chat' },
-        { name: 'Learning', icon: 'school', path: '/learning' },
-        { name: 'AI Chat', icon: 'smart_toy', path: '/ai-chat' },
-        { name: 'Profile', icon: 'account_circle', path: '/profile' },
+        { name: t('sidebar.dashboard'), icon: 'dashboard', path: '/freelancer' },
+        { name: t('sidebar.aiSkills'), icon: 'psychology', path: '/my-ai-skills' },
+        { name: t('sidebar.findJobs'), icon: 'search', path: '/find-jobs' },
+        { name: t('sidebar.applications'), icon: 'description', path: '/applications' },
+        { name: t('sidebar.messages'), icon: 'chat', path: '/chat' },
+        { name: t('sidebar.learning'), icon: 'school', path: '/learning' },
+        { name: t('sidebar.aiChat'), icon: 'smart_toy', path: '/ai-chat' },
+        { name: t('sidebar.profile'), icon: 'account_circle', path: '/profile' },
     ];
 
     return (
@@ -24,7 +26,7 @@ function FreelancerSidebar({ profile, username, handleLogout }) {
                     </div>
                     <div>
                         <h2 className="text-sm font-bold tracking-tight text-on-surface">FreelanceAI</h2>
-                        <p className="text-[10px] text-on-surface-variant font-semibold uppercase tracking-wider">AI-Powered Workspace</p>
+                        <p className="text-[10px] text-on-surface-variant font-semibold uppercase tracking-wider">{t('sidebar.workspace')}</p>
                     </div>
                 </div>
             </div>
@@ -49,9 +51,29 @@ function FreelancerSidebar({ profile, username, handleLogout }) {
             </nav>
 
             <div className="px-6 mt-auto pt-6 border-t border-outline-variant/10 space-y-1">
-                <Link to="/settings" className="flex items-center gap-3 px-4 py-3 text-slate-500 hover:bg-slate-200/50 rounded-lg">
+                {/* Language Switcher */}
+                <div className="px-4 py-2">
+                    <button 
+                        onClick={() => i18n.changeLanguage(i18n.language === 'vi' ? 'en' : 'vi')}
+                        className="w-full flex items-center gap-3 px-3 py-2 bg-slate-200/50 hover:bg-slate-200 rounded-lg transition-all"
+                    >
+                        {i18n.language === 'vi' ? (
+                            <>
+                                <img src="https://flagcdn.com/w40/vn.png" alt="VN" className="w-5 h-3.5 object-cover rounded-sm" />
+                                <span className="text-xs font-bold">Tiếng Việt</span>
+                            </>
+                        ) : (
+                            <>
+                                <img src="https://flagcdn.com/w40/us.png" alt="EN" className="w-5 h-3.5 object-cover rounded-sm" />
+                                <span className="text-xs font-bold">English</span>
+                            </>
+                        )}
+                    </button>
+                </div>
+
+                <Link className="flex items-center gap-3 px-4 py-3 text-slate-500 hover:bg-slate-200/50 rounded-lg" to="/settings">
                     <span className="material-symbols-outlined">settings</span>
-                    <span className="text-sm font-semibold">Settings</span>
+                    <span className="text-sm font-semibold">{t('sidebar.settings')}</span>
                 </Link>
                 <a
                     href="#"
@@ -59,7 +81,7 @@ function FreelancerSidebar({ profile, username, handleLogout }) {
                     className="flex items-center gap-3 px-4 py-3 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
                 >
                     <span className="material-symbols-outlined">logout</span>
-                    <span className="text-sm font-semibold">Logout</span>
+                    <span className="text-sm font-semibold">{t('sidebar.logout')}</span>
                 </a>
             </div>
         </aside>

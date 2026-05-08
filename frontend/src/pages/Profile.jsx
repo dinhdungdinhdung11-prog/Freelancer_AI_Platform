@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import api from '../api';
 import FreelancerSidebar from '../components/FreelancerSidebar';
 import FreelancerTopNav from '../components/FreelancerTopNav';
 
 function Profile() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [profileId, setProfileId] = useState(null);
   const [firstName, setFirstName] = useState('');
@@ -13,7 +15,7 @@ function Profile() {
   const [portfolioUrl, setPortfolioUrl] = useState('');
   const [avatarPreview, setAvatarPreview] = useState('https://lh3.googleusercontent.com/aida-public/AB6AXuC-MhNNQulRCx2S2CK32812Y5J00-GpZ-_yFYLI8wcSFTylibabGaxA0nyg6C9pHHyWMdx2xJN_WOklnvipGC9dIJm6CB6Fq4vU_5NoTqP5xxU3eeFBUmApcd2Ghrb6zd-esszLe7_KSIzu2DfwK3G-qfSg8frPktaYEPRv2Ck6bJiExHutJnr9nx3mWRpYauqezlKBuhdthZihFhtYmi6KiVDwya8qP_JcLPlYUuR7X_tjmLVD3m4-oFH_Qsra9xYY1gH2ujld65W_');
   const [avatarFile, setAvatarFile] = useState(null);
-  const [cvName, setCvName] = useState('Chưa có CV đính kèm');
+  const [cvName, setCvName] = useState(t('profile.noCV') || 'Chưa có CV đính kèm');
   const [cvFile, setCvFile] = useState(null);
   const [aiSummary, setAiSummary] = useState('');
   const [isExtractingCV, setIsExtractingCV] = useState(false);
@@ -31,6 +33,8 @@ function Profile() {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(false);
   const userId = sessionStorage.getItem('user_id');
+
+  const [profileData, setProfileData] = useState(null);
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -52,14 +56,14 @@ function Profile() {
           setPortfolioUrl(myLocProfile.portfolio_url || '');
           setAiSummary(myLocProfile.ai_summary_report || '');
           if (myLocProfile.cv_url) {
-            setCvName(myLocProfile.cv_url.split('/').pop() || 'Hồ sơ đã tải lên.pdf');
+            setCvName(myLocProfile.cv_url.split('/').pop() || t('profile.noCV'));
           }
           if (myLocProfile.avatar) {
             setAvatarPreview(myLocProfile.avatar);
           }
           setExperienceList((myLocProfile.work_experiences || []).map(exp => ({
             ...exp,
-            title: exp.position, // Map position to title for FE state
+            title: exp.position,
             isEditing: false
           })));
           setEducationList((myLocProfile.educations || []).map(edu => ({
@@ -71,6 +75,7 @@ function Profile() {
           setLocation(myLocProfile.location || '');
           setSkills(myLocProfile.skill_list || []);
           setExperienceLevel(myLocProfile.experience_level || 'Junior');
+          setProfileData(myLocProfile);
         }
       } catch (error) {
         console.error("Error fetching profile:", error);
@@ -119,10 +124,10 @@ function Profile() {
         });
       }
 
-      alert("Đã cập nhật thành công!");
+      alert(t('common.success') || "Đã cập nhật thành công!");
     } catch (error) {
       console.error("Error saving profile:", error);
-      alert("Có lỗi khi lưu!");
+      alert(t('common.error') || "Có lỗi khi lưu!");
     } finally {
       setLoading(false);
     }
@@ -142,7 +147,6 @@ function Profile() {
       setCvFile(file);
       setCvName(file.name);
 
-      // AUTO-FILL FLOW: Upload immediately then Extract
       setLoading(true);
       setIsExtractingCV(true);
       try {
@@ -155,8 +159,7 @@ function Profile() {
         const res = await api.post(`freelancers/${profileId}/extract_cv/`);
         if (res.data.status === 'success') {
           setAiSummary(res.data.ai_summary);
-          alert("AI đã trích xuất thông tin từ CV thành công! Hãy kiểm tra lại Bio và Kỹ năng của bạn.");
-          // Refresh profile data to get AI suggested bio/skills if any
+          alert(t('profile.extractSuccess') || "AI đã trích xuất thông tin từ CV thành công!");
           window.location.reload();
         }
       } catch (error) {
@@ -176,13 +179,13 @@ function Profile() {
       if (res.data.status === 'success') {
         const newSummary = res.data.ai_summary;
         setAiSummary(newSummary);
-        alert("Phân tích AI từ file PDF thành công!");
+        alert(t('profile.extractSuccess') || "Phân tích AI từ file PDF thành công!");
       } else {
         alert(res.data.error || "Gặp lỗi khi phân tích.");
       }
     } catch (error) {
       console.error(error);
-      alert("Đã có lỗi khi phân tích. (Xin lưu ý file PDF cần phải bấm Lưu trước khi gọi phân tích AI)");
+      alert(t('profile.extractError') || "Lỗi khi phân tích AI.");
     } finally {
       setIsExtractingCV(false);
     }
@@ -190,10 +193,13 @@ function Profile() {
 
   const handleAddSkill = (e) => {
     if (e.key === 'Enter' && newSkill.trim()) {
-      if (!skills.includes(newSkill.trim())) {
-        setSkills([...skills, newSkill.trim()]);
-      }
-      setNewSkill('');
+       const skillToAdd = newSkill.trim();
+       if (!skills.some(s => s.toLowerCase() === skillToAdd.toLowerCase())) {
+         setSkills([...skills, skillToAdd]);
+       } else {
+        alert(t('profile.skillExists') || "Kỹ năng này đã tồn tại.");
+       }
+       setNewSkill('');
     }
   };
 
@@ -213,7 +219,7 @@ function Profile() {
       }
     } catch (error) {
       console.error(error);
-      alert("Lỗi khi kết nối với AI (Bio). Bạn hãy chắc chắn đã lưu thông tin chuyên môn ít nhất 1 lần.");
+      alert(t('profile.bioGenError') || "Lỗi khi tạo Bio bằng AI.");
     } finally {
       setIsGeneratingBio(false);
     }
@@ -231,7 +237,7 @@ function Profile() {
       }
     } catch (error) {
       console.error(error);
-      alert("Lỗi khi kết nối với AI (Skills).");
+      alert(t('profile.suggestSkillsError') || "Lỗi khi lấy gợi ý kỹ năng.");
     } finally {
       setIsGeneratingSkills(false);
     }
@@ -259,49 +265,58 @@ function Profile() {
 
   const handleLogout = (e) => {
     if (e) e.preventDefault();
-    if (window.confirm("Bạn có chắc chắn muốn đăng xuất không?")) {
+    if (window.confirm(t('common.logoutConfirm') || "Bạn có chắc chắn muốn đăng xuất không?")) {
       sessionStorage.clear();
       localStorage.clear();
-      navigate('/login');
+      navigate('/');
     }
   };
 
   return (
-    <div className="bg-surface text-on-background antialiased selection:bg-primary-container selection:text-on-primary-container min-h-screen flex">
-      <FreelancerSidebar handleLogout={handleLogout} />
+    <div className="bg-[#f8fafc] min-h-screen font-body text-slate-900 antialiased flex">
+      <FreelancerSidebar profile={profileData} username={sessionStorage.getItem('username')} handleLogout={handleLogout} />
+      
       <div className="flex-1 flex flex-col min-h-screen md:pl-64">
-        <FreelancerTopNav
-          profile={{ avatar: avatarPreview, user_info: { first_name: firstName, last_name: lastName } }}
-          username="Freelancer"
-          notifications={notifications}
+        <FreelancerTopNav 
+            profile={profileData} 
+            username={sessionStorage.getItem('username')} 
+            notifications={notifications} 
         />
 
-        {/* Main Content */}
-        <main className="pt-24 pb-20 px-4 md:px-10 lg:px-20 max-w-7xl mx-auto">
-          {/* Header Section */}
+        <main className="pt-24 pb-20 px-4 md:px-10 lg:px-20 max-w-7xl mx-auto w-full">
           <header className="mb-12 flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div>
-              <h1 className="text-4xl md:text-5xl font-black tracking-tight text-on-surface mb-2">Chỉnh sửa hồ sơ cá nhân</h1>
-              <p className="text-on-surface-variant text-lg">Cập nhật thông tin của bạn để tăng khả năng kết nối với nhà tuyển dụng bằng AI.</p>
+              <h1 className="text-4xl md:text-5xl font-black tracking-tight text-slate-800 mb-2">{t('sidebar.profile') || 'Hồ sơ cá nhân'}</h1>
+              <p className="text-slate-500 text-lg">{t('profile.subtitle') || 'Cập nhật thông tin của bạn để tăng khả năng kết nối với nhà tuyển dụng bằng AI.'}</p>
             </div>
             <div className="flex gap-4">
-              <Link className="text-primary font-bold hover:underline flex items-center gap-2" to="#">
+              <Link className="text-emerald-600 font-bold hover:underline flex items-center gap-2" to="#">
                 <span className="material-symbols-outlined">visibility</span>
-                Xem trước hồ sơ công khai
+                {t('profile.viewPublic') || 'Xem hồ sơ công khai'}
               </Link>
+              <button 
+                onClick={handleSave}
+                disabled={loading}
+                className="bg-emerald-600 text-white px-8 py-3 rounded-full font-bold shadow-lg hover:bg-emerald-700 transition-all active:scale-95 flex items-center gap-2 disabled:opacity-50"
+              >
+                {loading ? (
+                  <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin"></div>
+                ) : (
+                  <span className="material-symbols-outlined text-sm">save</span>
+                )}
+                {loading ? (t('companyProfile.syncing') || 'Đang lưu...') : (t('profile.save') || 'Lưu hồ sơ')}
+              </button>
             </div>
           </header>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            {/* Left Column: Core Identity */}
             <div className="lg:col-span-8 space-y-8">
-              {/* Hero Section Card */}
-              <section className="bg-surface-container-lowest rounded-lg p-8 shadow-sm transition-all hover:bg-surface-bright border border-transparent hover:border-outline-variant/15">
+              <section className="bg-white rounded-2xl p-8 shadow-sm border border-slate-100">
                 <div className="flex flex-col md:flex-row gap-8 items-start">
                   <label className="relative group cursor-pointer block">
                     <input type="file" className="hidden" accept="image/*" onChange={handleAvatarChange} />
-                    <div className="w-32 h-32 rounded-full bg-surface-container-high overflow-hidden border-4 border-surface shadow-md">
-                      <img alt="User avatar" className="w-full h-full object-cover" src={avatarPreview} />
+                    <div className="w-32 h-32 rounded-full bg-slate-50 overflow-hidden border-4 border-white shadow-md">
+                      <img alt="User avatar" className="w-full h-full object-cover" src={avatarPreview}/>
                     </div>
                     <div className="absolute inset-0 flex items-center justify-center bg-black/40 rounded-full opacity-0 group-hover:opacity-100 transition-opacity">
                       <span className="material-symbols-outlined text-white text-3xl">photo_camera</span>
@@ -310,30 +325,30 @@ function Profile() {
                   <div className="flex-1 w-full space-y-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <div className="space-y-2">
-                        <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-on-surface-variant px-1">Họ và tên</label>
+                        <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-slate-400 px-1">{t('profile.fullName') || 'Họ và tên'}</label>
                         <div className="flex gap-2">
-                          <input
-                            className="w-1/3 bg-surface-container-low border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary-container outline-none transition-all font-medium"
-                            placeholder="Họ"
-                            type="text"
+                          <input 
+                            className="w-1/3 bg-slate-50 border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all font-medium" 
+                            placeholder={t('profile.lastName') || 'Họ'} 
+                            type="text" 
                             value={lastName}
                             onChange={(e) => setLastName(e.target.value)}
                           />
-                          <input
-                            className="w-2/3 bg-surface-container-low border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary-container outline-none transition-all font-medium"
-                            placeholder="Tên"
-                            type="text"
+                          <input 
+                            className="w-2/3 bg-slate-50 border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all font-medium" 
+                            placeholder={t('profile.firstName') || 'Tên'} 
+                            type="text" 
                             value={firstName}
                             onChange={(e) => setFirstName(e.target.value)}
                           />
                         </div>
                       </div>
                       <div className="space-y-2">
-                        <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-on-surface-variant px-1">Vị trí chuyên môn</label>
-                        <input
-                          className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary-container outline-none transition-all font-medium"
-                          placeholder="VD: UI/UX Designer"
-                          type="text"
+                        <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-slate-400 px-1">{t('profile.professionalTitle') || 'Vị trí chuyên môn'}</label>
+                        <input 
+                          className="w-full bg-slate-50 border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all font-medium" 
+                          placeholder="VD: UI/UX Designer" 
+                          type="text" 
                           value={professionalTitle}
                           onChange={e => setProfessionalTitle(e.target.value)}
                         />
@@ -341,23 +356,23 @@ function Profile() {
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <div className="space-y-2">
-                        <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-on-surface-variant px-1">Mức lương theo giờ (VNĐ/giờ)</label>
+                        <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-slate-400 px-1">{t('profile.hourlyRate') || 'Mức lương/giờ'} ($/hr)</label>
                         <div className="relative">
-                          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant">₫</span>
-                          <input
-                            className="w-full bg-surface-container-low border-none rounded-xl pl-8 pr-4 py-3 focus:ring-2 focus:ring-primary-container outline-none transition-all font-medium"
-                            type="number"
+                          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">$</span>
+                          <input 
+                            className="w-full bg-slate-50 border-none rounded-xl pl-8 pr-4 py-3 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all font-medium" 
+                            type="number" 
                             value={hourlyRate}
                             onChange={e => setHourlyRate(e.target.value)}
                           />
                         </div>
                       </div>
                       <div className="space-y-2">
-                        <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-on-surface-variant px-1">Vị trí địa lý</label>
-                        <input
+                        <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-slate-400 px-1">{t('profile.location') || 'Địa điểm'}</label>
+                        <input 
                           list="location-options"
-                          className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary-container outline-none transition-all font-medium"
-                          placeholder="Chọn hoặc tự nhập vị trí"
+                          className="w-full bg-slate-50 border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all font-medium" 
+                          placeholder={t('profile.locationPlaceholder') || 'Chọn hoặc nhập vị trí'} 
                           value={location}
                           onChange={e => setLocation(e.target.value)}
                         />
@@ -368,282 +383,233 @@ function Profile() {
                           <option value="Làm việc từ xa" />
                         </datalist>
                       </div>
-                      <div className="space-y-2">
-                        <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-on-surface-variant px-1">Cấp độ kinh nghiệm (Seniority)</label>
-                        <select
-                          className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary-container outline-none transition-all font-bold text-primary"
-                          value={experienceLevel}
-                          onChange={e => setExperienceLevel(e.target.value)}
+                    </div>
+                    <div className="space-y-2">
+                        <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-slate-400 px-1">{t('postJob.expLevel') || 'Cấp độ kinh nghiệm'}</label>
+                        <select 
+                            className="w-full bg-slate-50 border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all font-bold text-emerald-700" 
+                            value={experienceLevel}
+                            onChange={e => setExperienceLevel(e.target.value)}
                         >
-                          <option value="Intern">Intern</option>
-                          <option value="Fresher">Fresher</option>
-                          <option value="Junior">Junior</option>
-                          <option value="Senior">Senior</option>
-                          <option value="Leader">Leader</option>
-                          <option value="Manager">Manager</option>
+                            <option value="Intern">Intern</option>
+                            <option value="Fresher">Fresher</option>
+                            <option value="Junior">Junior</option>
+                            <option value="Senior">Senior</option>
+                            <option value="Leader">Leader</option>
+                            <option value="Manager">Manager</option>
                         </select>
-                      </div>
                     </div>
                   </div>
                 </div>
               </section>
 
-              {/* Bio Section */}
-              <section className="bg-surface-container-lowest rounded-lg p-8 shadow-sm">
+              <section className="bg-white rounded-2xl p-8 shadow-sm border border-slate-100">
                 <div className="mb-6 flex items-center justify-between">
-                  <h2 className="text-xl font-extrabold text-on-surface tracking-tight">Giới thiệu bản thân</h2>
-                  <button
+                  <h2 className="text-xl font-extrabold text-slate-800 tracking-tight">{t('profile.bio') || 'Giới thiệu bản thân'}</h2>
+                  <button 
                     onClick={handleGenerateBio}
                     disabled={isGeneratingBio}
-                    className="bg-primary-container text-on-primary-container hover:bg-primary hover:text-white px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1 transition-all disabled:opacity-50"
+                    className="bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white px-4 py-1.5 rounded-full text-xs font-bold flex items-center gap-1 transition-all disabled:opacity-50"
                   >
-                    <span className={`material-symbols-outlined text-[14px] ${isGeneratingBio ? 'animate-spin' : ''}`}>{isGeneratingBio ? 'sync' : 'auto_awesome'}</span>
-                    {isGeneratingBio ? 'AI Đang viết...' : 'AI Viết hỗ trợ'}
+                    <span className={`material-symbols-outlined text-[14px] ${isGeneratingBio ? 'animate-spin' : ''}`}>{isGeneratingBio ? 'sync' : 'auto_awesome'}</span> 
+                    {isGeneratingBio ? (t('profile.aiWriting') || 'AI Đang viết...') : (t('profile.aiWrite') || 'AI Viết hỗ trợ')}
                   </button>
                 </div>
-                <div className="w-full bg-surface-container-low rounded-xl p-4 min-h-[200px] border border-transparent focus-within:border-primary-container transition-all">
-                  <div className="flex gap-4 border-b border-outline-variant/20 pb-2 mb-4">
-                    <span className="material-symbols-outlined cursor-pointer hover:text-primary">format_bold</span>
-                    <span className="material-symbols-outlined cursor-pointer hover:text-primary">format_italic</span>
-                    <span className="material-symbols-outlined cursor-pointer hover:text-primary">format_list_bulleted</span>
-                    <span className="material-symbols-outlined cursor-pointer hover:text-primary">link</span>
+                <div className="w-full bg-slate-50 rounded-xl p-4 min-h-[200px] border border-transparent focus-within:border-emerald-500/20 transition-all">
+                  <div className="flex gap-4 border-b border-slate-200 pb-2 mb-4">
+                    <span className="material-symbols-outlined cursor-pointer hover:text-emerald-600">format_bold</span>
+                    <span className="material-symbols-outlined cursor-pointer hover:text-emerald-600">format_italic</span>
+                    <span className="material-symbols-outlined cursor-pointer hover:text-emerald-600">format_list_bulleted</span>
+                    <span className="material-symbols-outlined cursor-pointer hover:text-emerald-600">link</span>
                   </div>
-                  <textarea
-                    className="w-full bg-transparent border-none focus:ring-0 resize-none h-40 font-body leading-relaxed text-on-surface-variant outline-none"
-                    placeholder="Hãy kể về kinh nghiệm và những giá trị bạn mang lại..."
+                  <textarea 
+                    className="w-full bg-transparent border-none focus:ring-0 resize-none h-40 font-body leading-relaxed text-slate-600 outline-none" 
+                    placeholder={t('profile.bioPlaceholder') || 'Hãy kể về kinh nghiệm và giá trị của bạn...'} 
                     value={bio}
                     onChange={(e) => setBio(e.target.value)}
                   ></textarea>
                 </div>
               </section>
 
-              {/* Experience & Education */}
               <section className="space-y-6">
                 <div className="flex items-center justify-between px-2">
-                  <h2 className="text-xl font-extrabold text-on-surface tracking-tight">Kinh nghiệm & Học vấn</h2>
+                  <h2 className="text-xl font-extrabold text-slate-800 tracking-tight">{t('profile.experienceEducation') || 'Kinh nghiệm & Học vấn'}</h2>
                   <div className="flex gap-3">
-                    <button onClick={addEducation} className="flex items-center gap-2 bg-surface-container-high text-on-surface px-4 py-2 rounded-full text-sm font-bold hover:bg-surface-container-highest transition-all">
-                      <span className="material-symbols-outlined text-sm">add</span> Thêm học vấn
+                    <button onClick={addEducation} className="flex items-center gap-2 bg-slate-100 text-slate-700 px-4 py-2 rounded-full text-sm font-bold hover:bg-slate-200 transition-all">
+                      <span className="material-symbols-outlined text-sm">add</span> {t('profile.addEducation') || 'Thêm học vấn'}
                     </button>
-                    <button onClick={addExperience} className="flex items-center gap-2 bg-primary text-on-primary px-4 py-2 rounded-full text-sm font-bold hover:shadow-md transition-all">
-                      <span className="material-symbols-outlined text-sm">add</span> Thêm kinh nghiệm
+                    <button onClick={addExperience} className="flex items-center gap-2 bg-emerald-600 text-white px-4 py-2 rounded-full text-sm font-bold hover:shadow-md transition-all">
+                      <span className="material-symbols-outlined text-sm">add</span> {t('profile.addExperience') || 'Thêm kinh nghiệm'}
                     </button>
                   </div>
                 </div>
+
                 <div className="space-y-4">
-                  {/* Experience Items */}
-                  {experienceList.map((exp) => (
-                    <div key={exp.id} className="bg-surface-container-lowest rounded-lg p-6 relative group border-l-4 border-primary shadow-sm">
-                      {exp.isEditing ? (
-                        <div className="space-y-3">
-                          <input className="w-full bg-surface-container font-bold text-lg rounded px-3 py-2 outline-none focus:ring-1 focus:ring-primary" value={exp.title} onChange={e => updateExperience(exp.id, 'title', e.target.value)} placeholder="Vị trí (VD: Senior Web Developer)" />
-                          <input className="w-full bg-surface-container text-primary font-medium rounded px-3 py-2 outline-none focus:ring-1 focus:ring-primary" value={exp.company} onChange={e => updateExperience(exp.id, 'company', e.target.value)} placeholder="Công ty (VD: TechFlow Solutions • Toàn thời gian)" />
-                          <input className="w-full bg-surface-container text-on-surface-variant text-sm font-medium rounded px-3 py-2 outline-none focus:ring-1 focus:ring-primary" value={exp.duration} onChange={e => updateExperience(exp.id, 'duration', e.target.value)} placeholder="Thời gian (VD: Tháng 6 2021 - Hiện tại)" />
-                          <textarea className="w-full bg-surface-container text-on-surface-variant leading-relaxed rounded px-3 py-2 outline-none focus:ring-1 focus:ring-primary resize-none h-24" value={exp.description} onChange={e => updateExperience(exp.id, 'description', e.target.value)} placeholder="Mô tả công việc..."></textarea>
-                          <button onClick={() => updateExperience(exp.id, 'isEditing', false)} className="bg-primary text-white px-4 py-2 rounded font-bold text-sm">Xong</button>
-                        </div>
-                      ) : (
-                        <>
-                          <div className="flex justify-between mb-4">
-                            <div>
-                              <h3 className="font-bold text-lg text-on-surface">{exp.title || 'Vị trí chưa có tên'}</h3>
-                              <p className="text-primary font-medium">{exp.company || 'Công ty chưa cung cấp'}</p>
+                    {/* Experience Items */}
+                    {experienceList.map((exp) => (
+                        <div key={exp.id} className="bg-white rounded-2xl p-6 relative group border-l-4 border-emerald-600 shadow-sm border border-slate-100">
+                            {exp.isEditing ? (
+                                <div className="space-y-3">
+                                    <input className="w-full bg-slate-50 font-bold text-lg rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-emerald-500/20" value={exp.title} onChange={e => updateExperience(exp.id, 'title', e.target.value)} placeholder="Vị trí (VD: Senior Developer)" />
+                                    <input className="w-full bg-slate-50 text-emerald-700 font-medium rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-emerald-500/20" value={exp.company} onChange={e => updateExperience(exp.id, 'company', e.target.value)} placeholder="Công ty (VD: Tech Corp)" />
+                                    <input className="w-full bg-slate-50 text-slate-500 text-sm font-medium rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-emerald-500/20" value={exp.duration} onChange={e => updateExperience(exp.id, 'duration', e.target.value)} placeholder="Thời gian (VD: 2021 - Present)" />
+                                    <textarea className="w-full bg-slate-50 text-slate-600 leading-relaxed rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-emerald-500/20 resize-none h-24" value={exp.description} onChange={e => updateExperience(exp.id, 'description', e.target.value)} placeholder="Mô tả công việc..."></textarea>
+                                    <button onClick={() => updateExperience(exp.id, 'isEditing', false)} className="bg-emerald-600 text-white px-6 py-2 rounded-full font-bold text-sm">{t('common.done') || 'Xong'}</button>
+                                </div>
+                            ) : (
+                                <>
+                                    <div className="flex justify-between mb-2">
+                                        <div>
+                                            <h3 className="font-bold text-lg text-slate-800">{exp.title || 'Chưa đặt tên'}</h3>
+                                            <p className="text-emerald-700 font-medium">{exp.company || 'Chưa nhập công ty'}</p>
+                                        </div>
+                                        <p className="text-slate-400 text-sm font-medium">{exp.duration}</p>
+                                    </div>
+                                    <p className="text-slate-600 leading-relaxed whitespace-pre-wrap">{exp.description}</p>
+                                </>
+                            )}
+                            <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity flex gap-2">
+                                <span onClick={() => updateExperience(exp.id, 'isEditing', !exp.isEditing)} className="material-symbols-outlined p-2 hover:bg-slate-50 text-slate-400 cursor-pointer rounded-full">edit</span>
+                                <span onClick={() => removeExperience(exp.id)} className="material-symbols-outlined p-2 hover:bg-rose-50 text-rose-500 cursor-pointer rounded-full">delete</span>
                             </div>
-                            <p className="text-on-surface-variant text-sm font-medium">{exp.duration}</p>
-                          </div>
-                          <p className="text-on-surface-variant leading-relaxed whitespace-pre-wrap">{exp.description}</p>
-                        </>
-                      )}
-                      <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity flex gap-2">
-                        <span onClick={() => updateExperience(exp.id, 'isEditing', !exp.isEditing)} className="material-symbols-outlined p-2 hover:bg-surface-container text-on-surface-variant cursor-pointer rounded-full">edit</span>
-                        <span onClick={() => removeExperience(exp.id)} className="material-symbols-outlined p-2 hover:bg-error-container/20 text-error cursor-pointer rounded-full">delete</span>
-                      </div>
-                    </div>
-                  ))}
-
-                  {/* Education Items */}
-                  {educationList.map((edu) => (
-                    <div key={edu.id} className="bg-surface-container-lowest rounded-lg p-6 relative group border-l-4 border-secondary shadow-sm">
-                      {edu.isEditing ? (
-                        <div className="space-y-3">
-                          <input className="w-full bg-surface-container font-bold text-lg rounded px-3 py-2 outline-none focus:ring-1 focus:ring-secondary" value={edu.title} onChange={e => updateEducation(edu.id, 'title', e.target.value)} placeholder="Bằng cấp (VD: Thạc sĩ Khoa học Máy tính)" />
-                          <input className="w-full bg-surface-container text-secondary font-medium rounded px-3 py-2 outline-none focus:ring-1 focus:ring-secondary" value={edu.school} onChange={e => updateEducation(edu.id, 'school', e.target.value)} placeholder="Trường học (VD: Đại học Bách Khoa TP.HCM)" />
-                          <input className="w-full bg-surface-container text-on-surface-variant text-sm font-medium rounded px-3 py-2 outline-none focus:ring-1 focus:ring-secondary" value={edu.duration} onChange={e => updateEducation(edu.id, 'duration', e.target.value)} placeholder="Thời gian (VD: 2018 - 2020)" />
-                          <textarea className="w-full bg-surface-container text-on-surface-variant leading-relaxed rounded px-3 py-2 outline-none focus:ring-1 focus:ring-secondary resize-none h-24" value={edu.description} onChange={e => updateEducation(edu.id, 'description', e.target.value)} placeholder="Mô tả học vấn..."></textarea>
-                          <button onClick={() => updateEducation(edu.id, 'isEditing', false)} className="bg-secondary text-white px-4 py-2 rounded font-bold text-sm">Xong</button>
                         </div>
-                      ) : (
-                        <>
-                          <div className="flex justify-between mb-4">
-                            <div>
-                              <h3 className="font-bold text-lg text-on-surface">{edu.title || 'Bằng cấp chưa có tên'}</h3>
-                              <p className="text-secondary font-medium">{edu.school || 'Trường chưa cung cấp'}</p>
-                            </div>
-                            <p className="text-on-surface-variant text-sm font-medium">{edu.duration}</p>
-                          </div>
-                          <p className="text-on-surface-variant leading-relaxed whitespace-pre-wrap">{edu.description}</p>
-                        </>
-                      )}
-                      <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity flex gap-2">
-                        <span onClick={() => updateEducation(edu.id, 'isEditing', !edu.isEditing)} className="material-symbols-outlined p-2 hover:bg-surface-container text-on-surface-variant cursor-pointer rounded-full">edit</span>
-                        <span onClick={() => removeEducation(edu.id)} className="material-symbols-outlined p-2 hover:bg-error-container/20 text-error cursor-pointer rounded-full">delete</span>
-                      </div>
-                    </div>
-                  ))}
+                    ))}
 
-                  {experienceList.length === 0 && educationList.length === 0 && (
-                    <p className="text-center text-sm font-medium text-slate-500 py-6">Bạn chưa có kinh nghiệm hay học vấn nào. Hãy nhấn thêm ở trên!</p>
-                  )}
+                    {/* Education Items */}
+                    {educationList.map((edu) => (
+                        <div key={edu.id} className="bg-white rounded-2xl p-6 relative group border-l-4 border-teal-500 shadow-sm border border-slate-100">
+                            {edu.isEditing ? (
+                                <div className="space-y-3">
+                                    <input className="w-full bg-slate-50 font-bold text-lg rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-teal-500/20" value={edu.title} onChange={e => updateEducation(edu.id, 'title', e.target.value)} placeholder="Bằng cấp" />
+                                    <input className="w-full bg-slate-50 text-teal-700 font-medium rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-teal-500/20" value={edu.school} onChange={e => updateEducation(edu.id, 'school', e.target.value)} placeholder="Trường học" />
+                                    <input className="w-full bg-slate-50 text-slate-500 text-sm font-medium rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-teal-500/20" value={edu.duration} onChange={e => updateEducation(edu.id, 'duration', e.target.value)} placeholder="Thời gian" />
+                                    <textarea className="w-full bg-slate-50 text-slate-600 leading-relaxed rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-teal-500/20 resize-none h-24" value={edu.description} onChange={e => updateEducation(edu.id, 'description', e.target.value)} placeholder="Mô tả..."></textarea>
+                                    <button onClick={() => updateEducation(edu.id, 'isEditing', false)} className="bg-teal-600 text-white px-6 py-2 rounded-full font-bold text-sm">{t('common.done') || 'Xong'}</button>
+                                </div>
+                            ) : (
+                                <>
+                                    <div className="flex justify-between mb-2">
+                                        <div>
+                                            <h3 className="font-bold text-lg text-slate-800">{edu.title || 'Chưa đặt tên'}</h3>
+                                            <p className="text-teal-700 font-medium">{edu.school || 'Chưa nhập trường'}</p>
+                                        </div>
+                                        <p className="text-slate-400 text-sm font-medium">{edu.duration}</p>
+                                    </div>
+                                    <p className="text-slate-600 leading-relaxed whitespace-pre-wrap">{edu.description}</p>
+                                </>
+                            )}
+                            <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity flex gap-2">
+                                <span onClick={() => updateEducation(edu.id, 'isEditing', !edu.isEditing)} className="material-symbols-outlined p-2 hover:bg-slate-50 text-slate-400 cursor-pointer rounded-full">edit</span>
+                                <span onClick={() => removeEducation(edu.id)} className="material-symbols-outlined p-2 hover:bg-rose-50 text-rose-500 cursor-pointer rounded-full">delete</span>
+                            </div>
+                        </div>
+                    ))}
+
+                    {experienceList.length === 0 && educationList.length === 0 && (
+                        <p className="text-center text-sm font-medium text-slate-400 py-10 bg-white rounded-2xl border border-dashed border-slate-200">
+                            {t('profile.emptyExp') || 'Hãy thêm kinh nghiệm và học vấn để làm đẹp hồ sơ.'}
+                        </p>
+                    )}
                 </div>
               </section>
             </div>
 
-            {/* Right Column: Skills, Portfolio, CV */}
             <div className="lg:col-span-4 space-y-8">
-              {/* Skills Section */}
-              <section className="bg-surface-container-lowest rounded-lg p-8 shadow-sm">
-                <h2 className="text-lg font-extrabold text-on-surface tracking-tight mb-6">Kỹ năng chuyên môn</h2>
+              <section className="bg-white rounded-2xl p-8 shadow-sm border border-slate-100">
+                <h2 className="text-lg font-extrabold text-slate-800 tracking-tight mb-6">{t('profile.skills') || 'Kỹ năng chuyên môn'}</h2>
                 <div className="flex flex-wrap gap-2 mb-6">
-                  {skills.map(skill => (
-                    <div key={skill} className="flex items-center gap-1 bg-primary-container/10 text-primary-fixed-variant px-3 py-1.5 rounded-full text-xs font-bold border border-primary-container/20">
+                  {skills.map((skill, index) => (
+                    <div key={`${skill}-${index}`} className="flex items-center gap-1 bg-emerald-50 text-emerald-700 px-3 py-1.5 rounded-full text-xs font-bold border border-emerald-100">
                       {skill} <span className="material-symbols-outlined text-sm cursor-pointer" onClick={() => handleRemoveSkill(skill)}>close</span>
                     </div>
                   ))}
                 </div>
                 <div className="space-y-4">
                   <div className="relative">
-                    <input
-                      className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-primary-container transition-all outline-none"
-                      placeholder="Nhập kỹ năng và ấn Enter để thêm..."
+                    <input 
+                      className="w-full bg-slate-50 border-none rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-emerald-500/20 transition-all outline-none" 
+                      placeholder={t('profile.skillPlaceholder') || 'Nhập kỹ năng & Enter'} 
                       type="text"
                       value={newSkill}
                       onChange={(e) => setNewSkill(e.target.value)}
                       onKeyDown={handleAddSkill}
                     />
-                    <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant">add_circle</span>
+                    <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-slate-400">add_circle</span>
                   </div>
-                  <div className="bg-surface-container rounded-xl p-4 border border-primary-container/30">
+                  <div className="bg-slate-50 rounded-xl p-4 border border-emerald-100">
                     <div className="flex justify-between items-center mb-3">
-                      <p className="text-[0.625rem] font-black uppercase text-primary flex items-center gap-1">
-                        <span className="material-symbols-outlined text-[12px]">auto_awesome</span> Gợi ý bởi AI
+                      <p className="text-[0.625rem] font-black uppercase text-emerald-700 flex items-center gap-1">
+                        <span className="material-symbols-outlined text-[12px]">auto_awesome</span> {t('profile.aiSuggest') || 'AI Gợi ý'}
                       </p>
-                      <button
+                      <button 
                         onClick={handleSuggestSkills}
                         disabled={isGeneratingSkills}
-                        className="text-[0.625rem] font-bold bg-primary text-white px-2 py-1 rounded-md hover:bg-primary-container transition-all flex items-center gap-1 disabled:opacity-50"
+                        className="text-[0.625rem] font-bold bg-emerald-600 text-white px-3 py-1 rounded-full hover:bg-emerald-700 transition-all flex items-center gap-1 disabled:opacity-50"
                       >
-                        <span className={`material-symbols-outlined text-[12px] ${isGeneratingSkills ? "animate-spin" : ""}`}>{isGeneratingSkills ? "sync" : "refresh"}</span>
-                        {isGeneratingSkills ? "Đang lấy..." : "Gợi ý AI"}
+                         <span className={`material-symbols-outlined text-[12px] ${isGeneratingSkills ? "animate-spin" : ""}`}>{isGeneratingSkills ? "sync" : "refresh"}</span> 
+                         {isGeneratingSkills ? (t('profile.extracting') || 'Đang quét...') : (t('profile.aiSuggest') || 'AI Gợi ý')}
                       </button>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      {aiSkills.map(skill => (
-                        <span
-                          key={skill}
-                          onClick={() => !skills.includes(skill) && setSkills([...skills, skill])}
-                          className="bg-white px-3 py-1 rounded-full text-[10px] sm:text-xs font-bold cursor-pointer hover:bg-primary-container hover:text-white transition-colors border shadow-sm flex items-center gap-1"
-                        >
-                          {skill} <span className="material-symbols-outlined text-[10px]">add</span>
-                        </span>
-                      ))}
-                      {aiSkills.length === 0 && !isGeneratingSkills && (
-                        <span className="text-[10px] text-on-surface-variant italic">Hãy điền Bio, Vị trí chuyên môn và Bấm "Gợi ý AI"</span>
-                      )}
+                        {aiSkills.map((s, idx) => (
+                            <button key={idx} onClick={() => !skills.includes(s) && setSkills([...skills, s])} className="text-[10px] bg-white text-slate-600 px-2 py-1 rounded border border-slate-200 hover:border-emerald-500 transition-all">
+                                + {s}
+                            </button>
+                        ))}
                     </div>
                   </div>
                 </div>
               </section>
 
-              {/* Portfolio Grid */}
-              <section className="bg-surface-container-lowest rounded-lg p-8 shadow-sm">
-                <h2 className="text-lg font-extrabold text-on-surface tracking-tight mb-6">Dự án Portfolio</h2>
-
-                <div className="mb-6 space-y-2">
-                  <label className="text-xs font-bold tracking-widest uppercase text-on-surface-variant px-1">Đường dẫn Portfolio dự án chung (Link)</label>
-                  <input
-                    className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary-container outline-none transition-all font-medium"
-                    placeholder="Nhập đường dẫn trang web hoặc hồ sơ, ví dụ: https://behance.net/you"
-                    type="text"
-                    value={portfolioUrl}
-                    onChange={e => setPortfolioUrl(e.target.value)}
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-4 opacity-50 relative pointer-events-none">
-                  <div className="absolute inset-0 flex items-center justify-center z-10">
-                    <span className="bg-surface px-4 py-2 text-xs font-bold rounded-lg shadow-sm">Bản mẫu giao diện (Bản nháp)</span>
-                  </div>
-                  <div className="aspect-square bg-surface-container-low rounded-xl overflow-hidden group relative cursor-pointer border border-transparent hover:border-primary/20 transition-all">
-                    <img alt="Portfolio 1" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDBzvhGhpsXQ_T_PIyHGCyZ-z9TzwLLNOprBrhQItSaiXdxlAEIV0YY9ZzVsP-xPN2gnBFa4X_yTKL_gtruJdpFOYNoLWmCQh0x91Y1acA-xGrF-aUuwUpnLPw7LaxIroKBu3eopGcfZjwSu-j1K87ZHbxsRo5kzb_ymXOdaSra0U4NWmkOU53ZbSqPN5vTTqEZZYxnx3y6A60XlFE07QYZsOQMY3abBH88Zx_7bKXWFsdMuSMJGTOmJZWyoU3pHHSOMnBuXsYts80d" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-3">
-                      <p className="text-white text-[10px] font-bold">E-commerce App</p>
-                    </div>
-                  </div>
-                  <div className="aspect-square bg-surface-container-low rounded-xl overflow-hidden group relative cursor-pointer border border-transparent hover:border-primary/20 transition-all">
-                    <img alt="Portfolio 2" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBwOXqawkvJftIWJ9KFOqfxUiIDZadyweP1ePcNuba68I6kYmAgYfB_RQNNRXU1KEEcgJroMv7SGly2S7byyTJqk9ah11dYG7wkgze4vyhJv0sZuxr6UOuaORMQssdoPlcezYBDOo8grjEqZwOVEM7d5u67cRw91rTltRC6coCuVoP9LoIkFfcNRhO3Dt23SPq4QBblSlkdrq3kb91mtcOUvRqigSRgRF3mSU4gC1Ty6Q512iTizYeSlQZTFs6m5jbmDLEyaPBtOdS5" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-3">
-                      <p className="text-white text-[10px] font-bold">Fintech Dash</p>
-                    </div>
-                  </div>
-                  <div className="aspect-square rounded-xl border-2 border-dashed border-outline-variant flex flex-col items-center justify-center gap-2 text-on-surface-variant hover:bg-surface-container-high hover:border-primary transition-all cursor-pointer">
-                    <span className="material-symbols-outlined text-3xl">add_circle</span>
-                    <span className="text-[10px] font-bold uppercase tracking-widest">Thêm mới</span>
+              <section className="bg-white rounded-2xl p-8 shadow-sm border border-slate-100">
+                <h2 className="text-lg font-extrabold text-slate-800 tracking-tight mb-6">{t('profile.cvFile') || 'Hồ sơ CV (PDF)'}</h2>
+                <div className="bg-slate-50 rounded-2xl p-6 border border-dashed border-slate-200 text-center relative group">
+                  <input type="file" className="absolute inset-0 opacity-0 cursor-pointer" accept=".pdf" onChange={handleCvChange} />
+                  <div className="flex flex-col items-center gap-2">
+                    <span className="material-symbols-outlined text-4xl text-slate-300">upload_file</span>
+                    <p className="text-sm font-bold text-slate-800">{cvName}</p>
+                    <p className="text-[10px] text-slate-400 uppercase tracking-widest font-black">{t('profile.uploadCV') || 'Bấm để tải lên CV mới'}</p>
                   </div>
                 </div>
+                
+                {aiSummary && (
+                  <div className="mt-6 p-4 bg-emerald-50 rounded-xl border border-emerald-100">
+                    <h4 className="text-[10px] font-black uppercase text-emerald-700 mb-2 flex items-center gap-1">
+                      <span className="material-symbols-outlined text-[12px]">auto_awesome</span> {t('profile.aiSummary') || 'AI Summary (From CV)'}
+                    </h4>
+                    <p className="text-[11px] text-slate-600 leading-relaxed italic line-clamp-4">
+                      {aiSummary}
+                    </p>
+                  </div>
+                )}
               </section>
 
-              {/* CV Section */}
-              <section className="bg-gradient-to-br from-secondary/5 to-primary/5 rounded-lg p-8 border border-white/50 shadow-sm relative overflow-hidden">
-                <div className="relative z-10">
-                  <h2 className="text-lg font-extrabold text-on-surface tracking-tight mb-4">CV & Hồ sơ đính kèm</h2>
-                  <div className="bg-white/80 backdrop-blur-sm rounded-xl p-4 flex items-center gap-4 mb-4 border border-outline-variant/10">
-                    <span className="material-symbols-outlined text-4xl text-error">picture_as_pdf</span>
-                    <div className="flex-1 overflow-hidden">
-                      <p className="text-sm font-bold truncate">{cvName}</p>
-                      <p className="text-[10px] text-on-surface-variant">Lần cập nhật gần nhất được lưu hệ thống</p>
-                    </div>
-                    <span className="material-symbols-outlined text-on-surface-variant cursor-pointer hover:text-error hover:bg-error/10 p-1 rounded-full">delete</span>
+              <section className="bg-[#1e293b] rounded-2xl p-8 shadow-xl text-white relative overflow-hidden group">
+                  <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
+                  <h3 className="text-lg font-black mb-2 relative z-10">{t('profile.portfolio') || 'Portfolio URL'}</h3>
+                  <p className="text-slate-400 text-xs mb-6 relative z-10">{t('profile.portfolioDesc') || 'Link tới các dự án thực tế của bạn.'}</p>
+                  <div className="relative z-10">
+                    <input 
+                        className="w-full bg-white/10 border-none rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-emerald-500 outline-none transition-all placeholder:text-white/30 font-medium" 
+                        placeholder="https://behance.net/username" 
+                        type="url"
+                        value={portfolioUrl}
+                        onChange={e => setPortfolioUrl(e.target.value)}
+                    />
                   </div>
-
-                  {aiSummary && (
-                    <div className="bg-surface-container-low p-4 rounded-xl mb-4 text-xs text-on-surface-variant max-h-32 overflow-y-auto w-full leading-relaxed border border-primary/20">
-                      <p className="font-bold text-primary mb-1">AI Report:</p>
-                      <p className="whitespace-pre-wrap">{aiSummary}</p>
-                    </div>
-                  )}
-
-                  <div className="flex flex-col gap-3">
-                    <label className="w-full bg-white border border-outline-variant px-4 py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 hover:bg-surface-container transition-all cursor-pointer">
-                      <input type="file" className="hidden" accept=".pdf,.doc,.docx" onChange={handleCvChange} />
-                      <span className="material-symbols-outlined">upload_file</span> Tải CV mới (Cập nhật Preview)
-                    </label>
-
-                    <button
-                      onClick={handleExtractCV}
-                      disabled={isExtractingCV}
-                      className="w-full bg-secondary-container text-on-secondary-container px-4 py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 hover:shadow-lg transition-all disabled:opacity-50">
-                      <span className="material-symbols-outlined">psychology</span> {isExtractingCV ? 'Đang phân tích...' : 'Phân tích lại bằng AI'}
-                    </button>
-                  </div>
-                </div>
-                {/* Decorative element */}
-                <div className="absolute -right-10 -bottom-10 w-40 h-40 bg-primary/10 blur-3xl rounded-full"></div>
               </section>
             </div>
           </div>
-
-          {/* Profile Action Buttons */}
-          <div className="mt-12 flex items-center justify-center md:justify-end gap-6">
-            <Link className="text-on-surface-variant font-medium hover:text-primary transition-colors text-sm" to="/freelancer">Hủy bỏ thay đổi</Link>
-            <button
-              onClick={handleSave}
-              disabled={loading}
-              className="bg-emerald-400 text-black px-12 py-4 rounded-full font-black text-lg shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all active:translate-y-0 active:scale-95">
-              {loading ? 'Đang lưu...' : 'Lưu hồ sơ ngay'}
-            </button>
-          </div>
         </main>
       </div>
+      <style>{`
+        .glass-nav {
+          background: rgba(255, 255, 255, 0.75);
+          backdrop-filter: blur(12px);
+          -webkit-backdrop-filter: blur(12px);
+          border-bottom: 1px solid rgba(255, 255, 255, 0.3);
+        }
+      `}</style>
     </div>
   );
 }

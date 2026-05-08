@@ -1,19 +1,55 @@
-import React from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 
 function FreelancerTopNav({ profile, username, notifications = [] }) {
+    const { t } = useTranslation();
     const navigate = useNavigate();
+    const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const menuRef = useRef(null);
     const unreadCount = notifications.filter(n => !n.is_read).length;
 
+    // Đóng menu khi click bên ngoài
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (menuRef.current && !menuRef.current.contains(event.target)) {
+                setIsMenuOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
+
+    const handleLogout = () => {
+        if (window.confirm(t('common.logoutConfirm') || "Bạn có chắc chắn muốn đăng xuất không?")) {
+            sessionStorage.clear();
+            localStorage.clear();
+            navigate('/');
+        }
+    };
+
+    const userDisplayName = profile?.user_info?.last_name || profile?.user_info?.first_name
+        ? `${profile.user_info.last_name || ''} ${profile.user_info.first_name || ''}`.trim()
+        : profile?.full_name || username;
+
+    const userAvatar = profile?.avatar || `https://ui-avatars.com/api/?name=${username}&background=006B5C&color=fff`;
+
     return (
-        <nav className="fixed top-0 w-full z-50 glass-nav flex justify-between items-center px-6 py-3 shadow-xl shadow-teal-950/5 bg-white/80 backdrop-blur-md border-b border-slate-200/50 font-['Inter']">
+        <nav className="fixed top-0 left-0 right-0 z-[100] bg-white/80 backdrop-blur-md border-b border-slate-200/50 shadow-xl shadow-teal-950/5 flex justify-between items-center px-6 py-3 font-['Inter'] antialiased">
+            {/* Left: Branding */}
             <div className="flex items-center gap-4">
-                <span className="text-xl font-bold tracking-tighter text-teal-700 dark:text-teal-300 cursor-pointer" onClick={() => navigate('/freelancer')}>
+                <span 
+                    className="text-xl font-bold tracking-tighter text-teal-700 dark:text-teal-300 cursor-pointer" 
+                    onClick={() => navigate('/freelancer')}
+                >
                     FreelanceAI
                 </span>
                 <div className="hidden md:flex ml-8 gap-6"></div>
             </div>
+
+            {/* Right: Actions & User Menu */}
             <div className="flex items-center gap-4">
+                {/* Notifications */}
                 <button
                     onClick={() => navigate('/notifications')}
                     className="p-2 text-slate-500 hover:bg-teal-50/50 rounded-full transition-colors active:scale-95 duration-200 relative"
@@ -23,27 +59,73 @@ function FreelancerTopNav({ profile, username, notifications = [] }) {
                         <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-rose-500 rounded-full border-2 border-white"></span>
                     )}
                 </button>
+
+                {/* Theme Toggle */}
                 <button className="p-2 text-slate-500 hover:bg-teal-50/50 rounded-full transition-colors active:scale-95 duration-200">
                     <span className="material-symbols-outlined">dark_mode</span>
                 </button>
+
+                {/* Divider */}
                 <div className="h-8 w-[1px] bg-slate-200 mx-2"></div>
-                <div className="flex flex-col items-end hidden sm:flex">
-                    <span className="text-sm font-bold tracking-tight text-slate-900 leading-none">
-                        {profile?.user_info?.last_name || profile?.user_info?.first_name
-                            ? `${profile.user_info.last_name || ''} ${profile.user_info.first_name || ''}`.trim()
-                            : profile?.full_name || username}
-                    </span>
-                    <span className="text-[10px] font-bold text-teal-600 uppercase tracking-widest mt-1">Freelancer</span>
-                </div>
-                <div
-                    className="h-10 w-10 rounded-full overflow-hidden border-2 border-teal-50 bg-slate-100 cursor-pointer hover:ring-2 hover:ring-teal-500/20 transition-all shadow-sm"
-                    onClick={() => navigate('/profile')}
-                >
-                    <img
-                        alt="User Avatar"
-                        className="w-full h-full object-cover"
-                        src={profile?.avatar || `https://ui-avatars.com/api/?name=${username}&background=006B5C&color=fff`}
-                    />
+
+                {/* User Dropdown Profile - EXACTLY AS SCREENSHOT */}
+                <div className="relative flex items-center gap-4 cursor-pointer group" ref={menuRef} onClick={() => setIsMenuOpen(!isMenuOpen)}>
+                    <div className="flex flex-col items-end hidden sm:flex">
+                        <span className="text-sm font-bold tracking-tight text-slate-900 leading-none group-hover:text-teal-700 transition-colors">
+                            {userDisplayName}
+                        </span>
+                        <span className="text-[10px] font-bold text-teal-600 uppercase tracking-widest mt-1">Freelancer</span>
+                    </div>
+                    
+                    <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-teal-50 bg-slate-100 hover:ring-2 hover:ring-teal-500/20 transition-all shadow-sm">
+                        <img
+                            alt="User Avatar"
+                            className="w-full h-full object-cover"
+                            src={userAvatar}
+                        />
+                    </div>
+
+                    {/* Dropdown Menu */}
+                    {isMenuOpen && (
+                        <div className="absolute right-0 top-full mt-2 w-56 bg-white rounded-2xl border border-slate-100 shadow-2xl py-2 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 z-[110]">
+                            <div className="px-4 py-3 border-b border-slate-50 mb-1">
+                                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">{t('common.account') || 'Tài khoản'}</p>
+                                <p className="text-sm font-bold text-slate-800 truncate">{userDisplayName}</p>
+                            </div>
+                            
+                            <button 
+                                onClick={() => { navigate('/profile'); setIsMenuOpen(false); }}
+                                className="w-full flex items-center gap-3 px-4 py-2.5 text-slate-600 hover:bg-teal-50 hover:text-teal-700 transition-all"
+                            >
+                                <span className="material-symbols-outlined text-xl opacity-60">person</span>
+                                <span className="text-sm font-bold">{t('sidebar.profile') || 'Hồ sơ'}</span>
+                            </button>
+                            <button 
+                                onClick={() => { navigate('/wallet'); setIsMenuOpen(false); }}
+                                className="w-full flex items-center gap-3 px-4 py-2.5 text-slate-600 hover:bg-teal-50 hover:text-teal-700 transition-all"
+                            >
+                                <span className="material-symbols-outlined text-xl opacity-60">account_balance_wallet</span>
+                                <span className="text-sm font-bold">{t('dashboard.myWallet') || 'Ví của tôi'}</span>
+                            </button>
+                            <button 
+                                onClick={() => { navigate('/my-ai-skills'); setIsMenuOpen(false); }}
+                                className="w-full flex items-center gap-3 px-4 py-2.5 text-slate-600 hover:bg-teal-50 hover:text-teal-700 transition-all"
+                            >
+                                <span className="material-symbols-outlined text-xl opacity-60">magic_button</span>
+                                <span className="text-sm font-bold">AI Skill Analysis</span>
+                            </button>
+                            
+                            <div className="h-[1px] bg-slate-50 my-1"></div>
+                            
+                            <button 
+                                onClick={handleLogout}
+                                className="w-full flex items-center gap-3 px-4 py-2.5 text-rose-600 hover:bg-rose-50 transition-all"
+                            >
+                                <span className="material-symbols-outlined text-xl opacity-60">logout</span>
+                                <span className="text-sm font-bold">{t('common.logout') || 'Đăng xuất'}</span>
+                            </button>
+                        </div>
+                    )}
                 </div>
             </div>
         </nav>

@@ -1,25 +1,69 @@
-from .models import Application
+from .models import Application, JobRequirement
 
 def calculate_and_save_matching_score(job, freelancer, save_application=True):
     """
-    Calculates matching score based on skills and optionally saves/updates application.
+    Calculates matching score based on weighted skills and experience level.
+    Matches the logic in FindJobs.jsx.
     """
-    job_skills = set(job.required_skills.all().values_list('name', flat=True))
-    # Sửa lỗi FieldError: 'skills' là FreelancerSkill, cần dùng 'skill__name' để lấy tên từ bảng Skill
-    freelancer_skills = set(freelancer.skills.all().values_list('skill__name', flat=True))
+    # 1. Skill Score (Max 70 points)
+    requirements = JobRequirement.objects.filter(job=job)
+    freelancer_skills = set(freelancer.skills.all().values_list('skill__name', flat=True).iterator())
+    freelancer_skills_lower = {s.lower() for s in freelancer_skills}
     
-    if not job_skills:
-        score = 100.0
+    total_weight = 0
+    matched_weight = 0
+    
+    if not requirements.exists():
+        skill_score = 70.0
     else:
-        matches = job_skills.intersection(freelancer_skills)
-        score = (len(matches) / len(job_skills)) * 100
+        for req in requirements:
+            weight = req.weight or 1.0
+            total_weight += weight
+            skill_name = req.skill.name.lower()
+            
+            # Substring match for flexibility (e.g. "React" matches "React.js")
+            if any(skill_name in fs or fs in skill_name for fs in freelancer_skills_lower):
+                matched_weight += weight
+        
+        skill_score = (matched_weight / total_weight) * 70.0 if total_weight > 0 else 70.0
+
+    # 2. Experience Score (Max 30 points)
+    def get_level_value(level_str):
+        levels = {
+            'intern': 1,
+            'fresher': 2,
+            'junior': 3,
+            'senior': 4,
+            'leader': 5,
+            'manager': 6
+        }
+        return levels.get(level_str.lower(), 2) if level_str else 2
+
+    # Job can have multiple levels comma-separated
+    jd_levels_str = job.experience_level or 'Junior'
+    jd_levels = [l.strip() for l in jd_levels_str.split(',') if l.strip()]
+    jd_min_val = min([get_level_value(l) for l in jd_levels]) if jd_levels else 3
     
+    fl_val = get_level_value(freelancer.experience_level or 'Intern')
+    
+    exp_score = 0
+    diff = jd_min_val - fl_val
+    
+    if diff <= 0:
+        exp_score = 30
+    elif diff == 1:
+        exp_score = 15
+    else:
+        exp_score = 0
+
+    total_score = int(round(skill_score + exp_score, 0))
+
     if save_application:
-        # Save or update application with score
-        application, created = Application.objects.update_or_create(
+        # Sử dụng get_or_create hoặc update_or_create để đảm bảo tạo mới nếu chưa có
+        Application.objects.update_or_create(
             job=job,
             freelancer=freelancer,
-            defaults={'matching_score': score}
+            defaults={'matching_score': total_score}
         )
     
-    return round(score, 2)
+    return total_score
