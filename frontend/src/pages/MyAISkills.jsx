@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import api from "../api";
 import ReactMarkdown from "react-markdown";
 import FreelancerSidebar from "../components/FreelancerSidebar";
+import FreelancerTopNav from "../components/FreelancerTopNav";
 
 const MyAISkills = () => {
   const navigate = useNavigate();
@@ -61,31 +62,7 @@ const MyAISkills = () => {
   return (
     <div className="min-h-screen bg-[#f4fbf7] font-['Inter']">
       {/* 1. TopNavBar Đồng bộ */}
-      <nav className="fixed top-0 w-full z-50 bg-white/70 backdrop-blur-xl flex items-center justify-between px-8 h-16 shadow-sm border-b border-outline-variant/20">
-        <div className="flex items-center gap-8">
-          <span className="text-xl font-black tracking-tight text-teal-700">
-            FreelanceAI
-          </span>
-        </div>
-        <div className="flex items-center gap-4">
-          <button
-            onClick={() => navigate("/notifications")}
-            className="p-2 text-slate-600 hover:bg-teal-50/50 rounded-full transition-all"
-          >
-            <span className="material-symbols-outlined">notifications</span>
-          </button>
-          <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-primary-container/20 bg-slate-100">
-            <img
-              alt="User Profile"
-              className="w-full h-full object-cover"
-              src={
-                profile?.avatar ||
-                `https://ui-avatars.com/api/?name=${sessionStorage.getItem("username") || "User"}`
-              }
-            />
-          </div>
-        </div>
-      </nav>
+      <FreelancerTopNav profile={profile} username={sessionStorage.getItem("username")} notifications={[]} />
 
       {/* 2. Sidebar */}
       <FreelancerSidebar
@@ -204,7 +181,7 @@ const MyAISkills = () => {
                         </div>
                         <div className="prose prose-sm prose-emerald max-w-none text-slate-600 flex-1 whitespace-pre-wrap text-left">
                           <ReactMarkdown>
-                            {typeof analysis === 'string' 
+                            {typeof analysis === 'string'
                               ? (analysis.split(/điểm yếu|cần cải thiện/i)[0] || "AI đang đánh giá các điểm mạnh của bạn...")
                               : (analysis.strengths?.join("\n\n") || "AI đang đánh giá các điểm mạnh của bạn...")
                             }
@@ -271,9 +248,9 @@ const MyAISkills = () => {
                         >
                           <ReactMarkdown>
                             {typeof analysis === 'string'
-                              ? (analysis.split(/lộ trình|kế hoạch|chiến lược/i).length > 1 
-                                  ? analysis.split(/lộ trình|kế hoạch|chiến lược/i).slice(1).join("\n")
-                                  : "AI đang chuẩn bị lộ trình phù hợp cho bạn...")
+                              ? (analysis.split(/lộ trình|kế hoạch|chiến lược/i).length > 1
+                                ? analysis.split(/lộ trình|kế hoạch|chiến lược/i).slice(1).join("\n")
+                                : "AI đang chuẩn bị lộ trình phù hợp cho bạn...")
                               : (analysis.roadmap ? JSON.stringify(analysis.roadmap, null, 2) : "AI đang chuẩn bị lộ trình phù hợp cho bạn...")
                             }
                           </ReactMarkdown>

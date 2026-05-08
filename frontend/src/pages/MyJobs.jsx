@@ -49,7 +49,8 @@ function MyJobs() {
                     const jobClientId = typeof job.client === 'object' ? job.client?.id : job.client;
                     return String(jobClientId) === String(currentCompany.id);
                 });
-                setMyJobs(clientJobs.reverse());
+                const sortedJobs = clientJobs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+                setMyJobs(sortedJobs);
             }
         } catch (error) {
             console.error("Lỗi khi tải dữ liệu:", error);

@@ -13,7 +13,7 @@ function ClientSidebar({ companyName, handleLogout }) {
         { name: 'Company Profile', icon: 'domain', path: '/company' },
         { name: 'Talent Pool', icon: 'group', path: '#' },
         { name: 'AI Chat', icon: 'smart_toy', path: '/ai-chat' },
-        { name: 'Settings', icon: 'settings', path: '#' },
+        { name: 'Settings', icon: 'settings', path: '/settings' },
     ];
 
     return (

@@ -30,7 +30,7 @@ from interactions.views import ReviewViewSet
 from chat.views import ChatMessageViewSet
 
 from rest_framework_simplejwt.views import TokenRefreshView
-from accounts.views import CustomTokenObtainPairView, RegisterView, GoogleLoginView
+from accounts.views import CustomTokenObtainPairView, RegisterView, GoogleLoginView, ChangePasswordView
 from django.conf import settings
 from django.conf.urls.static import static
 
@@ -49,6 +49,7 @@ router.register(r'saved-jobs', SavedJobViewSet, basename='saved-job')
 # Đăng ký routes cho AI & Notifications
 router.register(r'ai-analysis', AIAnalysisViewSet, basename='ai-analysis')
 router.register(r'notifications', NotificationViewSet, basename='notification')
+router.register(r'chat-history', AIChatHistoryViewSet, basename='chat-history')
 # Đăng ký routes cho Interactions & Chat
 router.register(r'reviews', ReviewViewSet, basename='review')
 router.register(r'messages', ChatMessageViewSet, basename='message')
@@ -74,6 +75,8 @@ urlpatterns = [
     path('api/auth/google/', GoogleLoginView.as_view(), name='auth_google'),
     # Làm mới token (Truyền refresh token vào đây khi access token hết hạn)
     path('api/auth/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    # Đổi mật khẩu
+    path('api/auth/change-password/', ChangePasswordView.as_view(), name='change_password'),
     path('api/payments/', include('payments.urls')),
 ]
 

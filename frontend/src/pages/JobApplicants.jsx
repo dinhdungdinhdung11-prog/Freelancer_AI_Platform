@@ -25,7 +25,7 @@ const JobApplicants = () => {
             ]);
 
             setJob(jobRes.data);
-            
+
             // Filter applications for THIS job
             const allApps = appsRes.data.results || appsRes.data;
             const jobApps = allApps.filter(app => String(app.job) === String(jobId));
@@ -57,7 +57,7 @@ const JobApplicants = () => {
         try {
             await api.post(`applications/${appId}/update_status/`, { status: newStatus });
             // Cập nhật lại state local để UI thay đổi ngay lập tức
-            setApplications(prev => prev.map(app => 
+            setApplications(prev => prev.map(app =>
                 app.id === appId ? { ...app, status: newStatus } : app
             ));
             alert(`Đã ${newStatus === 'Accepted' ? 'chấp nhận' : 'từ chối'} ứng viên thành công!`);
@@ -82,11 +82,11 @@ const JobApplicants = () => {
 
     return (
         <div className="bg-[#f8fafc] min-h-screen font-body text-slate-900 antialiased">
-             {/* TopNavBar */}
-             <nav className="fixed top-0 w-full z-50 flex justify-between items-center px-8 h-16 bg-white/80 backdrop-blur-xl shadow-sm border-b border-slate-200">
+            {/* TopNavBar */}
+            <nav className="fixed top-0 w-full z-50 flex justify-between items-center px-8 h-16 bg-white/80 backdrop-blur-xl shadow-sm border-b border-slate-200">
                 <span className="text-xl font-black tracking-tight text-teal-700">FreelanceAI</span>
                 <div className="flex items-center gap-4">
-                    <button 
+                    <button
                         onClick={() => navigate('/notifications')}
                         className="p-2 text-slate-600 hover:bg-teal-50/50 rounded-full transition-all"
                     >
@@ -104,9 +104,9 @@ const JobApplicants = () => {
                 <div className="mb-10 flex flex-col md:flex-row justify-between items-start md:items-end gap-6 border-b border-slate-200 pb-8">
                     <div>
                         <div className="flex items-center gap-2 text-xs font-black text-teal-600 uppercase tracking-widest mb-2">
-                             <Link to="/my-jobs" className="hover:underline">Quản lý tin đăng</Link> 
-                             <span className="material-symbols-outlined text-sm">chevron_right</span> 
-                             Ứng viên
+                            <Link to="/my-jobs" className="hover:underline">Quản lý tin đăng</Link>
+                            <span className="material-symbols-outlined text-sm">chevron_right</span>
+                            Ứng viên
                         </div>
                         <h1 className="text-3xl font-black text-slate-900 leading-tight">Ứng viên cho: {job?.title}</h1>
                         <p className="text-slate-500 mt-2 font-medium">Tìm thấy {applications.length} ứng viên đã ứng tuyển vào vị trí này.</p>
@@ -124,14 +124,17 @@ const JobApplicants = () => {
                         {applications.map(app => (
                             <div key={app.id} className="bg-white rounded-3xl border border-slate-200 p-8 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all group relative overflow-hidden">
                                 {/* Match Score Badge */}
-                                <div className="absolute top-0 right-0 px-6 py-2 bg-teal-600 text-white rounded-bl-3xl font-black text-sm shadow-md">
+                                <div className={`absolute top-0 right-0 px-6 py-2 rounded-bl-3xl font-black text-sm shadow-md text-white transition-all ${app.matching_score >= 61 ? 'bg-emerald-500 shadow-emerald-500/20' :
+                                        app.matching_score >= 31 ? 'bg-orange-500 shadow-orange-500/20' :
+                                            'bg-rose-500 shadow-rose-500/20'
+                                    }`}>
                                     {Math.round(app.matching_score)}% MATCH
                                 </div>
 
                                 <div className="flex flex-col items-center text-center space-y-4">
-                                    <img 
-                                        src={getAvatarUrl(app.freelancer_info?.avatar)} 
-                                        alt={app.freelancer_info?.full_name} 
+                                    <img
+                                        src={getAvatarUrl(app.freelancer_info?.avatar)}
+                                        alt={app.freelancer_info?.full_name}
                                         className="w-24 h-24 rounded-full object-cover ring-4 ring-teal-50 group-hover:ring-teal-100 transition-all"
                                     />
                                     <div>
@@ -154,13 +157,13 @@ const JobApplicants = () => {
                                     </div>
                                     <div className="w-full pt-6 space-y-3">
                                         <div className="flex gap-3">
-                                            <button 
+                                            <button
                                                 onClick={() => navigate(`/applicant-profile/${app.freelancer_info?.id}`)}
                                                 className="flex-1 py-3 bg-slate-900 text-white rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-slate-800 transition-colors shadow-lg"
                                             >
                                                 <span className="material-symbols-outlined text-sm">visibility</span> Hồ sơ
                                             </button>
-                                            <button 
+                                            <button
                                                 onClick={() => navigate(`/chat?user_id=${app.freelancer_info?.user}`)}
                                                 className="flex items-center justify-center w-12 h-12 bg-teal-50 text-teal-700 rounded-xl hover:bg-teal-100 transition-colors"
                                                 title="Gửi tin nhắn"
@@ -173,13 +176,13 @@ const JobApplicants = () => {
                                         <div className="flex gap-2">
                                             {app.status === 'Pending' ? (
                                                 <>
-                                                    <button 
+                                                    <button
                                                         onClick={() => handleStatusUpdate(app.id, 'Accepted')}
                                                         className="flex-1 py-2.5 bg-emerald-500 text-white rounded-xl font-bold text-xs uppercase tracking-wider hover:bg-emerald-600 transition-colors shadow-sm"
                                                     >
                                                         Chấp nhận
                                                     </button>
-                                                    <button 
+                                                    <button
                                                         onClick={() => handleStatusUpdate(app.id, 'Rejected')}
                                                         className="flex-1 py-2.5 bg-rose-500 text-white rounded-xl font-bold text-xs uppercase tracking-wider hover:bg-rose-600 transition-colors shadow-sm"
                                                     >
@@ -187,9 +190,8 @@ const JobApplicants = () => {
                                                     </button>
                                                 </>
                                             ) : (
-                                                <div className={`w-full py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider text-center border ${
-                                                    app.status === 'Accepted' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-rose-50 text-rose-600 border-rose-100'
-                                                }`}>
+                                                <div className={`w-full py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider text-center border ${app.status === 'Accepted' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-rose-50 text-rose-600 border-rose-100'
+                                                    }`}>
                                                     {app.status === 'Accepted' ? 'Đã chấp nhận' : 'Đã từ chối'}
                                                 </div>
                                             )}

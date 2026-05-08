@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api';
 import ClientSidebar from '../components/ClientSidebar';
+import FreelancerSidebar from '../components/FreelancerSidebar';
+import FreelancerTopNav from '../components/FreelancerTopNav';
 
 function Notifications() {
     const navigate = useNavigate();
@@ -9,7 +11,7 @@ function Notifications() {
 
     const [company, setCompany] = useState(null);
     const [freelancer, setFreelancer] = useState(null);
-    const [notifications, setNotifications] = useState([]); 
+    const [notifications, setNotifications] = useState([]);
     const [loading, setLoading] = useState(true);
     const role = sessionStorage.getItem('user_role');
 
@@ -108,7 +110,7 @@ function Notifications() {
             {/* TopNavBar Đồng bộ */}
             <nav className="fixed top-0 w-full z-50 flex justify-between items-center px-8 h-16 bg-white/80 backdrop-blur-xl shadow-sm border-b border-outline-variant/20">
                 <div className="flex items-center gap-8">
-                    <span 
+                    <span
                         onClick={() => navigate(role === 'client' ? '/client' : '/freelancer')}
                         className="text-xl font-black tracking-tight text-teal-700 cursor-pointer"
                     >
@@ -127,25 +129,29 @@ function Notifications() {
                         )}
                     </button>
                     <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-primary-container/20 bg-slate-100">
-                        <img 
-                            alt="Profile" 
-                            className="w-full h-full object-cover" 
-                            src={(role === 'client' ? company?.logo : freelancer?.avatar) || "https://lh3.googleusercontent.com/a/default-user"} 
+                        <img
+                            alt="Profile"
+                            className="w-full h-full object-cover"
+                            src={(role === 'client' ? company?.logo : freelancer?.avatar) || "https://lh3.googleusercontent.com/a/default-user"}
                         />
                     </div>
                 </div>
             </nav>
 
-            {role === 'client' && <ClientSidebar companyName={company?.company_name} handleLogout={handleLogout} />}
-            
-            <main className={`${role === 'client' ? 'md:ml-64' : ''} pt-24 pb-20 px-6 md:px-10 max-w-7xl mx-auto flex flex-col lg:flex-row gap-10`}>
+            {role === 'client' ? (
+                <ClientSidebar companyName={company?.company_name} handleLogout={handleLogout} />
+            ) : (
+                <FreelancerSidebar profile={freelancer} username={sessionStorage.getItem('username')} handleLogout={handleLogout} />
+            )}
+
+            <main className="md:pl-64 pt-24 pb-20 px-6 md:px-10 max-w-7xl mx-auto flex flex-col lg:flex-row gap-10">
                 {/* Left Column: Notifications */}
                 <div className="flex-1">
                     <div className="mb-10">
                         <div className="flex items-center justify-between mb-8">
                             <div className="flex items-center gap-4">
                                 {role !== 'client' && (
-                                    <button 
+                                    <button
                                         onClick={() => navigate('/freelancer')}
                                         className="p-2 hover:bg-slate-100 rounded-full transition-colors"
                                     >

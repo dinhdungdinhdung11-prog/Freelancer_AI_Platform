@@ -66,7 +66,7 @@ function FreelancerDashboard() {
             setApplications(appsRes.data.results || appsRes.data || []);
             setNotifications(notifRes.data.results || notifRes.data || []);
             setCompanies(companiesRes.data.results || companiesRes.data || []);
-            
+
             if (walletRes && walletRes.data) {
                 setWallet(walletRes.data);
             }

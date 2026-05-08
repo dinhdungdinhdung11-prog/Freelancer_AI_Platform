@@ -1,4 +1,5 @@
 from rest_framework import viewsets
+from .models import AIAnalysis
 from .serializers import AIAnalysisSerializer
 from .services import get_ai_chat_response
 from rest_framework.views import APIView
@@ -37,6 +38,7 @@ class AnalyzeCVView(APIView):
 
     # Hàm thực hiện post
     def post(self, request):
+        from accounts.models import FreelancerProfile
         import os
         from django.conf import settings
         from .services import analyze_cv_strengths_weaknesses

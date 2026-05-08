@@ -7,7 +7,7 @@ import api from '../api';
 function ClientDashboard() {
     const [company, setCompany] = useState(null);
     const [jobs, setJobs] = useState([]);
-    const [freelancers, setFreelancers] = useState([]); 
+    const [freelancers, setFreelancers] = useState([]);
     const [applications, setApplications] = useState([]); // THÊM STATE
     const [loading, setLoading] = useState(true);
 
@@ -57,6 +57,8 @@ function ClientDashboard() {
                     });
 
                     setJobs(clientJobs); // Đã lọc xong, chỉ còn Job của mình
+                    const sortedJobs = clientJobs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+                    setJobs(sortedJobs); // Đã lọc và sắp xếp mới nhất lên đầu
                 } else {
                     // Nếu chưa có Profile công ty -> Chắc chắn chưa có Job nào
                     setJobs([]);
@@ -150,7 +152,7 @@ function ClientDashboard() {
                         <section className="mt-4 bg-surface-container-low p-6 rounded-lg">
                             <h3 className="text-sm font-bold uppercase tracking-tighter mb-4 text-on-surface-variant">Quick Actions</h3>
                             <div className="flex flex-col gap-3">
-                                <button 
+                                <button
                                     onClick={() => navigate('/post-job')}
                                     className="flex items-center gap-3 p-4 bg-gradient-to-r from-primary to-primary-container text-white rounded-full font-semibold shadow-md active:scale-95 transition-all"
                                 >
@@ -166,92 +168,92 @@ function ClientDashboard() {
                         </section>
                     </div>
 
-                        {/* Center Column: Active Postings & Pending Reviews */}
-                        <div className="col-span-12 lg:col-span-6 space-y-12">
-                            <section>
-                                <div className="flex items-center justify-between mb-8">
-                                    <h2 className="text-2xl font-black text-on-surface">Your Active Job Postings</h2>
-                                    <a className="text-primary font-bold text-sm flex items-center gap-1 hover:underline" href="#">
-                                        View All <span className="material-symbols-outlined text-sm">arrow_forward</span>
-                                    </a>
-                                </div>
-                                <div className="grid grid-cols-1 gap-6">
-                                    {jobs.length > 0 ? jobs.slice(0, 3).map((job) => (
-                                        <div key={job.id} className="bg-surface-container-lowest p-8 rounded-lg shadow-sm hover:shadow-md transition-shadow group">
-                                            <div className="flex justify-between items-start mb-4">
-                                                <div>
-                                                    <h3 className="text-xl font-bold group-hover:text-primary transition-colors">{job.title}</h3>
-                                                    <div className="flex gap-2 mt-2">
-                                                        <span className="bg-primary/10 text-primary px-3 py-1 rounded-full text-xs font-bold uppercase tracking-tight">Active</span>
-                                                        <span className="bg-surface-container-high text-on-surface-variant px-3 py-1 rounded-full text-xs font-medium">{job.category || 'IT'}</span>
-                                                    </div>
-                                                </div>
-                                                <div className="bg-primary/5 p-3 rounded-xl text-center min-w-[80px]">
-                                                    <p className="text-[10px] font-bold text-primary uppercase">Avg Match</p>
-                                                    <p className="text-xl font-black text-primary">85%</p>
+                    {/* Center Column: Active Postings & Pending Reviews */}
+                    <div className="col-span-12 lg:col-span-6 space-y-12">
+                        <section>
+                            <div className="flex items-center justify-between mb-8">
+                                <h2 className="text-2xl font-black text-on-surface">Your Active Job Postings</h2>
+                                <a className="text-primary font-bold text-sm flex items-center gap-1 hover:underline" href="#">
+                                    View All <span className="material-symbols-outlined text-sm">arrow_forward</span>
+                                </a>
+                            </div>
+                            <div className="grid grid-cols-1 gap-6">
+                                {jobs.length > 0 ? jobs.slice(0, 3).map((job) => (
+                                    <div key={job.id} className="bg-surface-container-lowest p-8 rounded-lg shadow-sm hover:shadow-md transition-shadow group">
+                                        <div className="flex justify-between items-start mb-4">
+                                            <div>
+                                                <h3 className="text-xl font-bold group-hover:text-primary transition-colors">{job.title}</h3>
+                                                <div className="flex gap-2 mt-2">
+                                                    <span className="bg-primary/10 text-primary px-3 py-1 rounded-full text-xs font-bold uppercase tracking-tight">Active</span>
+                                                    <span className="bg-surface-container-high text-on-surface-variant px-3 py-1 rounded-full text-xs font-medium">{job.category || 'IT'}</span>
                                                 </div>
                                             </div>
-                                            <div className="grid grid-cols-3 gap-4 border-t border-surface-container-low pt-6">
-                                                <div>
-                                                    <p className="text-xs text-on-surface-variant font-medium">Budget</p>
-                                                    <p className="text-base font-bold text-on-surface">{Number(job.budget).toLocaleString('vi-VN')} VNĐ</p>
-                                                </div>
-                                                <div>
-                                                    <p className="text-xs text-on-surface-variant font-medium">Apps count</p>
-                                                    <p className="text-base font-bold text-on-surface">{job.application_count || 0} Applicants</p>
-                                                </div>
-                                                <div>
-                                                    <p className="text-xs text-on-surface-variant font-medium">Posted</p>
-                                                    <p className="text-base font-bold text-on-surface">{new Date(job.created_at || Date.now()).toLocaleDateString('vi-VN')}</p>
-                                                </div>
+                                            <div className="bg-primary/5 p-3 rounded-xl text-center min-w-[80px]">
+                                                <p className="text-[10px] font-bold text-primary uppercase">Avg Match</p>
+                                                <p className="text-xl font-black text-primary">85%</p>
                                             </div>
                                         </div>
-                                    )) : (
-                                        <div className="bg-white p-10 rounded-lg border-2 border-dashed border-slate-200 text-center text-slate-400">
-                                            Chưa có tin tuyển dụng nào.
+                                        <div className="grid grid-cols-3 gap-4 border-t border-surface-container-low pt-6">
+                                            <div>
+                                                <p className="text-xs text-on-surface-variant font-medium">Budget</p>
+                                                <p className="text-base font-bold text-on-surface">{Number(job.budget).toLocaleString('vi-VN')} VNĐ</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-xs text-on-surface-variant font-medium">Apps count</p>
+                                                <p className="text-base font-bold text-on-surface">{job.application_count || 0} Applicants</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-xs text-on-surface-variant font-medium">Posted</p>
+                                                <p className="text-base font-bold text-on-surface">{new Date(job.created_at || Date.now()).toLocaleDateString('vi-VN')}</p>
+                                            </div>
                                         </div>
-                                    )}
-                                </div>
-                            </section>
+                                    </div>
+                                )) : (
+                                    <div className="bg-white p-10 rounded-lg border-2 border-dashed border-slate-200 text-center text-slate-400">
+                                        Chưa có tin tuyển dụng nào.
+                                    </div>
+                                )}
+                            </div>
+                        </section>
 
-                            {/* PROJECTS TO REVIEW SECTION */}
-                            <section>
-                                <h2 className="text-2xl font-black text-on-surface mb-6 flex items-center gap-2">
-                                    <span className="material-symbols-outlined text-amber-500">star</span>
-                                    Đánh giá Freelancer
-                                </h2>
-                                <div className="space-y-4">
-                                    {applications.filter(app => app.status === 'Accepted' && jobs.some(j => j.id === app.job)).length > 0 ? (
-                                        applications.filter(app => app.status === 'Accepted' && jobs.some(j => j.id === app.job)).map(app => {
-                                            const jobObj = jobs.find(j => j.id === app.job);
-                                            return (
-                                                <div key={app.id} className="bg-white p-6 rounded-2xl border border-slate-100 flex items-center justify-between shadow-sm">
-                                                    <div className="flex items-center gap-4">
-                                                        <img src={app.freelancer_info?.avatar || "https://lh3.googleusercontent.com/a/default-user"} className="w-12 h-12 rounded-full object-cover" />
-                                                        <div>
-                                                            <h4 className="font-bold text-slate-800">{app.freelancer_info?.full_name}</h4>
-                                                            <p className="text-xs text-slate-500">Dự án: {jobObj?.title}</p>
-                                                        </div>
+                        {/* PROJECTS TO REVIEW SECTION */}
+                        <section>
+                            <h2 className="text-2xl font-black text-on-surface mb-6 flex items-center gap-2">
+                                <span className="material-symbols-outlined text-amber-500">star</span>
+                                Đánh giá Freelancer
+                            </h2>
+                            <div className="space-y-4">
+                                {applications.filter(app => app.status === 'Accepted' && jobs.some(j => j.id === app.job)).length > 0 ? (
+                                    applications.filter(app => app.status === 'Accepted' && jobs.some(j => j.id === app.job)).map(app => {
+                                        const jobObj = jobs.find(j => j.id === app.job);
+                                        return (
+                                            <div key={app.id} className="bg-white p-6 rounded-2xl border border-slate-100 flex items-center justify-between shadow-sm">
+                                                <div className="flex items-center gap-4">
+                                                    <img src={app.freelancer_info?.avatar || "https://lh3.googleusercontent.com/a/default-user"} className="w-12 h-12 rounded-full object-cover" />
+                                                    <div>
+                                                        <h4 className="font-bold text-slate-800">{app.freelancer_info?.full_name}</h4>
+                                                        <p className="text-xs text-slate-500">Dự án: {jobObj?.title}</p>
                                                     </div>
-                                                    <button 
-                                                        onClick={() => setReviewModal({
-                                                            isOpen: true,
-                                                            job: jobObj,
-                                                            revieweeId: app.freelancer_info?.user,
-                                                            revieweeName: app.freelancer_info?.full_name
-                                                        })}
-                                                        className="px-6 py-2 bg-amber-100 text-amber-700 font-bold rounded-full text-xs hover:bg-amber-200 transition-all"
-                                                    >
-                                                        Đánh giá ngay
-                                                    </button>
                                                 </div>
-                                            );
-                                        })
-                                    ) : (
-                                        <p className="text-sm text-slate-400 italic">Chưa có dự án nào cần đánh giá.</p>
-                                    )}
-                                </div>
-                            </section>
+                                                <button
+                                                    onClick={() => setReviewModal({
+                                                        isOpen: true,
+                                                        job: jobObj,
+                                                        revieweeId: app.freelancer_info?.user,
+                                                        revieweeName: app.freelancer_info?.full_name
+                                                    })}
+                                                    className="px-6 py-2 bg-amber-100 text-amber-700 font-bold rounded-full text-xs hover:bg-amber-200 transition-all"
+                                                >
+                                                    Đánh giá ngay
+                                                </button>
+                                            </div>
+                                        );
+                                    })
+                                ) : (
+                                    <p className="text-sm text-slate-400 italic">Chưa có dự án nào cần đánh giá.</p>
+                                )}
+                            </div>
+                        </section>
 
                         {/* Recent Activity Feed */}
                         <section className="mt-12">
@@ -293,7 +295,10 @@ function ClientDashboard() {
                                                                 className="w-12 h-12 object-cover rounded-full ring-2 ring-primary-container ring-offset-2"
                                                                 src={fl.avatar || `https://ui-avatars.com/api/?name=${fl.full_name || 'F'}&background=68fadd&color=00201a`}
                                                             />
-                                                            <div className="bg-primary/10 text-primary text-xs font-black px-2 py-1 rounded">
+                                                            <div className={`text-white text-[10px] font-black px-2 py-1 rounded shadow-sm transition-all ${mockMatchScore >= 61 ? 'bg-emerald-500 shadow-emerald-500/10' :
+                                                                    mockMatchScore >= 31 ? 'bg-orange-500 shadow-orange-500/10' :
+                                                                        'bg-rose-500 shadow-rose-500/10'
+                                                                }`}>
                                                                 {mockMatchScore}% MATCH
                                                             </div>
                                                         </div>
@@ -366,7 +371,7 @@ function ClientDashboard() {
                 <span className="material-symbols-outlined">add</span>
             </button>
             {/* Review Modal */}
-            <ReviewModal 
+            <ReviewModal
                 isOpen={reviewModal.isOpen}
                 onClose={() => setReviewModal({ ...reviewModal, isOpen: false })}
                 job={reviewModal.job}

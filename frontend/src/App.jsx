@@ -17,14 +17,16 @@ import JobApplicants from './pages/JobApplicants';
 import PublicFreelancerProfile from './pages/PublicFreelancerProfile';
 import Chat from './pages/Chat';
 import WalletPage from './pages/WalletPage';
-import Learning from './pages/Learning';
 import './App.css';
 import MyAISkills from './pages/MyAISkills';
+import Settings from './pages/Settings';
+import Applications from './pages/Applications';
+
 
 // 🛡️ BẢO VỆ ROUTE (Đã được vá lỗi chống lặp vô hạn)
 const ProtectedRoute = ({ children, allowedRole }) => {
-  const token = sessionStorage.getItem('access_token');
-  const role = sessionStorage.getItem('user_role');
+  const token = sessionStorage.getItem('access_token') || localStorage.getItem('access_token');
+  const role = sessionStorage.getItem('user_role') || localStorage.getItem('user_role');
 
   if (!token) {
     return <Navigate to="/login" replace />;
@@ -68,12 +70,17 @@ function App() {
             <FindJobs />
           </ProtectedRoute>
         } />
+        <Route path="/applications" element={
+          <ProtectedRoute allowedRole="freelancer">
+            <Applications />
+          </ProtectedRoute>
+        } />
         <Route path="/jobs/:id" element={
           <ProtectedRoute allowedRole="freelancer">
             <JobDetail />
           </ProtectedRoute>
         } />
-        
+
         <Route path="/my-ai-skills" element={
           <ProtectedRoute allowedRole="freelancer">
             <MyAISkills />
@@ -138,11 +145,16 @@ function App() {
             <Learning />
           </ProtectedRoute>
         } />
-        <Route path="/public-profile/:id" element={<PublicCompanyProfile />} />
+        <Route path="/settings" element={
+              <ProtectedRoute>
+                <Settings />
+              </ProtectedRoute>
+            } />
+            <Route path="/public-profile/:id" element={<PublicCompanyProfile />} />
 
-        {/* Đường dẫn linh tinh (404) đẩy về trang chủ */}
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+            {/* Đường dẫn linh tinh (404) đẩy về trang chủ */}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
     </BrowserRouter>
   );
 }

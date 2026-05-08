@@ -20,16 +20,16 @@ const LandingPage = () => {
                     axios.get('jobs/'),
                     axios.get('freelancers/')
                 ]);
-                
+
                 let fetchedCompanies = companiesRes.data.results || companiesRes.data;
                 if (!fetchedCompanies || fetchedCompanies.length === 0) {
                     fetchedCompanies = [
-                        { id: 'm1', company_name: 'VNG Corporation', logo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBBBs8b6M6l7yAXpwKxMssj0CTFRBrBXn1jWXTe8aEPeE8m8zAkwFoSQsA70B1oGsqrb2Yh-jPK2uoIYzZBit6EUUKq8K4HyI6bWLr6kz4DrU3md8WQLe_O5YtvDHsv8k0Q856NWhk45edC6nX05gBXvL8nvINKis_A3N4cbbXQCi6U_OiN_T954Roc4ByqIq-XbRDmW5MnNB-H76cg2NYe8YSuh0MrwPxbxw4X-MsYB21-2J_UFM5svH8VNsc5WSnEVY3GGlQsWAkq', industries: ['Game', 'Social', 'Tech'], address: 'Ho Chi Minh', jobs: {length: 12} },
-                        { id: 'm2', company_name: 'FPT Software', logo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuB7FHYE7z49mG4jqf60Fr5cCCYX--536tI2yFI_EMDExbH7v_wK2YVwFKEMjQo4DvIirJC_-B3PVD8Js3G_Hes_0swQY16tQdJWTq4E7df59akCwT48ik5Gn9aivZfNKMVyjF_XF-U3F5_xiZimPMI-YFXRrVo5m5FN9bybbfY7M8t0gT7e6PTk9KFdWSpn0JbbNgoRKZJ17zdGtXxsU9MQNQOop4ZaAt5tMT_LiJx1THRUcfEjlNGJDhDmXWqc0KRo9B1mx3-1DBsJ', industries: ['Cloud', 'AI', 'Outsourcing'], address: 'Ho Chi Minh', jobs: {length: 45} },
-                        { id: 'm3', company_name: 'Axon Enterprise', logo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuB4vLSC8sATMVZgyildOmY-V-eBurzmaxAogRAyREnTcTpwPT2JiIrrBteIgicGM7G8cDq12SEZYucwq4loxcGZ9JS4JlosbORONUlAjFAbm3c6jrH9b3E3P3Y7M90d3LmXRgvlo-XZUMh7GsTj7kIS7HXAIDQqmBdI3Zg5QyUDVbYyHbiFXooU_GX7Je2b0jhu-XChn0Ssgueuhwxi81Ip0Dl3lQNZSkqtzm-A1SUslTV7tHF8N69stD7BuV9yfDVPik5aM6-uAf2E', industries: ['Security', 'Hardware', 'IoT'], address: 'Ho Chi Minh', jobs: {length: 8} }
+                        { id: 'm1', company_name: 'VNG Corporation', logo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBBBs8b6M6l7yAXpwKxMssj0CTFRBrBXn1jWXTe8aEPeE8m8zAkwFoSQsA70B1oGsqrb2Yh-jPK2uoIYzZBit6EUUKq8K4HyI6bWLr6kz4DrU3md8WQLe_O5YtvDHsv8k0Q856NWhk45edC6nX05gBXvL8nvINKis_A3N4cbbXQCi6U_OiN_T954Roc4ByqIq-XbRDmW5MnNB-H76cg2NYe8YSuh0MrwPxbxw4X-MsYB21-2J_UFM5svH8VNsc5WSnEVY3GGlQsWAkq', industries: ['Game', 'Social', 'Tech'], address: 'Ho Chi Minh', jobs: { length: 12 } },
+                        { id: 'm2', company_name: 'FPT Software', logo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuB7FHYE7z49mG4jqf60Fr5cCCYX--536tI2yFI_EMDExbH7v_wK2YVwFKEMjQo4DvIirJC_-B3PVD8Js3G_Hes_0swQY16tQdJWTq4E7df59akCwT48ik5Gn9aivZfNKMVyjF_XF-U3F5_xiZimPMI-YFXRrVo5m5FN9bybbfY7M8t0gT7e6PTk9KFdWSpn0JbbNgoRKZJ17zdGtXxsU9MQNQOop4ZaAt5tMT_LiJx1THRUcfEjlNGJDhDmXWqc0KRo9B1mx3-1DBsJ', industries: ['Cloud', 'AI', 'Outsourcing'], address: 'Ho Chi Minh', jobs: { length: 45 } },
+                        { id: 'm3', company_name: 'Axon Enterprise', logo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuB4vLSC8sATMVZgyildOmY-V-eBurzmaxAogRAyREnTcTpwPT2JiIrrBteIgicGM7G8cDq12SEZYucwq4loxcGZ9JS4JlosbORONUlAjFAbm3c6jrH9b3E3P3Y7M90d3LmXRgvlo-XZUMh7GsTj7kIS7HXAIDQqmBdI3Zg5QyUDVbYyHbiFXooU_GX7Je2b0jhu-XChn0Ssgueuhwxi81Ip0Dl3lQNZSkqtzm-A1SUslTV7tHF8N69stD7BuV9yfDVPik5aM6-uAf2E', industries: ['Security', 'Hardware', 'IoT'], address: 'Ho Chi Minh', jobs: { length: 8 } }
                     ];
                 }
-                
+
                 const companiesWithJobs = fetchedCompanies
                     .filter(c => (c.jobs?.length || 0) > 0)
                     .sort((a, b) => (a.jobs?.length || 0) - (b.jobs?.length || 0));
@@ -42,7 +42,7 @@ const LandingPage = () => {
 
                 const counts = {};
                 skillsToTrack.forEach(skill => {
-                    counts[skill] = allJobs.filter(job => 
+                    counts[skill] = allJobs.filter(job =>
                         (job.title + job.description + (job.skills || []).join(' ')).toLowerCase().includes(skill.toLowerCase())
                     ).length;
                 });
@@ -62,9 +62,9 @@ const LandingPage = () => {
                 console.error("Lỗi lấy dữ liệu:", error);
                 // Fallback data in case of error
                 setCompanies([
-                    { id: 'm3', company_name: 'Axon Enterprise', logo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuB4vLSC8sATMVZgyildOmY-V-eBurzmaxAogRAyREnTcTpwPT2JiIrrBteIgicGM7G8cDq12SEZYucwq4loxcGZ9JS4JlosbORONUlAjFAbm3c6jrH9b3E3P3Y7M90d3LmXRgvlo-XZUMh7GsTj7kIS7HXAIDQqmBdI3Zg5QyUDVbYyHbiFXooU_GX7Je2b0jhu-XChn0Ssgueuhwxi81Ip0Dl3lQNZSkqtzm-A1SUslTV7tHF8N69stD7BuV9yfDVPik5aM6-uAf2E', industries: ['Security', 'Hardware', 'IoT'], address: 'Ho Chi Minh', jobs: {length: 8} },
-                    { id: 'm1', company_name: 'VNG Corporation', logo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBBBs8b6M6l7yAXpwKxMssj0CTFRBrBXn1jWXTe8aEPeE8m8zAkwFoSQsA70B1oGsqrb2Yh-jPK2uoIYzZBit6EUUKq8K4HyI6bWLr6kz4DrU3md8WQLe_O5YtvDHsv8k0Q856NWhk45edC6nX05gBXvL8nvINKis_A3N4cbbXQCi6U_OiN_T954Roc4ByqIq-XbRDmW5MnNB-H76cg2NYe8YSuh0MrwPxbxw4X-MsYB21-2J_UFM5svH8VNsc5WSnEVY3GGlQsWAkq', industries: ['Game', 'Social', 'Tech'], address: 'Ho Chi Minh', jobs: {length: 12} },
-                    { id: 'm2', company_name: 'FPT Software', logo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuB7FHYE7z49mG4jqf60Fr5cCCYX--536tI2yFI_EMDExbH7v_wK2YVwFKEMjQo4DvIirJC_-B3PVD8Js3G_Hes_0swQY16tQdJWTq4E7df59akCwT48ik5Gn9aivZfNKMVyjF_XF-U3F5_xiZimPMI-YFXRrVo5m5FN9bybbfY7M8t0gT7e6PTk9KFdWSpn0JbbNgoRKZJ17zdGtXxsU9MQNQOop4ZaAt5tMT_LiJx1THRUcfEjlNGJDhDmXWqc0KRo9B1mx3-1DBsJ', industries: ['Cloud', 'AI', 'Outsourcing'], address: 'Ho Chi Minh', jobs: {length: 45} }
+                    { id: 'm3', company_name: 'Axon Enterprise', logo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuB4vLSC8sATMVZgyildOmY-V-eBurzmaxAogRAyREnTcTpwPT2JiIrrBteIgicGM7G8cDq12SEZYucwq4loxcGZ9JS4JlosbORONUlAjFAbm3c6jrH9b3E3P3Y7M90d3LmXRgvlo-XZUMh7GsTj7kIS7HXAIDQqmBdI3Zg5QyUDVbYyHbiFXooU_GX7Je2b0jhu-XChn0Ssgueuhwxi81Ip0Dl3lQNZSkqtzm-A1SUslTV7tHF8N69stD7BuV9yfDVPik5aM6-uAf2E', industries: ['Security', 'Hardware', 'IoT'], address: 'Ho Chi Minh', jobs: { length: 8 } },
+                    { id: 'm1', company_name: 'VNG Corporation', logo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBBBs8b6M6l7yAXpwKxMssj0CTFRBrBXn1jWXTe8aEPeE8m8zAkwFoSQsA70B1oGsqrb2Yh-jPK2uoIYzZBit6EUUKq8K4HyI6bWLr6kz4DrU3md8WQLe_O5YtvDHsv8k0Q856NWhk45edC6nX05gBXvL8nvINKis_A3N4cbbXQCi6U_OiN_T954Roc4ByqIq-XbRDmW5MnNB-H76cg2NYe8YSuh0MrwPxbxw4X-MsYB21-2J_UFM5svH8VNsc5WSnEVY3GGlQsWAkq', industries: ['Game', 'Social', 'Tech'], address: 'Ho Chi Minh', jobs: { length: 12 } },
+                    { id: 'm2', company_name: 'FPT Software', logo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuB7FHYE7z49mG4jqf60Fr5cCCYX--536tI2yFI_EMDExbH7v_wK2YVwFKEMjQo4DvIirJC_-B3PVD8Js3G_Hes_0swQY16tQdJWTq4E7df59akCwT48ik5Gn9aivZfNKMVyjF_XF-U3F5_xiZimPMI-YFXRrVo5m5FN9bybbfY7M8t0gT7e6PTk9KFdWSpn0JbbNgoRKZJ17zdGtXxsU9MQNQOop4ZaAt5tMT_LiJx1THRUcfEjlNGJDhDmXWqc0KRo9B1mx3-1DBsJ', industries: ['Cloud', 'AI', 'Outsourcing'], address: 'Ho Chi Minh', jobs: { length: 45 } }
                 ]);
             } finally {
                 setLoading(false);
@@ -164,7 +164,7 @@ const LandingPage = () => {
             <section className="pt-48 pb-32 bg-slate-900 relative overflow-hidden">
                 <div className="max-w-7xl mx-auto px-10 text-center relative z-10">
                     <h1 className="text-4xl md:text-6xl lg:text-7xl font-black text-white mb-12 tracking-tight leading-tight">
-                        Tìm việc Freelance IT tốt nhất <br className="hidden md:block"/> với AI Matching
+                        Tìm việc Freelance IT tốt nhất <br className="hidden md:block" /> với AI Matching
                     </h1>
                 </div>
                 {/* Decorative Element */}

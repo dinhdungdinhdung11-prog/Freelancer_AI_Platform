@@ -8,7 +8,7 @@ function FreelancerSidebar({ profile, username, handleLogout }) {
         { name: 'Dashboard', icon: 'dashboard', path: '/freelancer' },
         { name: 'My AI Skills', icon: 'psychology', path: '/my-ai-skills' },
         { name: 'Find Jobs', icon: 'search', path: '/find-jobs' },
-        { name: 'Applications', icon: 'description', path: '#' },
+        { name: 'Applications', icon: 'description', path: '/applications' },
         { name: 'Messages', icon: 'chat', path: '/chat' },
         { name: 'Learning', icon: 'school', path: '/learning' },
         { name: 'AI Chat', icon: 'smart_toy', path: '/ai-chat' },
@@ -28,7 +28,7 @@ function FreelancerSidebar({ profile, username, handleLogout }) {
                     </div>
                 </div>
             </div>
-            
+
             <nav className="flex-1 space-y-1">
                 {menuItems.map((item) => {
                     const isActive = location.pathname === item.path;
@@ -36,11 +36,10 @@ function FreelancerSidebar({ profile, username, handleLogout }) {
                         <Link
                             key={item.name}
                             to={item.path}
-                            className={`flex items-center gap-3 px-6 py-3 transition-all duration-300 ease-in-out ${
-                                isActive 
-                                ? 'text-teal-700 bg-teal-50 border-r-4 border-teal-500' 
-                                : 'text-slate-500 hover:bg-slate-200/50'
-                            }`}
+                            className={`flex items-center gap-3 px-6 py-3 transition-all duration-300 ease-in-out ${isActive
+                                    ? 'text-teal-700 bg-teal-50 border-r-4 border-teal-500'
+                                    : 'text-slate-500 hover:bg-slate-200/50'
+                                }`}
                         >
                             <span className="material-symbols-outlined">{item.icon}</span>
                             <span className="text-sm font-semibold">{item.name}</span>
@@ -50,10 +49,10 @@ function FreelancerSidebar({ profile, username, handleLogout }) {
             </nav>
 
             <div className="px-6 mt-auto pt-6 border-t border-outline-variant/10 space-y-1">
-                <a className="flex items-center gap-3 px-4 py-3 text-slate-500 hover:bg-slate-200/50 rounded-lg" href="#">
+                <Link to="/settings" className="flex items-center gap-3 px-4 py-3 text-slate-500 hover:bg-slate-200/50 rounded-lg">
                     <span className="material-symbols-outlined">settings</span>
                     <span className="text-sm font-semibold">Settings</span>
-                </a>
+                </Link>
                 <a
                     href="#"
                     onClick={handleLogout}

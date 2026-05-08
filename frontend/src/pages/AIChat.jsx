@@ -4,6 +4,7 @@ import ReactMarkdown from 'react-markdown';
 import api from '../api';
 import ClientSidebar from '../components/ClientSidebar';
 import FreelancerSidebar from '../components/FreelancerSidebar';
+import FreelancerTopNav from '../components/FreelancerTopNav';
 
 function AIChat() {
     const navigate = useNavigate();
@@ -18,13 +19,15 @@ function AIChat() {
     // STATE QUẢN LÝ CHAT
     const [inputValue, setInputValue] = useState("");
     const [isTyping, setIsTyping] = useState(false);
-    const [messages, setMessages] = useState([
-        {
-            id: 1,
-            sender: 'ai',
-            text: 'Xin chào! Tôi là AI Assistant của FreelanceAI. Tôi có thể giúp bạn tối ưu JD (Mô tả công việc), phân tích thị trường lương, hoặc đánh giá ứng viên. Bạn muốn bắt đầu từ đâu?'
-        }
-    ]);
+    const [messages, setMessages] = useState([]);
+    const [chatHistoryList, setChatHistoryList] = useState([]);
+    const [selectedHistoryId, setSelectedHistoryId] = useState(null);
+
+    const welcomeMessage = {
+        id: 'welcome',
+        sender: 'ai',
+        text: 'Xin chào! Tôi là AI Assistant của FreelanceAI. Tôi có thể giúp bạn tối ưu JD, phân tích thị trường lương, hoặc đánh giá ứng viên. Bạn muốn bắt đầu từ đâu?'
+    };
 
     // Cuộn xuống cuối mỗi khi có tin nhắn mới
     const scrollToBottom = () => {
@@ -70,47 +73,50 @@ function AIChat() {
         else setLoading(false);
     }, [userId, role]);
 
-    // HÀM TẢI LỊCH SỬ CHAT TỪ DJANGO
+    // HÀM TẢI DANH SÁCH LỊCH SỬ ĐỂ HIỂN THỊ Ở SIDEBAR
+    const fetchChatHistoryList = async () => {
+        try {
+            const response = await api.get('chat-history/');
+            const historyData = response.data.results || response.data;
+            setChatHistoryList(historyData);
+        } catch (error) {
+            console.error("Lỗi khi tải danh sách lịch sử:", error);
+        }
+    };
+
     useEffect(() => {
-        const fetchChatHistory = async () => {
-            try {
-                // Gọi API lấy lịch sử chat
-                const response = await api.get('chat-history/');
-                const historyData = response.data.results || response.data;
-
-                // Mặc định Backend đang xếp tin mới nhất lên đầu (-timestamp)
-                // Đảo ngược mảng lại để tin cũ ở trên, tin mới ở dưới cùng
-                const sortedHistory = historyData.reverse();
-
-                // Biến đổi dữ liệu Backend thành định dạng mảng messages của React
-                const formattedMessages = [];
-                sortedHistory.forEach(item => {
-                    formattedMessages.push({
-                        id: `user-${item.id}`,
-                        sender: 'user',
-                        text: item.user_message
-                    });
-                    formattedMessages.push({
-                        id: `ai-${item.id}`,
-                        sender: 'ai',
-                        text: item.ai_response
-                    });
-                });
-
-                // Nếu có lịch sử, chèn nó vào ngay sau câu chào mặc định của AI
-                if (formattedMessages.length > 0) {
-                    setMessages(prev => [
-                        prev[0], // Giữ lại câu "Xin chào! Tôi là AI..." ở trên cùng
-                        ...formattedMessages
-                    ]);
-                }
-            } catch (error) {
-                console.error("Lỗi khi tải lịch sử chat:", error);
-            }
-        };
-
-        if (userId) fetchChatHistory();
+        if (userId) fetchChatHistoryList();
     }, [userId]);
+
+    // HÀM CHỌN MỘT TIN NHẮN CŨ ĐỂ XEM
+    const handleSelectHistory = (historyItem) => {
+        setSelectedHistoryId(historyItem.id);
+        const userMsgId = `msg-user-${historyItem.id}`;
+        setMessages([
+            welcomeMessage,
+            { id: userMsgId, sender: 'user', text: historyItem.user_message },
+            { id: `msg-ai-${historyItem.id}`, sender: 'ai', text: historyItem.ai_response }
+        ]);
+
+        // Đợi React render xong rồi mới cuộn đến tin nhắn
+        setTimeout(() => {
+            const element = document.getElementById(userMsgId);
+            if (element) {
+                element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }, 100);
+    };
+
+    // HÀM BẮT ĐẦU CHAT MỚI
+    const handleNewChat = () => {
+        setSelectedHistoryId(null);
+        setMessages([welcomeMessage]);
+    };
+
+    // Khởi tạo tin nhắn chào mừng
+    useEffect(() => {
+        if (messages.length === 0) setMessages([welcomeMessage]);
+    }, []);
 
     // HÀM GỬI TIN NHẮN
     const handleSendMessage = async (textToSend) => {
@@ -130,6 +136,7 @@ function AIChat() {
                 text: response.data.ai_response
             };
             setMessages(prev => [...prev, newAiMessage]);
+            fetchChatHistoryList(); // Cập nhật lại danh sách bên trái
         } catch (error) {
             console.error("Lỗi gửi tin nhắn:", error);
             const errorMessage = { id: Date.now() + 1, sender: 'ai', text: 'Xin lỗi, hệ thống AI đang quá tải. Vui lòng thử lại sau.' };
@@ -153,7 +160,7 @@ function AIChat() {
         try {
             const response = await api.post('ai-analyze-cv/');
             let analysisText = "";
-            
+
             if (typeof response.data.analysis === 'object') {
                 const data = response.data.analysis;
                 analysisText = `### Phân tích hồ sơ & Lộ trình đề xuất\n\n`;
@@ -199,23 +206,11 @@ function AIChat() {
     return (
         <div className="bg-surface font-body text-on-surface antialiased min-h-screen overflow-hidden">
             {/* TopNavBar Đồng bộ */}
-            <nav className="fixed top-0 w-full z-50 bg-white/70 backdrop-blur-xl flex items-center justify-between px-8 h-16 shadow-sm border-b border-outline-variant/20">
-                <div className="flex items-center gap-8">
-                    <span className="text-xl font-black tracking-tight text-teal-700">FreelanceAI</span>
-                </div>
-                <div className="flex items-center gap-4">
-                    <button onClick={() => navigate('/notifications')} className="p-2 text-slate-600 hover:bg-teal-50/50 rounded-full transition-all">
-                        <span className="material-symbols-outlined">notifications</span>
-                    </button>
-                    <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-primary-container/20 bg-slate-100">
-                        <img 
-                            alt="User Profile" 
-                            className="w-full h-full object-cover" 
-                            src={(role === 'client' ? company?.logo : profile?.avatar) || `https://ui-avatars.com/api/?name=${sessionStorage.getItem('username') || 'User'}`} 
-                        />
-                    </div>
-                </div>
-            </nav>
+            <FreelancerTopNav
+                profile={role === 'client' ? { avatar: company?.logo } : profile}
+                username={sessionStorage.getItem('username')}
+                notifications={[]}
+            />
 
             {/* Sidebar Đồng bộ */}
             {role === 'client' ? (
@@ -224,8 +219,48 @@ function AIChat() {
                 <FreelancerSidebar profile={profile} username={sessionStorage.getItem('username')} handleLogout={handleLogout} />
             )}
 
+            {/* INNER SIDEBAR: CHAT HISTORY (ChatGPT Style) */}
+            <aside className="hidden md:flex flex-col fixed left-64 top-16 w-72 h-[calc(100vh-64px)] bg-white border-r border-slate-200 z-30">
+                <div className="p-4">
+                    <button
+                        onClick={handleNewChat}
+                        className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold transition-all shadow-md shadow-teal-600/20 mb-4"
+                    >
+                        <span className="material-symbols-outlined text-sm">add</span>
+                        Chat mới
+                    </button>
+
+                    <h3 className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-4 px-2">Lịch sử gần đây</h3>
+
+                    <div className="space-y-1 overflow-y-auto max-h-[calc(100vh-200px)] custom-scrollbar pr-1">
+                        {chatHistoryList.length === 0 ? (
+                            <div className="px-4 py-8 text-center border-2 border-dashed border-slate-100 rounded-2xl">
+                                <span className="material-symbols-outlined text-slate-300 text-3xl mb-2">history</span>
+                                <p className="text-xs text-slate-400">Chưa có lịch sử chat</p>
+                            </div>
+                        ) : (
+                            chatHistoryList.map((item) => (
+                                <button
+                                    key={item.id}
+                                    onClick={() => handleSelectHistory(item)}
+                                    className={`w-full text-left p-3 rounded-xl transition-all group flex items-start gap-3 ${selectedHistoryId === item.id
+                                            ? 'bg-teal-50 text-teal-700 border border-teal-100'
+                                            : 'hover:bg-slate-50 text-slate-600'
+                                        }`}
+                                >
+                                    <span className="material-symbols-outlined text-sm mt-0.5 opacity-50 group-hover:opacity-100">chat_bubble</span>
+                                    <span className="text-xs font-semibold line-clamp-2 leading-relaxed">
+                                        {item.user_message}
+                                    </span>
+                                </button>
+                            ))
+                        )}
+                    </div>
+                </div>
+            </aside>
+
             {/* MAIN CONTENT AREA */}
-            <main className="md:ml-64 lg:mr-80 pt-16 h-screen flex flex-col relative">
+            <main className="md:ml-[544px] lg:mr-80 pt-16 h-screen flex flex-col relative transition-all">
 
                 {/* Header Info */}
                 <div className="px-8 py-4 flex items-center justify-between bg-surface/90 backdrop-blur-sm sticky top-0 z-10 border-b border-outline-variant/10">
@@ -242,24 +277,28 @@ function AIChat() {
                 {/* Chat History Area */}
                 <div className="flex-1 overflow-y-auto px-8 pb-32 pt-6 space-y-8 scroll-smooth custom-scrollbar">
                     {messages.map((msg) => (
-                        <div key={msg.id} className={`flex items-start gap-4 max-w-3xl ${msg.sender === 'user' ? 'ml-auto flex-row-reverse' : ''}`}>
+                        <div
+                            key={msg.id}
+                            id={msg.id}
+                            className={`flex items-start gap-4 max-w-3xl animate-in fade-in slide-in-from-bottom-2 duration-300 ${msg.sender === 'user' ? 'ml-auto flex-row-reverse' : ''}`}
+                        >
                             {/* Avatar */}
                             {msg.sender === 'ai' ? (
                                 <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-primary-container flex items-center justify-center shrink-0 shadow-sm">
                                     <span className="material-symbols-outlined text-white text-lg">smart_toy</span>
                                 </div>
                             ) : (
-                                <img 
-                                    alt="Me" 
-                                    className="w-10 h-10 rounded-full border-2 border-primary-container/30 shrink-0 object-cover" 
-                                    src={(role === 'client' ? company?.logo : profile?.avatar) || `https://ui-avatars.com/api/?name=${sessionStorage.getItem('username') || 'User'}`} 
+                                <img
+                                    alt="Me"
+                                    className="w-10 h-10 rounded-full border-2 border-primary-container/30 shrink-0 object-cover"
+                                    src={(role === 'client' ? company?.logo : profile?.avatar) || `https://ui-avatars.com/api/?name=${sessionStorage.getItem('username') || 'User'}`}
                                 />
                             )}
 
                             {/* Message Bubble */}
                             <div className={`p-4 leading-relaxed ${msg.sender === 'user'
-                                ? 'bg-primary text-white rounded-3xl rounded-tr-none shadow-md font-medium' 
-                                : 'bg-white text-slate-800 rounded-2xl rounded-tl-none shadow-sm border border-outline-variant/20 prose prose-slate prose-sm max-w-none' 
+                                ? 'bg-primary text-white rounded-3xl rounded-tr-none shadow-md font-medium'
+                                : 'bg-white text-slate-800 rounded-2xl rounded-tl-none shadow-sm border border-outline-variant/20 prose prose-slate prose-sm max-w-none'
                                 }`}
                             >
                                 {msg.sender === 'ai' ? (

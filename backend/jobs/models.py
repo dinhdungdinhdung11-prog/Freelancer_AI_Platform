@@ -41,6 +41,9 @@ class Job(models.Model):
     def __str__(self):
         return self.title
 
+    class Meta:
+        ordering = ['-created_at']
+
 # Class định nghĩa dữ liệu (Model/Entity) cho JobRequirement
 class JobRequirement(models.Model):
     job = models.ForeignKey(Job, on_delete=models.CASCADE)
@@ -57,7 +60,9 @@ class Application(models.Model):
 
     # Lớp Meta chứa thông tin cấu hình cho class này
     class Meta:
-        unique_together = ('job', 'freelancer')
+        # Gỡ bỏ unique_together để cho phép ứng tuyển lại sau khi bị từ chối
+        # unique_together = ('job', 'freelancer')
+        ordering = ['-applied_at']
 
 # Class định nghĩa dữ liệu (Model/Entity) cho SavedJob
 class SavedJob(models.Model):
@@ -68,3 +73,4 @@ class SavedJob(models.Model):
     # Lớp Meta chứa thông tin cấu hình cho class này
     class Meta:
         unique_together = ('freelancer', 'job')
+        ordering = ['-saved_at']

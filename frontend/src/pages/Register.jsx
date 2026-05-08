@@ -6,7 +6,7 @@ import api from '../api';
 function Register() {
     const [role, _setRole] = useState('freelancer');
     const roleRef = useRef('freelancer');
-    
+
     const setRole = (newRole) => {
         roleRef.current = newRole;
         _setRole(newRole);
@@ -32,7 +32,7 @@ function Register() {
                     client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID,
                     action: 'register'
                 });
-                
+
                 const { access, role: userRole, username: responseUsername, user_id } = res.data.user ? {
                     access: res.data.access,
                     role: res.data.user.role,
@@ -60,7 +60,8 @@ function Register() {
                 }
             } catch (error) {
                 console.error("Google Login Error:", error);
-                setErrorMsg(error.response?.data?.error || "Có lỗi xảy ra khi xác thực với Google.");
+                const errorMessage = error.response?.data?.error || error.response?.data?.detail || "Có lỗi xảy ra khi xác thực với Google.";
+                setErrorMsg(typeof errorMessage === 'object' ? JSON.stringify(errorMessage) : errorMessage);
             } finally {
                 setLoading(false);
             }
@@ -88,7 +89,7 @@ function Register() {
 
         try {
             await api.post('auth/register/', {
-                username: email, 
+                username: email,
                 email: email,
                 password: password,
                 role: role.toUpperCase(),
@@ -128,28 +129,26 @@ function Register() {
                 </div>
 
                 <div className="w-full bg-white/5 backdrop-blur-3xl rounded-[2.5rem] p-10 border border-white/10 shadow-2xl">
-                    
+
                     {/* Role Selection Tabs */}
                     <div className="flex p-1.5 bg-white/5 rounded-full mb-8 relative border border-white/5">
-                        <button 
-                            onClick={() => setRole('freelancer')} 
-                            type="button" 
-                            className={`flex-1 py-3 text-sm rounded-full transition-all duration-500 z-10 ${
-                                role === 'freelancer' 
-                                ? 'font-bold bg-white text-slate-900 shadow-xl' 
-                                : 'font-medium text-slate-400 hover:text-white'
-                            }`}
+                        <button
+                            onClick={() => setRole('freelancer')}
+                            type="button"
+                            className={`flex-1 py-3 text-sm rounded-full transition-all duration-500 z-10 ${role === 'freelancer'
+                                    ? 'font-bold bg-white text-slate-900 shadow-xl'
+                                    : 'font-medium text-slate-400 hover:text-white'
+                                }`}
                         >
                             Freelancer
                         </button>
-                        <button 
-                            onClick={() => setRole('client')} 
-                            type="button" 
-                            className={`flex-1 py-3 text-sm rounded-full transition-all duration-500 z-10 ${
-                                role === 'client' 
-                                ? 'font-bold bg-white text-slate-900 shadow-xl' 
-                                : 'font-medium text-slate-400 hover:text-white'
-                            }`}
+                        <button
+                            onClick={() => setRole('client')}
+                            type="button"
+                            className={`flex-1 py-3 text-sm rounded-full transition-all duration-500 z-10 ${role === 'client'
+                                    ? 'font-bold bg-white text-slate-900 shadow-xl'
+                                    : 'font-medium text-slate-400 hover:text-white'
+                                }`}
                         >
                             Client
                         </button>
@@ -204,11 +203,11 @@ function Register() {
                         </div>
 
                         <div className="flex items-center gap-3 px-1 py-2">
-                            <input 
-                                type="checkbox" 
-                                checked={agreed} 
+                            <input
+                                type="checkbox"
+                                checked={agreed}
                                 onChange={e => setAgreed(e.target.checked)}
-                                className="w-5 h-5 rounded-lg border-white/10 bg-white/5 text-emerald-500 focus:ring-emerald-500/20" 
+                                className="w-5 h-5 rounded-lg border-white/10 bg-white/5 text-emerald-500 focus:ring-emerald-500/20"
                             />
                             <span className="text-xs text-slate-500 font-medium leading-tight">
                                 I agree to the <a href="#" className="text-emerald-400 hover:underline">Terms</a> and <a href="#" className="text-emerald-400 hover:underline">Privacy Policy</a>
@@ -229,7 +228,7 @@ function Register() {
                         </div>
                     </div>
 
-                    <button 
+                    <button
                         onClick={() => googleLogin()}
                         disabled={loading}
                         className="w-full flex items-center justify-center space-x-3 py-4 rounded-2xl border border-white/5 bg-white/5 hover:bg-white/10 transition-all duration-300 disabled:opacity-50 group"
