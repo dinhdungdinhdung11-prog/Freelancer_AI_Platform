@@ -141,6 +141,7 @@ const FindJobs = () => {
     }
   };
 
+
   const handleLogout = (e) => {
     if (e) e.preventDefault();
     if (window.confirm("Bạn có chắc chắn muốn đăng xuất không?")) {
