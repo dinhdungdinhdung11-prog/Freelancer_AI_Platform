@@ -49,6 +49,7 @@ router.register(r'saved-jobs', SavedJobViewSet, basename='saved-job')
 # Đăng ký routes cho AI & Notifications
 router.register(r'ai-analysis', AIAnalysisViewSet, basename='ai-analysis')
 router.register(r'notifications', NotificationViewSet, basename='notification')
+router.register(r'chat-history', AIChatHistoryViewSet, basename='chat-history')
 # Đăng ký routes cho Interactions & Chat
 router.register(r'reviews', ReviewViewSet, basename='review')
 router.register(r'messages', ChatMessageViewSet, basename='message')

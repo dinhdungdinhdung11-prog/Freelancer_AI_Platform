@@ -8,7 +8,7 @@ from .services import calculate_and_save_matching_score
 
 class JobViewSet(viewsets.ModelViewSet):
     queryset = Job.objects.all().order_by('-created_at')
-    serializer_serializer = JobSerializer
+    serializer_class = JobSerializer
     permission_classes = [permissions.IsAuthenticatedOrReadOnly]
 
     def get_serializer_class(self):

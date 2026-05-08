@@ -4,8 +4,10 @@ def calculate_and_save_matching_score(job, freelancer, save_application=True):
     """
     Calculates matching score based on skills and optionally saves/updates application.
     """
+    # Skill model has 'name', so this is correct for ManyToMany through JobRequirement
     job_skills = set(job.required_skills.all().values_list('name', flat=True))
-    # Sửa lỗi FieldError: 'skills' là FreelancerSkill, cần dùng 'skill__name' để lấy tên từ bảng Skill
+    
+    # FreelancerSkill model has 'skill' (FK), so we must use 'skill__name'
     freelancer_skills = set(freelancer.skills.all().values_list('skill__name', flat=True))
     
     if not job_skills:

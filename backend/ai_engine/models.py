@@ -80,6 +80,7 @@ class InterviewPracticeHistory(models.Model):
     question_type = models.CharField(max_length=50)
     user_answer = models.TextField()
     ai_feedback = models.JSONField(help_text="Lưu toàn bộ kết quả đánh giá (score, strengths, weaknesses, better_version)")
+    career_goal = models.CharField(max_length=255, blank=True, null=True, help_text="Mục tiêu nghề nghiệp tại thời điểm luyện tập")
     score = models.IntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 

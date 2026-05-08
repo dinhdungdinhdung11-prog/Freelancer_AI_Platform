@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../api';
+import FreelancerSidebar from '../components/FreelancerSidebar';
+import { useTranslation } from 'react-i18next';
 
 function Profile() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [profileId, setProfileId] = useState(null);
   const [firstName, setFirstName] = useState('');
@@ -30,6 +33,16 @@ function Profile() {
   const [loading, setLoading] = useState(false);
   const userId = sessionStorage.getItem('user_id');
 
+  const handleLogout = (e) => {
+    if (e) e.preventDefault();
+    if (window.confirm(t('common.logoutConfirm'))) {
+      sessionStorage.clear();
+      navigate('/');
+    }
+  };
+
+  const [profileData, setProfileData] = useState(null); // To pass to sidebar
+
   useEffect(() => {
     const fetchProfile = async () => {
       try {
@@ -50,7 +63,7 @@ function Profile() {
           setPortfolioUrl(myLocProfile.portfolio_url || '');
           setAiSummary(myLocProfile.ai_summary_report || '');
           if (myLocProfile.cv_url) {
-            setCvName(myLocProfile.cv_url.split('/').pop() || 'Hồ sơ đã tải lên.pdf');
+            setCvName(myLocProfile.cv_url.split('/').pop() || t('profile.noCV'));
           }
           if (myLocProfile.avatar) {
             setAvatarPreview(myLocProfile.avatar);
@@ -69,6 +82,7 @@ function Profile() {
           setLocation(myLocProfile.location || '');
           setSkills(myLocProfile.skill_list || []);
           setExperienceLevel(myLocProfile.experience_level || 'Junior');
+          setProfileData(myLocProfile);
         }
       } catch (error) {
         console.error("Error fetching profile:", error);
@@ -188,8 +202,12 @@ function Profile() {
 
   const handleAddSkill = (e) => {
     if (e.key === 'Enter' && newSkill.trim()) {
-       if (!skills.includes(newSkill.trim())) {
-         setSkills([...skills, newSkill.trim()]);
+       const skillToAdd = newSkill.trim();
+       // Kiểm tra trùng lặp (không phân biệt hoa thường)
+       if (!skills.some(s => s.toLowerCase() === skillToAdd.toLowerCase())) {
+         setSkills([...skills, skillToAdd]);
+       } else {
+        alert(t('profile.skillExists'));
        }
        setNewSkill('');
     }
@@ -257,53 +275,69 @@ function Profile() {
 
   return (
     <div className="bg-surface text-on-background antialiased selection:bg-primary-container selection:text-on-primary-container min-h-screen">
+      {/* SideNavBar */}
+      <FreelancerSidebar 
+        profile={profileData} 
+        username={sessionStorage.getItem('username') || 'Freelancer'} 
+        handleLogout={handleLogout} 
+      />
+
       {/* TopNavBar */}
-      <nav className="fixed top-0 w-full z-50 bg-white/70 backdrop-blur-xl shadow-sm flex items-center justify-between px-6 h-16">
-        <div className="flex items-center gap-8">
-          <span className="text-2xl font-black tracking-tighter text-teal-700">FreelanceAI</span>
-          <div className="hidden md:flex gap-6">
-            <Link className="text-slate-500 hover:text-teal-600 transition-all font-medium" to="/freelancer">Dashboard</Link>
-            <Link className="text-teal-700 font-bold" to="/profile">Profile</Link>
-            <Link className="text-slate-500 hover:text-teal-600 transition-all font-medium" to="#">Learning</Link>
-          </div>
+      <nav className="fixed top-0 w-full z-50 glass-nav flex justify-between items-center px-6 py-3 shadow-xl shadow-teal-950/5">
+        <div className="flex items-center gap-4">
+          <span className="text-xl font-bold tracking-tighter text-teal-700">FreelanceAI</span>
+          <div className="hidden md:flex ml-8 gap-6"></div>
         </div>
         <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2">
-            <div className="relative">
-              <span 
-                onClick={() => navigate('/notifications')}
-                className="material-symbols-outlined text-slate-500 p-2 hover:bg-teal-50/50 rounded-full cursor-pointer"
-              >
-                notifications
-              </span>
-              {notifications.filter(n => !n.is_read).length > 0 && (
-                <span className="absolute top-2 right-2 w-2 h-2 bg-rose-500 rounded-full border border-white"></span>
-              )}
-            </div>
-            <span className="material-symbols-outlined text-slate-500 p-2 hover:bg-teal-50/50 rounded-full cursor-pointer">settings</span>
-          </div>
-          <button 
-            onClick={handleSave}
-            disabled={loading}
-            className="bg-white text-black px-6 py-2 rounded-full font-bold shadow-sm border border-slate-200 hover:shadow-md transition-all active:scale-95">
-            {loading ? 'Đang lưu...' : 'Lưu thay đổi'}
+          <button
+            onClick={() => navigate('/notifications')}
+            className="p-2 text-slate-500 hover:bg-teal-50/50 rounded-full transition-colors active:scale-95 duration-200 relative"
+          >
+            <span className="material-symbols-outlined">notifications</span>
+            {notifications.filter(n => !n.is_read).length > 0 && (
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-rose-500 rounded-full border border-white"></span>
+            )}
           </button>
+          <button className="p-2 text-slate-500 hover:bg-teal-50/50 rounded-full transition-colors active:scale-95 duration-200">
+            <span className="material-symbols-outlined">dark_mode</span>
+          </button>
+          <div className="h-8 w-[1px] bg-outline-variant/30 mx-2"></div>
+          <span className="text-sm font-medium tracking-tight text-teal-600">
+            {profileData?.full_name || t('sidebar.profile')}
+          </span>
+          <img
+            alt="User avatar"
+            className="w-10 h-10 rounded-full object-cover ring-2 ring-primary/10"
+            src={avatarPreview}
+          />
         </div>
       </nav>
 
       {/* Main Content */}
-      <main className="pt-24 pb-20 px-4 md:px-10 lg:px-20 max-w-7xl mx-auto">
+      <main className="md:ml-64 pt-24 pb-20 px-4 md:px-10 lg:px-20 max-w-7xl mx-auto">
         {/* Header Section */}
         <header className="mb-12 flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div>
-            <h1 className="text-4xl md:text-5xl font-black tracking-tight text-on-surface mb-2">Chỉnh sửa hồ sơ cá nhân</h1>
-            <p className="text-on-surface-variant text-lg">Cập nhật thông tin của bạn để tăng khả năng kết nối với nhà tuyển dụng bằng AI.</p>
+            <h1 className="text-4xl md:text-5xl font-black tracking-tight text-on-surface mb-2">{t('sidebar.profile')}</h1>
+            <p className="text-on-surface-variant text-lg">Update your information to increase AI matching with top employers.</p>
           </div>
           <div className="flex gap-4">
             <Link className="text-primary font-bold hover:underline flex items-center gap-2" to="#">
               <span className="material-symbols-outlined">visibility</span>
-              Xem trước hồ sơ công khai
+              View public profile
             </Link>
+            <button 
+              onClick={handleSave}
+              disabled={loading}
+              className="bg-primary text-white px-8 py-3 rounded-full font-bold shadow-lg hover:bg-teal-800 transition-all active:scale-95 flex items-center gap-2"
+            >
+              {loading ? (
+                <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin"></div>
+              ) : (
+                <span className="material-symbols-outlined text-sm">save</span>
+              )}
+              {loading ? t('companyProfile.syncing') : t('profile.save')}
+            </button>
           </div>
         </header>
 
@@ -325,18 +359,18 @@ function Profile() {
                 <div className="flex-1 w-full space-y-6">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="space-y-2">
-                      <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-on-surface-variant px-1">Họ và tên</label>
+                      <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-on-surface-variant px-1">Full Name</label>
                       <div className="flex gap-2">
                         <input 
                           className="w-1/3 bg-surface-container-low border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary-container outline-none transition-all font-medium" 
-                          placeholder="Họ" 
+                          placeholder={t('profile.lastName')} 
                           type="text" 
                           value={lastName}
                           onChange={(e) => setLastName(e.target.value)}
                         />
                         <input 
                           className="w-2/3 bg-surface-container-low border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary-container outline-none transition-all font-medium" 
-                          placeholder="Tên" 
+                          placeholder={t('profile.firstName')} 
                           type="text" 
                           value={firstName}
                           onChange={(e) => setFirstName(e.target.value)}
@@ -344,7 +378,7 @@ function Profile() {
                       </div>
                     </div>
                     <div className="space-y-2">
-                      <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-on-surface-variant px-1">Vị trí chuyên môn</label>
+                      <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-on-surface-variant px-1">{t('profile.professionalTitle')}</label>
                       <input 
                         className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary-container outline-none transition-all font-medium" 
                         placeholder="VD: UI/UX Designer" 
@@ -356,9 +390,9 @@ function Profile() {
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="space-y-2">
-                      <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-on-surface-variant px-1">Mức lương theo giờ (VNĐ/giờ)</label>
+                      <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-on-surface-variant px-1">{t('profile.hourlyRate')} ($/hr)</label>
                       <div className="relative">
-                        <span className="absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant">₫</span>
+                        <span className="absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant">$</span>
                         <input 
                           className="w-full bg-surface-container-low border-none rounded-xl pl-8 pr-4 py-3 focus:ring-2 focus:ring-primary-container outline-none transition-all font-medium" 
                           type="number" 
@@ -368,11 +402,11 @@ function Profile() {
                       </div>
                     </div>
                     <div className="space-y-2">
-                      <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-on-surface-variant px-1">Vị trí địa lý</label>
+                      <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-on-surface-variant px-1">{t('profile.location')}</label>
                       <input 
                         list="location-options"
                         className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary-container outline-none transition-all font-medium" 
-                        placeholder="Chọn hoặc tự nhập vị trí" 
+                        placeholder="Select or enter location" 
                         value={location}
                         onChange={e => setLocation(e.target.value)}
                       />
@@ -384,7 +418,7 @@ function Profile() {
                       </datalist>
                     </div>
                     <div className="space-y-2">
-                      <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-on-surface-variant px-1">Cấp độ kinh nghiệm (Seniority)</label>
+                      <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-on-surface-variant px-1">Experience Level (Seniority)</label>
                       <select 
                         className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary-container outline-none transition-all font-bold text-primary" 
                         value={experienceLevel}
@@ -406,14 +440,14 @@ function Profile() {
             {/* Bio Section */}
             <section className="bg-surface-container-lowest rounded-lg p-8 shadow-sm">
               <div className="mb-6 flex items-center justify-between">
-                <h2 className="text-xl font-extrabold text-on-surface tracking-tight">Giới thiệu bản thân</h2>
+                <h2 className="text-xl font-extrabold text-on-surface tracking-tight">{t('profile.bio')}</h2>
                 <button 
                   onClick={handleGenerateBio}
                   disabled={isGeneratingBio}
                   className="bg-primary-container text-on-primary-container hover:bg-primary hover:text-white px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1 transition-all disabled:opacity-50"
                 >
                   <span className={`material-symbols-outlined text-[14px] ${isGeneratingBio ? 'animate-spin' : ''}`}>{isGeneratingBio ? 'sync' : 'auto_awesome'}</span> 
-                  {isGeneratingBio ? 'AI Đang viết...' : 'AI Viết hỗ trợ'}
+                  {isGeneratingBio ? t('profile.aiWriting') : t('profile.aiWrite')}
                 </button>
               </div>
               <div className="w-full bg-surface-container-low rounded-xl p-4 min-h-[200px] border border-transparent focus-within:border-primary-container transition-all">
@@ -425,7 +459,7 @@ function Profile() {
                 </div>
                 <textarea 
                   className="w-full bg-transparent border-none focus:ring-0 resize-none h-40 font-body leading-relaxed text-on-surface-variant outline-none" 
-                  placeholder="Hãy kể về kinh nghiệm và những giá trị bạn mang lại..." 
+                  placeholder={t('profile.bioPlaceholder')} 
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
                 ></textarea>
@@ -435,13 +469,13 @@ function Profile() {
             {/* Experience & Education */}
             <section className="space-y-6">
               <div className="flex items-center justify-between px-2">
-                <h2 className="text-xl font-extrabold text-on-surface tracking-tight">Kinh nghiệm & Học vấn</h2>
+                <h2 className="text-xl font-extrabold text-on-surface tracking-tight">{t('profile.experienceEducation')}</h2>
                 <div className="flex gap-3">
                   <button onClick={addEducation} className="flex items-center gap-2 bg-surface-container-high text-on-surface px-4 py-2 rounded-full text-sm font-bold hover:bg-surface-container-highest transition-all">
-                    <span className="material-symbols-outlined text-sm">add</span> Thêm học vấn
+                    <span className="material-symbols-outlined text-sm">add</span> {t('profile.addEducation')}
                   </button>
                   <button onClick={addExperience} className="flex items-center gap-2 bg-primary text-on-primary px-4 py-2 rounded-full text-sm font-bold hover:shadow-md transition-all">
-                    <span className="material-symbols-outlined text-sm">add</span> Thêm kinh nghiệm
+                    <span className="material-symbols-outlined text-sm">add</span> {t('profile.addExperience')}
                   </button>
                 </div>
               </div>
@@ -507,7 +541,7 @@ function Profile() {
                 ))}
                 
                 {experienceList.length === 0 && educationList.length === 0 && (
-                  <p className="text-center text-sm font-medium text-slate-500 py-6">Bạn chưa có kinh nghiệm hay học vấn nào. Hãy nhấn thêm ở trên!</p>
+                  <p className="text-center text-sm font-medium text-slate-500 py-6">{t('profile.emptyExp')}</p>
                 )}
               </div>
             </section>
@@ -517,10 +551,10 @@ function Profile() {
           <div className="lg:col-span-4 space-y-8">
             {/* Skills Section */}
             <section className="bg-surface-container-lowest rounded-lg p-8 shadow-sm">
-              <h2 className="text-lg font-extrabold text-on-surface tracking-tight mb-6">Kỹ năng chuyên môn</h2>
+              <h2 className="text-lg font-extrabold text-on-surface tracking-tight mb-6">{t('profile.skills')}</h2>
               <div className="flex flex-wrap gap-2 mb-6">
-                {skills.map(skill => (
-                  <div key={skill} className="flex items-center gap-1 bg-primary-container/10 text-primary-fixed-variant px-3 py-1.5 rounded-full text-xs font-bold border border-primary-container/20">
+                {skills.map((skill, index) => (
+                  <div key={`${skill}-${index}`} className="flex items-center gap-1 bg-primary-container/10 text-primary-fixed-variant px-3 py-1.5 rounded-full text-xs font-bold border border-primary-container/20">
                     {skill} <span className="material-symbols-outlined text-sm cursor-pointer" onClick={() => handleRemoveSkill(skill)}>close</span>
                   </div>
                 ))}
@@ -529,7 +563,7 @@ function Profile() {
                 <div className="relative">
                   <input 
                     className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-primary-container transition-all outline-none" 
-                    placeholder="Nhập kỹ năng và ấn Enter để thêm..." 
+                    placeholder={t('profile.skillPlaceholder')} 
                     type="text"
                     value={newSkill}
                     onChange={(e) => setNewSkill(e.target.value)}
@@ -540,7 +574,7 @@ function Profile() {
                 <div className="bg-surface-container rounded-xl p-4 border border-primary-container/30">
                   <div className="flex justify-between items-center mb-3">
                     <p className="text-[0.625rem] font-black uppercase text-primary flex items-center gap-1">
-                      <span className="material-symbols-outlined text-[12px]">auto_awesome</span> Gợi ý bởi AI
+                      <span className="material-symbols-outlined text-[12px]">auto_awesome</span> {t('profile.aiSuggest')}
                     </p>
                     <button 
                       onClick={handleSuggestSkills}
@@ -548,7 +582,7 @@ function Profile() {
                       className="text-[0.625rem] font-bold bg-primary text-white px-2 py-1 rounded-md hover:bg-primary-container transition-all flex items-center gap-1 disabled:opacity-50"
                     >
                        <span className={`material-symbols-outlined text-[12px] ${isGeneratingSkills ? "animate-spin" : ""}`}>{isGeneratingSkills ? "sync" : "refresh"}</span> 
-                       {isGeneratingSkills ? "Đang lấy..." : "Gợi ý AI"}
+                       {isGeneratingSkills ? t('profile.extracting') : t('profile.aiSuggest')}
                     </button>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -571,13 +605,13 @@ function Profile() {
 
             {/* Portfolio Grid */}
             <section className="bg-surface-container-lowest rounded-lg p-8 shadow-sm">
-              <h2 className="text-lg font-extrabold text-on-surface tracking-tight mb-6">Dự án Portfolio</h2>
+              <h2 className="text-lg font-extrabold text-on-surface tracking-tight mb-6">{t('profile.portfolio')}</h2>
               
               <div className="mb-6 space-y-2">
-                 <label className="text-xs font-bold tracking-widest uppercase text-on-surface-variant px-1">Đường dẫn Portfolio dự án chung (Link)</label>
+                 <label className="text-xs font-bold tracking-widest uppercase text-on-surface-variant px-1">{t('profile.portfolio')}</label>
                  <input 
                    className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary-container outline-none transition-all font-medium" 
-                   placeholder="Nhập đường dẫn trang web hoặc hồ sơ, ví dụ: https://behance.net/you" 
+                   placeholder="e.g. https://behance.net/you" 
                    type="text"
                    value={portfolioUrl}
                    onChange={e => setPortfolioUrl(e.target.value)}
@@ -602,7 +636,7 @@ function Profile() {
                 </div>
                 <div className="aspect-square rounded-xl border-2 border-dashed border-outline-variant flex flex-col items-center justify-center gap-2 text-on-surface-variant hover:bg-surface-container-high hover:border-primary transition-all cursor-pointer">
                   <span className="material-symbols-outlined text-3xl">add_circle</span>
-                  <span className="text-[10px] font-bold uppercase tracking-widest">Thêm mới</span>
+                  <span className="text-[10px] font-bold uppercase tracking-widest">{t('nav.signUp')}</span>
                 </div>
               </div>
             </section>
@@ -610,12 +644,12 @@ function Profile() {
             {/* CV Section */}
             <section className="bg-gradient-to-br from-secondary/5 to-primary/5 rounded-lg p-8 border border-white/50 shadow-sm relative overflow-hidden">
               <div className="relative z-10">
-                <h2 className="text-lg font-extrabold text-on-surface tracking-tight mb-4">CV & Hồ sơ đính kèm</h2>
+                <h2 className="text-lg font-extrabold text-on-surface tracking-tight mb-4">{t('profile.cvTitle')}</h2>
                 <div className="bg-white/80 backdrop-blur-sm rounded-xl p-4 flex items-center gap-4 mb-4 border border-outline-variant/10">
                   <span className="material-symbols-outlined text-4xl text-error">picture_as_pdf</span>
                   <div className="flex-1 overflow-hidden">
                     <p className="text-sm font-bold truncate">{cvName}</p>
-                    <p className="text-[10px] text-on-surface-variant">Lần cập nhật gần nhất được lưu hệ thống</p>
+                    <p className="text-[10px] text-on-surface-variant">Last updated in system</p>
                   </div>
                   <span className="material-symbols-outlined text-on-surface-variant cursor-pointer hover:text-error hover:bg-error/10 p-1 rounded-full">delete</span>
                 </div>
@@ -630,14 +664,14 @@ function Profile() {
                 <div className="flex flex-col gap-3">
                   <label className="w-full bg-white border border-outline-variant px-4 py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 hover:bg-surface-container transition-all cursor-pointer">
                     <input type="file" className="hidden" accept=".pdf,.doc,.docx" onChange={handleCvChange} />
-                    <span className="material-symbols-outlined">upload_file</span> Tải CV mới (Cập nhật Preview)
+                    <span className="material-symbols-outlined">upload_file</span> {t('profile.uploadCV')}
                   </label>
 
                   <button 
                     onClick={handleExtractCV} 
                     disabled={isExtractingCV}
                     className="w-full bg-secondary-container text-on-secondary-container px-4 py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 hover:shadow-lg transition-all disabled:opacity-50">
-                    <span className="material-symbols-outlined">psychology</span> {isExtractingCV ? 'Đang phân tích...' : 'Phân tích lại bằng AI'}
+                    <span className="material-symbols-outlined">psychology</span> {isExtractingCV ? t('profile.extracting') : t('profile.extractCV')}
                   </button>
                 </div>
               </div>
@@ -649,12 +683,12 @@ function Profile() {
 
         {/* Sticky Footer Action */}
         <div className="fixed bottom-0 left-0 w-full bg-white/90 backdrop-blur-md border-t border-outline-variant/10 px-8 py-4 flex items-center justify-center md:justify-end gap-6 z-40">
-          <Link className="text-on-surface-variant font-medium hover:text-primary transition-colors text-sm" to="#">Hủy bỏ thay đổi</Link>
+          <Link className="text-on-surface-variant font-medium hover:text-primary transition-colors text-sm" to="#">{t('companyProfile.cancel')}</Link>
           <button 
             onClick={handleSave}
             disabled={loading}
             className="bg-gradient-to-r from-primary to-primary-container text-on-primary px-12 py-4 rounded-full font-black text-lg shadow-[0_10px_30px_rgba(0,107,92,0.3)] hover:shadow-[0_15px_40px_rgba(0,107,92,0.4)] hover:-translate-y-1 transition-all active:translate-y-0 active:scale-95">
-            {loading ? 'Đang lưu...' : 'Lưu hồ sơ ngay'}
+            {loading ? t('companyProfile.syncing') : t('profile.save')}
           </button>
         </div>
       </main>

@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import ClientSidebar from '../components/ClientSidebar';
 import ReviewModal from '../components/ReviewModal';
 import api from '../api';
 
 function ClientDashboard() {
+    const { t, i18n } = useTranslation();
     const [company, setCompany] = useState(null);
     const [jobs, setJobs] = useState([]);
     const [freelancers, setFreelancers] = useState([]); 
@@ -24,7 +26,7 @@ function ClientDashboard() {
     // --- LOGIC ĐĂNG XUẤT CÓ XÁC NHẬN ---
     const handleLogout = (e) => {
         e.preventDefault();
-        const isConfirm = window.confirm("Bạn có chắc chắn muốn đăng xuất không?");
+        const isConfirm = window.confirm(t('common.logoutConfirm'));
         if (isConfirm) {
             sessionStorage.clear();
             navigate('/');
@@ -76,7 +78,7 @@ function ClientDashboard() {
         else setLoading(false);
     }, [userId]);
 
-    if (loading) return <div className="flex items-center justify-center min-h-screen font-bold text-teal-700">Đang tải Dashboard Client... 🏢</div>;
+    if (loading) return <div className="flex items-center justify-center min-h-screen font-bold text-teal-700">{t('clientDashboard.loadingDashboard')}</div>;
 
     return (
         <div className="bg-surface font-body text-on-surface antialiased min-h-screen">
@@ -85,12 +87,12 @@ function ClientDashboard() {
                 <div className="flex items-center gap-8">
                     <span className="text-xl font-bold tracking-tight text-teal-700">FreelanceAI</span>
                     <div className="hidden md:flex gap-6 items-center">
-                        <a className="text-teal-700 font-semibold transition-colors" href="#">Client</a>
+                        <a className="text-teal-700 font-semibold transition-colors" href="#">{t('clientDashboard.clientLabel')}</a>
                     </div>
                 </div>
                 <div className="flex items-center gap-4">
                     <div className="relative group">
-                        <span onClick={() => navigate('/notifications')} className="material-symbols-outlined text-slate-500 hover:bg-teal-50/50 p-2 rounded-full cursor-pointer transition-colors">notifications</span>
+                        <span onClick={() => navigate('/notifications')} className="material-symbols-outlined text-slate-500 hover:bg-teal-50/50 p-2 rounded-full cursor-pointer transition-colors">{t('common.notifications')}</span>
                         <span className="absolute top-2 right-2 w-2 h-2 bg-primary rounded-full"></span>
                     </div>
                     <img
@@ -112,55 +114,55 @@ function ClientDashboard() {
                     <div className="col-span-12 lg:col-span-3 flex flex-col gap-8">
                         <header>
                             <h1 className="text-3xl font-extrabold tracking-tight text-on-surface mb-1">
-                                Chào {company?.company_name || "Quý doanh nghiệp"}
+                                {t('clientDashboard.welcome')} {company?.company_name || t('clientDashboard.valuedClient')}
                             </h1>
-                            <p className="text-on-surface-variant body-lg">Đây là tổng quan về hoạt động của bạn hôm nay.</p>
+                            <p className="text-on-surface-variant body-lg">{t('clientDashboard.overview')}</p>
                         </header>
                         <div className="grid grid-cols-1 gap-4">
                             <div className="bg-surface-container-lowest p-6 rounded-lg shadow-sm border-l-4 border-primary">
-                                <span className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Active Jobs</span>
+                                <span className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t('clientDashboard.activeJobs')}</span>
                                 <div className="flex items-baseline gap-2 mt-2">
                                     <span className="text-3xl font-black text-on-surface">{jobs.length}</span>
-                                    <span className="text-primary text-xs font-medium">Live Now</span>
+                                    <span className="text-primary text-xs font-medium">{t('clientDashboard.liveNow')}</span>
                                 </div>
                             </div>
                             <div className="bg-surface-container-lowest p-6 rounded-lg shadow-sm border-l-4 border-secondary">
-                                <span className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Total Budget Spent</span>
+                                <span className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t('clientDashboard.totalSpent')}</span>
                                 <div className="flex items-baseline gap-2 mt-2">
                                     <span className="text-3xl font-black text-on-surface">120M</span>
-                                    <span className="text-secondary text-xs font-medium">VND</span>
+                                    <span className="text-secondary text-xs font-medium">{t('clientDashboard.vnd')}</span>
                                 </div>
                             </div>
                             <div className="bg-surface-container-lowest p-6 rounded-lg shadow-sm border-l-4 border-tertiary-container">
-                                <span className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Avg AI Match</span>
+                                <span className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t('clientDashboard.avgMatch')}</span>
                                 <div className="flex items-baseline gap-2 mt-2">
                                     <span className="text-3xl font-black text-on-surface">88%</span>
                                     <span className="text-tertiary text-xs font-medium">+5% pts</span>
                                 </div>
                             </div>
                             <div className="bg-surface-container-lowest p-6 rounded-lg shadow-sm border-l-4 border-primary-container">
-                                <span className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">New Apps</span>
+                                <span className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t('clientDashboard.newApps')}</span>
                                 <div className="flex items-baseline gap-2 mt-2">
                                     <span className="text-3xl font-black text-on-surface">12</span>
-                                    <span className="text-primary-container text-xs font-medium">Last 24h</span>
+                                    <span className="text-primary-container text-xs font-medium">{t('clientDashboard.last24h')}</span>
                                 </div>
                             </div>
                         </div>
 
                         <section className="mt-4 bg-surface-container-low p-6 rounded-lg">
-                            <h3 className="text-sm font-bold uppercase tracking-tighter mb-4 text-on-surface-variant">Quick Actions</h3>
+                            <h3 className="text-sm font-bold uppercase tracking-tighter mb-4 text-on-surface-variant">{t('clientDashboard.quickActions')}</h3>
                             <div className="flex flex-col gap-3">
                                 <button 
                                     onClick={() => navigate('/post-job')}
                                     className="flex items-center gap-3 p-4 bg-gradient-to-r from-primary to-primary-container text-white rounded-full font-semibold shadow-md active:scale-95 transition-all"
                                 >
-                                    <span className="material-symbols-outlined">add</span> Post a New Job
+                                    <span className="material-symbols-outlined">add</span> {t('clientDashboard.postNewJob')}
                                 </button>
                                 <button className="flex items-center gap-3 p-4 bg-secondary-container text-on-secondary-container rounded-full font-semibold active:scale-95 transition-all">
-                                    <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>visibility</span> Review Applications
+                                    <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>visibility</span> {t('clientDashboard.reviewApps')}
                                 </button>
                                 <button className="flex items-center gap-3 p-4 bg-surface-container-lowest text-primary rounded-full font-semibold border border-primary/10 active:scale-95 transition-all">
-                                    <span className="material-symbols-outlined">search</span> View Talent Pool
+                                    <span className="material-symbols-outlined">search</span> {t('clientDashboard.viewTalent')}
                                 </button>
                             </div>
                         </section>
@@ -168,11 +170,11 @@ function ClientDashboard() {
 
                         {/* Center Column: Active Postings & Pending Reviews */}
                         <div className="col-span-12 lg:col-span-6 space-y-12">
-                            <section>
+                             <section>
                                 <div className="flex items-center justify-between mb-8">
-                                    <h2 className="text-2xl font-black text-on-surface">Your Active Job Postings</h2>
+                                    <h2 className="text-2xl font-black text-on-surface">{t('clientDashboard.activePostings')}</h2>
                                     <a className="text-primary font-bold text-sm flex items-center gap-1 hover:underline" href="#">
-                                        View All <span className="material-symbols-outlined text-sm">arrow_forward</span>
+                                        {t('clientDashboard.viewAll')} <span className="material-symbols-outlined text-sm">arrow_forward</span>
                                     </a>
                                 </div>
                                 <div className="grid grid-cols-1 gap-6">
@@ -186,39 +188,39 @@ function ClientDashboard() {
                                                         <span className="bg-surface-container-high text-on-surface-variant px-3 py-1 rounded-full text-xs font-medium">{job.category || 'IT'}</span>
                                                     </div>
                                                 </div>
-                                                <div className="bg-primary/5 p-3 rounded-xl text-center min-w-[80px]">
-                                                    <p className="text-[10px] font-bold text-primary uppercase">Avg Match</p>
+                                                 <div className="bg-primary/5 p-3 rounded-xl text-center min-w-[80px]">
+                                                    <p className="text-[10px] font-bold text-primary uppercase">{t('clientDashboard.avgMatch')}</p>
                                                     <p className="text-xl font-black text-primary">85%</p>
                                                 </div>
                                             </div>
-                                            <div className="grid grid-cols-3 gap-4 border-t border-surface-container-low pt-6">
+                                            <div className="mb-6">
+                                                <p className="text-xs text-on-surface-variant font-medium">{t('clientDashboard.budget')}</p>
+                                                <p className="text-base font-bold text-on-surface">{Number(job.budget).toLocaleString()} {t('clientDashboard.vnd')}</p>
+                                            </div>
+                                            <div className="grid grid-cols-3 gap-4 border-t border-surface-container-high pt-6">
                                                 <div>
-                                                    <p className="text-xs text-on-surface-variant font-medium">Budget</p>
-                                                    <p className="text-base font-bold text-on-surface">{Number(job.budget).toLocaleString('vi-VN')} VNĐ</p>
+                                                    <p className="text-xs text-on-surface-variant font-medium">{t('clientDashboard.applicants')}</p>
+                                                    <p className="text-base font-bold text-on-surface">{job.application_count || 0} {t('clientDashboard.applicantsCount')}</p>
                                                 </div>
                                                 <div>
-                                                    <p className="text-xs text-on-surface-variant font-medium">Apps count</p>
-                                                    <p className="text-base font-bold text-on-surface">{job.application_count || 0} Applicants</p>
-                                                </div>
-                                                <div>
-                                                    <p className="text-xs text-on-surface-variant font-medium">Posted</p>
-                                                    <p className="text-base font-bold text-on-surface">{new Date(job.created_at || Date.now()).toLocaleDateString('vi-VN')}</p>
+                                                    <p className="text-xs text-on-surface-variant font-medium">{t('clientDashboard.postDate')}</p>
+                                                    <p className="text-base font-bold text-on-surface">{new Date(job.created_at || Date.now()).toLocaleDateString(t('common.locale'))}</p>
                                                 </div>
                                             </div>
                                         </div>
                                     )) : (
                                         <div className="bg-white p-10 rounded-lg border-2 border-dashed border-slate-200 text-center text-slate-400">
-                                            Chưa có tin tuyển dụng nào.
+                                            {t('clientDashboard.noJobs')}
                                         </div>
                                     )}
                                 </div>
                             </section>
 
                             {/* PROJECTS TO REVIEW SECTION */}
-                            <section>
+                             <section>
                                 <h2 className="text-2xl font-black text-on-surface mb-6 flex items-center gap-2">
                                     <span className="material-symbols-outlined text-amber-500">star</span>
-                                    Đánh giá Freelancer
+                                    {t('clientDashboard.evaluateFreelancer')}
                                 </h2>
                                 <div className="space-y-4">
                                     {applications.filter(app => app.status === 'Accepted' && jobs.some(j => j.id === app.job)).length > 0 ? (
@@ -228,9 +230,9 @@ function ClientDashboard() {
                                                 <div key={app.id} className="bg-white p-6 rounded-2xl border border-slate-100 flex items-center justify-between shadow-sm">
                                                     <div className="flex items-center gap-4">
                                                         <img src={app.freelancer_info?.avatar || "https://lh3.googleusercontent.com/a/default-user"} className="w-12 h-12 rounded-full object-cover" />
-                                                        <div>
+                                                         <div>
                                                             <h4 className="font-bold text-slate-800">{app.freelancer_info?.full_name}</h4>
-                                                            <p className="text-xs text-slate-500">Dự án: {jobObj?.title}</p>
+                                                            <p className="text-xs text-slate-500">{t('common.projectLabel')}: {jobObj?.title}</p>
                                                         </div>
                                                     </div>
                                                     <button 
@@ -240,22 +242,22 @@ function ClientDashboard() {
                                                             revieweeId: app.freelancer_info?.user,
                                                             revieweeName: app.freelancer_info?.full_name
                                                         })}
-                                                        className="px-6 py-2 bg-amber-100 text-amber-700 font-bold rounded-full text-xs hover:bg-amber-200 transition-all"
+                                                         className="px-6 py-2 bg-amber-100 text-amber-700 font-bold rounded-full text-xs hover:bg-amber-200 transition-all"
                                                     >
-                                                        Đánh giá ngay
+                                                        {t('clientDashboard.evaluateNow')}
                                                     </button>
                                                 </div>
                                             );
                                         })
-                                    ) : (
-                                        <p className="text-sm text-slate-400 italic">Chưa có dự án nào cần đánh giá.</p>
+                                     ) : (
+                                        <p className="text-sm text-slate-400 italic">{t('clientDashboard.noReviews')}</p>
                                     )}
                                 </div>
                             </section>
 
                         {/* Recent Activity Feed */}
-                        <section className="mt-12">
-                            <h2 className="text-2xl font-black text-on-surface mb-6">Recent Activity</h2>
+                         <section className="mt-12">
+                            <h2 className="text-2xl font-black text-on-surface mb-6">{t('clientDashboard.recentActivity')}</h2>
                             <div className="bg-surface-container-low rounded-lg p-6 flex flex-col gap-6">
                                 <div className="flex gap-4">
                                     <div className="bg-primary/20 w-10 h-10 rounded-full flex items-center justify-center shrink-0">
@@ -273,9 +275,9 @@ function ClientDashboard() {
                     {/* Right Column: AI Recommendations - ĐÃ GẮN DỮ LIỆU THẬT */}
                     <div className="col-span-12 lg:col-span-3">
                         <div className="bg-surface-container-low p-6 rounded-lg h-full">
-                            <div className="flex items-center gap-2 mb-8">
+                             <div className="flex items-center gap-2 mb-8">
                                 <span className="material-symbols-outlined text-primary-container" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
-                                <h2 className="text-lg font-black text-on-surface leading-tight uppercase tracking-tight">Top AI Recommended</h2>
+                                <h2 className="text-lg font-black text-on-surface leading-tight uppercase tracking-tight">{t('clientDashboard.topAiRecommended')}</h2>
                             </div>
 
                             {/* KIỂM TRA LOGIC: CÓ JOB THÌ HIỆN AI MATCH, KHÔNG CÓ THÌ KÊU GỌI ĐĂNG TIN */}
@@ -293,14 +295,14 @@ function ClientDashboard() {
                                                                 className="w-12 h-12 object-cover rounded-full ring-2 ring-primary-container ring-offset-2"
                                                                 src={fl.avatar || `https://ui-avatars.com/api/?name=${fl.full_name || 'F'}&background=68fadd&color=00201a`}
                                                             />
-                                                            <div className="bg-primary/10 text-primary text-xs font-black px-2 py-1 rounded">
-                                                                {mockMatchScore}% MATCH
+                                                             <div className="bg-primary/10 text-primary text-xs font-black px-2 py-1 rounded">
+                                                                {mockMatchScore}% {t('clientDashboard.match')}
                                                             </div>
                                                         </div>
-                                                        <h4 className="font-bold text-on-surface">{fl.full_name || "Freelancer Mới"}</h4>
-                                                        <p className="text-xs text-on-surface-variant mt-1 mb-3 truncate">
-                                                            {fl.title || "Chuyên gia tự do"}
-                                                        </p>
+                                                         <h4 className="font-bold text-on-surface">{fl.full_name || t('clientDashboard.newFreelancer')}</h4>
+                                                         <p className="text-[10px] font-bold text-primary uppercase tracking-widest mb-3">
+                                                            {fl.professional_title || t('clientDashboard.expertLabel')}
+                                                         </p>
 
                                                         <div className="flex flex-wrap gap-1 mb-4">
                                                             {fl.skills && fl.skills.length > 0 ? (
@@ -309,50 +311,50 @@ function ClientDashboard() {
                                                                         {skill.name || skill}
                                                                     </span>
                                                                 ))
-                                                            ) : (
+                                                             ) : (
                                                                 <span className="text-[10px] font-medium bg-surface-container-high text-slate-400 px-2 py-0.5 rounded">
-                                                                    Chưa cập nhật
+                                                                    {t('common.unupdatedLabel')}
                                                                 </span>
                                                             )}
                                                         </div>
 
-                                                        <div className="flex items-center justify-between border-t border-surface-container-low pt-4">
+                                                         <div className="flex items-center justify-between border-t border-surface-container-low pt-4">
                                                             <span className="text-sm font-black text-on-surface">
-                                                                {Number(fl.hourly_rate || 0).toLocaleString('vi-VN')} <span className="text-[10px] text-on-surface-variant font-normal">VNĐ/giờ</span>
+                                                                {Number(fl.hourly_rate || 0).toLocaleString(t('common.locale'))} <span className="text-[10px] text-on-surface-variant font-normal">{t('clientDashboard.vnd')}/{t('clientDashboard.hour')}</span>
                                                             </span>
-                                                            <button className="text-primary text-xs font-extrabold uppercase tracking-widest hover:bg-primary hover:text-white px-3 py-2 rounded-full transition-all">
-                                                                Invite
+                                                             <button className="text-primary text-xs font-extrabold uppercase tracking-widest hover:bg-primary hover:text-white px-3 py-2 rounded-full transition-all">
+                                                                {t('clientDashboard.invite')}
                                                             </button>
                                                         </div>
                                                     </div>
                                                 );
                                             })
-                                        ) : (
-                                            <div className="text-center py-10 bg-surface-container-lowest rounded-lg border border-dashed border-outline-variant/50">
-                                                <p className="text-sm text-slate-400 font-medium">Chưa có ứng viên nào<br />trong hệ thống.</p>
-                                            </div>
-                                        )}
+                                         ) : (
+                                             <div className="text-center py-10 bg-surface-container-lowest rounded-lg border border-dashed border-outline-variant/50">
+                                             <p className="text-sm text-slate-400 font-medium">{t('clientDashboard.noCandidates')}</p>
+                                             </div>
+                                         )}
                                     </div>
 
-                                    <button className="w-full mt-6 py-4 border-2 border-dashed border-primary/20 text-primary font-bold rounded-lg hover:bg-primary/5 transition-colors">
-                                        Discover More Talent
+                                     <button className="w-full mt-6 py-4 border-2 border-dashed border-primary/20 text-primary font-bold rounded-lg hover:bg-primary/5 transition-colors">
+                                        {t('clientDashboard.discoverTalent')}
                                     </button>
                                 </>
                             ) : (
-                                /* TRẠNG THÁI TRỐNG: DÀNH CHO CLIENT CHƯA CÓ CÔNG VIỆC NÀO */
-                                <div className="text-center py-10 bg-surface-container-lowest rounded-xl border border-dashed border-primary/30 shadow-sm mt-4">
+                                /* TRẠNG THÁI TRỐNG: DÀNH CHO CLIENT C */
+                                <div className="text-center p-6">
                                     <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
                                         <span className="material-symbols-outlined text-primary text-3xl">post_add</span>
                                     </div>
-                                    <h4 className="font-bold text-slate-800 mb-2">AI đang chờ dữ liệu</h4>
+                                    <h4 className="font-bold text-slate-800 mb-2">{t('clientDashboard.aiWaitingData')}</h4>
                                     <p className="text-sm text-slate-500 mb-6 px-4 leading-relaxed">
-                                        Đăng tin tuyển dụng đầu tiên của bạn để Hệ thống AI quét và đề xuất những ứng viên xuất sắc nhất.
+                                        {t('clientDashboard.postFirstJob')}
                                     </p>
                                     <button
                                         onClick={() => navigate('/post-job')}
                                         className="bg-primary text-white font-bold text-sm px-6 py-3 rounded-full hover:bg-teal-800 active:scale-95 transition-all shadow-md"
                                     >
-                                        Đăng tin ngay
+                                        {t('clientDashboard.postNow')}
                                     </button>
                                 </div>
                             )}
@@ -372,7 +374,7 @@ function ClientDashboard() {
                 job={reviewModal.job}
                 revieweeId={reviewModal.revieweeId}
                 revieweeName={reviewModal.revieweeName}
-                onSuccess={() => alert("Cảm ơn bạn đã đánh giá!")}
+                onSuccess={() => alert(t('clientDashboard.reviewSuccess'))}
             />
         </div>
     );

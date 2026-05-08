@@ -21,6 +21,7 @@ class NotificationViewSet(viewsets.ModelViewSet):
 
 # Class xử lý API (View) cho AIChatHistoryViewSet
 class AIChatHistoryViewSet(viewsets.ModelViewSet):
+    queryset = AIChatHistory.objects.all()
     serializer_class = AIChatHistorySerializer
     permission_classes = [permissions.IsAuthenticated]
 

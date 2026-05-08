@@ -1,16 +1,45 @@
 import React, { useState, useEffect } from 'react';
 import axios from '../api';
 import MoMoPaymentModal from '../components/MoMoPaymentModal';
+import FreelancerSidebar from '../components/FreelancerSidebar';
+import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 
 const WalletPage = () => {
+  const { t } = useTranslation();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedPackage, setSelectedPackage] = useState('pro');
   const [isMoMoModalOpen, setIsMoMoModalOpen] = useState(false);
+  const [profile, setProfile] = useState(null);
+  const navigate = useNavigate();
   
   const packages = {
-    free: { id: 'free', name: 'Miễn phí', price: 0, duration: 'vĩnh viễn', desc: 'Gói mặc định', features: ['6 Hồ sơ', '3 Đề xuất công việc', 'Bản mẫu CV tiêu chuẩn'] },
-    pro: { id: 'pro', name: 'AI Pro', price: 50000, duration: 'tháng', desc: 'Nâng cấp AI Pro', features: ['Gửi tối đa 12 hồ sơ', 'Không giới hạn nộp đơn ứng tuyển', 'Bản mẫu CV/Cover Letter Cao cấp', 'Hỗ trợ 1-1 qua AI'] }
+    free: { 
+        id: 'free', 
+        name: t('wallet.free'), 
+        price: 0, 
+        duration: t('wallet.forever'), 
+        desc: t('wallet.freeDesc'), 
+        features: [
+            t('wallet.features.profiles', { count: 6 }), 
+            t('wallet.features.recommendations', { count: 3 }), 
+            t('wallet.features.cvTemplates')
+        ] 
+    },
+    pro: { 
+        id: 'pro', 
+        name: t('wallet.pro'), 
+        price: 50000, 
+        duration: t('wallet.month'), 
+        desc: t('wallet.proDesc'), 
+        features: [
+            t('wallet.features.maxProfiles'), 
+            t('wallet.features.unlimited'), 
+            t('wallet.features.premiumTemplates'), 
+            t('wallet.features.support')
+        ] 
+    }
   };
 
   const fetchData = async () => {
@@ -24,11 +53,32 @@ const WalletPage = () => {
     }
   };
 
+  const username = sessionStorage.getItem('username') || 'Freelancer';
+  const userId = sessionStorage.getItem('user_id');
+
+  const fetchProfile = async () => {
+    try {
+      const res = await axios.get('freelancers/');
+      const allProfiles = res.data.results || res.data;
+      const myProfile = allProfiles.find(p => String(p.user) === String(userId));
+      setProfile(myProfile);
+    } catch (err) {
+      console.error('Failed to fetch profile', err);
+    }
+  };
+
+  const handleLogout = (e) => {
+    if (e) e.preventDefault();
+    if (window.confirm(t('aiChat.logoutConfirm'))) {
+      sessionStorage.clear();
+      navigate('/');
+    }
+  };
+
   useEffect(() => {
     fetchData();
-  }, []);
-
-  const username = sessionStorage.getItem('username') || 'Đình Dũng';
+    if (userId) fetchProfile();
+  }, [userId]);
 
   if (loading) return (
     <div className="min-h-screen bg-[#f8fafb] flex items-center justify-center">
@@ -38,18 +88,54 @@ const WalletPage = () => {
 
   return (
     <div className="min-h-screen bg-[#f8fafb] font-sans antialiased text-[#1e293b]">
-      {/* Header Path */}
+      {/* SideNavBar */}
+      <FreelancerSidebar 
+        profile={profile} 
+        username={username} 
+        handleLogout={handleLogout} 
+      />
+      
+      {/* TopNavBar Đồng bộ */}
+      <nav className="fixed top-0 w-full z-50 glass-nav flex justify-between items-center px-6 py-3 shadow-xl shadow-teal-950/5">
+        <div className="flex items-center gap-4">
+          <span className="text-xl font-bold tracking-tighter text-teal-700">FreelanceAI</span>
+          <div className="hidden md:flex ml-8 gap-6"></div>
+        </div>
+        <div className="flex items-center gap-4">
+          <button
+            onClick={() => navigate('/notifications')}
+            className="p-2 text-slate-500 hover:bg-teal-50/50 rounded-full transition-colors active:scale-95 duration-200 relative"
+          >
+            <span className="material-symbols-outlined">notifications</span>
+          </button>
+          <button className="p-2 text-slate-500 hover:bg-teal-50/50 rounded-full transition-colors active:scale-95 duration-200">
+            <span className="material-symbols-outlined">dark_mode</span>
+          </button>
+          <div className="h-8 w-[1px] bg-outline-variant/30 mx-2"></div>
+          <span className="text-sm font-medium tracking-tight text-teal-600">
+            {username}
+          </span>
+          <img
+            alt="User avatar"
+            className="w-10 h-10 rounded-full object-cover ring-2 ring-primary/10"
+            src={profile?.avatar || `https://ui-avatars.com/api/?name=${username}`}
+          />
+        </div>
+      </nav>
+
+      <div className="md:ml-64 pt-20">
+        {/* Header Path */}
       <div className="bg-white py-4 px-6 md:px-12 border-b border-slate-100">
           <div className="max-w-7xl mx-auto flex items-center gap-2 text-xs font-medium text-slate-400">
               <span className="material-symbols-outlined text-sm">home</span>
-              <span>Thanh toán</span>
+              <span>{t('wallet.headerPath')}</span>
               <span className="material-symbols-outlined text-[10px]">chevron_right</span>
-              <span className="text-slate-900 font-bold">Nâng cấp tài khoản FreelanceAI Pro</span>
+              <span className="text-slate-900 font-bold">{t('wallet.upgradeTitle')}</span>
           </div>
       </div>
 
       <div className="max-w-7xl mx-auto px-6 md:px-12 py-10">
-        <h1 className="text-2xl font-black text-slate-800 mb-10 tracking-tight">Thanh toán nâng cấp Tài khoản FreelanceAI Pro</h1>
+        <h1 className="text-2xl font-black text-slate-800 mb-10 tracking-tight">{t('wallet.upgradeTitle')}</h1>
 
         <div className="grid lg:grid-cols-12 gap-10 items-start">
           
@@ -59,8 +145,8 @@ const WalletPage = () => {
             {/* STEP 1: Chọn gói */}
             <section>
                 <div className="flex justify-between items-center mb-6">
-                    <h2 className="text-lg font-black text-slate-800">Bước 1: Chọn gói nâng cấp</h2>
-                    <button className="text-[10px] font-bold text-slate-500 bg-slate-100 px-3 py-1.5 rounded uppercase tracking-tighter hover:bg-slate-200 transition-colors">Sử dụng Mã kích hoạt quà tặng</button>
+                    <h2 className="text-lg font-black text-slate-800">{t('wallet.step1')}</h2>
+                    <button className="text-[10px] font-bold text-slate-500 bg-slate-100 px-3 py-1.5 rounded uppercase tracking-tighter hover:bg-slate-200 transition-colors">{t('wallet.giftCode')}</button>
                 </div>
 
                 <div className="grid md:grid-cols-2 gap-6">
@@ -85,7 +171,7 @@ const WalletPage = () => {
                                 </li>
                             ))}
                         </ul>
-                        <button className={`w-full py-3 rounded-xl font-bold text-sm transition-all ${selectedPackage === 'free' ? 'bg-teal-700 text-white shadow-lg' : 'bg-slate-50 text-slate-400'}`}>Sử dụng</button>
+                        <button className={`w-full py-3 rounded-xl font-bold text-sm transition-all ${selectedPackage === 'free' ? 'bg-teal-700 text-white shadow-lg' : 'bg-slate-50 text-slate-400'}`}>{t('wallet.usePackage')}</button>
                     </div>
 
                     {/* Pro Card */}
@@ -103,7 +189,7 @@ const WalletPage = () => {
                             </div>
                             <div className="text-right">
                                 <span className="text-white font-black text-lg">50,000 VNĐ</span>
-                                <span className="text-slate-400 text-[10px] block font-bold uppercase">/ tháng</span>
+                                <span className="text-slate-400 text-[10px] block font-bold uppercase">/ {t('wallet.month')}</span>
                             </div>
                         </div>
                         <div className="h-[1px] bg-white/10 mb-6 relative z-10"></div>
@@ -121,7 +207,7 @@ const WalletPage = () => {
 
             {/* STEP 2: Thanh toán */}
             <section>
-                <h2 className="text-lg font-black text-slate-800 mb-6">Bước 2: Chọn hình thức thanh toán</h2>
+                <h2 className="text-lg font-black text-slate-800 mb-6">{t('wallet.step2')}</h2>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     {/* MoMo Card */}
                     <div 
@@ -131,19 +217,19 @@ const WalletPage = () => {
                         <div className="w-12 h-12 bg-pink-500 rounded-2xl flex items-center justify-center mb-4 shadow-lg shadow-pink-500/20">
                             <img src="https://upload.wikimedia.org/wikipedia/vi/f/fe/MoMo_Logo.png" alt="MoMo" className="w-8 h-8 brightness-0 invert" />
                         </div>
-                        <span className="text-xs font-black text-pink-600 uppercase tracking-widest text-center">Thanh toán bằng ví MoMo</span>
+                        <span className="text-xs font-black text-pink-600 uppercase tracking-widest text-center">{t('wallet.momoTitle')}</span>
                     </div>
 
                     {/* Card Payment (Disabled) */}
                     <div className="bg-slate-50 rounded-2xl border-2 border-slate-100 p-8 flex flex-col items-center justify-center text-center opacity-50 grayscale cursor-not-allowed">
                         <span className="material-symbols-outlined text-4xl text-slate-400 mb-4">credit_card</span>
-                        <p className="text-sm font-bold text-slate-500 uppercase tracking-widest">Thẻ Tín dụng / Ghi nợ</p>
+                        <p className="text-sm font-bold text-slate-500 uppercase tracking-widest">{t('wallet.cardTitle')}</p>
                     </div>
 
                     {/* Bank Transfer (Disabled) */}
                     <div className="bg-slate-50 rounded-2xl border-2 border-slate-100 p-8 flex flex-col items-center justify-center text-center opacity-50 grayscale cursor-not-allowed">
                         <span className="material-symbols-outlined text-4xl text-slate-400 mb-4">account_balance</span>
-                        <p className="text-sm font-bold text-slate-500 uppercase tracking-widest leading-tight">Chuyển khoản<br/>Ngân hàng</p>
+                        <p className="text-sm font-bold text-slate-500 uppercase tracking-widest leading-tight">{t('wallet.bankTitle')}</p>
                     </div>
                 </div>
             </section>
@@ -151,7 +237,7 @@ const WalletPage = () => {
             <div className="mt-20 flex gap-3 text-[10px] text-slate-400 leading-relaxed italic">
                 <span className="material-symbols-outlined text-xs text-red-500">call</span>
                 <p>
-                    Nếu có vấn đề về thanh toán và nâng cấp tài khoản vui lòng liên hệ: 
+                    {t('wallet.supportContact')}
                     <span className="text-teal-600 font-bold mx-1">support@freelanceai.vn</span> 
                     hoặc hotline: <span className="text-slate-700 font-bold">(024) 6680 5588</span> (Giờ hành chính)
                 </p>
@@ -172,7 +258,7 @@ const WalletPage = () => {
                         <h4 className="text-sm font-black text-slate-800">{username}</h4>
                         <div className="flex items-center gap-1">
                             <span className="material-symbols-outlined text-[10px] text-blue-500">verified</span>
-                            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-tighter italic">Tài khoản xác thực</span>
+                            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-tighter italic">{t('wallet.verifiedAccount')}</span>
                         </div>
                     </div>
                 </div>
@@ -180,22 +266,22 @@ const WalletPage = () => {
 
             {/* Invoice Detail */}
             <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-8">
-                <h3 className="text-lg font-black text-slate-800 mb-8 tracking-tight">Hóa đơn của bạn</h3>
+                <h3 className="text-lg font-black text-slate-800 mb-8 tracking-tight">{t('wallet.invoiceTitle')}</h3>
                 <div className="space-y-6">
                     <div className="flex justify-between text-sm">
-                        <span className="text-slate-400 font-medium">Tên gói:</span>
+                        <span className="text-slate-400 font-medium">{t('wallet.packageName')}:</span>
                         <span className="font-black text-slate-800 uppercase tracking-tight">{packages[selectedPackage].name}</span>
                     </div>
                     <div className="flex justify-between text-sm">
-                        <span className="text-slate-400 font-medium">Thời gian:</span>
+                        <span className="text-slate-400 font-medium">{t('wallet.duration')}:</span>
                         <span className="font-black text-slate-800">1 {packages[selectedPackage].duration}</span>
                     </div>
                     <div className="flex justify-between text-sm">
-                        <span className="text-slate-400 font-medium">Thành tiền:</span>
+                        <span className="text-slate-400 font-medium">{t('wallet.total')}:</span>
                         <span className="font-black text-slate-800">{packages[selectedPackage].price.toLocaleString('vi-VN')} VNĐ</span>
                     </div>
                     <div className="flex justify-between text-sm">
-                        <span className="text-slate-400 font-medium">Thuế/Phí:</span>
+                        <span className="text-slate-400 font-medium">{t('wallet.tax')}:</span>
                         <span className="font-black text-slate-800">0 VNĐ</span>
                     </div>
                 </div>
@@ -207,7 +293,7 @@ const WalletPage = () => {
                     disabled={selectedPackage === 'free'}
                     className={`w-full py-4 rounded-full font-black text-sm shadow-xl transition-all active:scale-95 ${selectedPackage === 'free' ? 'bg-slate-100 text-slate-300 cursor-not-allowed' : 'bg-[#004d3d] text-white hover:bg-[#003d30] shadow-teal-900/10'}`}
                 >
-                    Tiếp tục thanh toán qua MoMo
+                    {t('wallet.continuePayment')}
                 </button>
             </div>
           </div>
@@ -221,12 +307,13 @@ const WalletPage = () => {
           orderInfo={packages[selectedPackage].desc}
           onClose={() => setIsMoMoModalOpen(false)}
           onSuccess={() => {
-            alert('Nâng cấp tài khoản thành công! Quyền hạn PRO đã được kích hoạt.');
+            alert(t('wallet.successMessage'));
             setIsMoMoModalOpen(false);
             fetchData();
           }}
         />
       )}
+      </div>
     </div>
   );
 };
