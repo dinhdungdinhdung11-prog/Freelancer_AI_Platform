@@ -22,7 +22,7 @@ import MyAISkills from './pages/MyAISkills';
 import Settings from './pages/Settings';
 import Applications from './pages/Applications';
 import Learning from './pages/Learning';
-
+import TalentPool from './pages/TalentPool';
 
 // 🛡️ BẢO VỆ ROUTE (Đã được vá lỗi chống lặp vô hạn)
 const ProtectedRoute = ({ children, allowedRole }) => {
@@ -114,11 +114,12 @@ function App() {
             <JobApplicants />
           </ProtectedRoute>
         } />
-        <Route path="/applicant-profile/:id" element={
+        <Route path="/talent-pool" element={
           <ProtectedRoute allowedRole="client">
-            <PublicFreelancerProfile />
+            <TalentPool />
           </ProtectedRoute>
         } />
+        <Route path="/freelancer-profile/:id" element={<PublicFreelancerProfile />} />
 
         <Route path="/notifications" element={
           <ProtectedRoute>

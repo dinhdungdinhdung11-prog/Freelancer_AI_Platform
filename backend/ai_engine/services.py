@@ -31,7 +31,7 @@ def process_cv_with_ai(freelancer_profile_id, cv_absolute_path):
         
         # 2. Gọi API sử dụng model Gemini 2.5 Flash, truyền cả file và system_instruction
         response = client.models.generate_content(
-            model="gemini-flash-latest", 
+            model="gemini-2.5-flash", 
             contents=[cv_file_uploaded, system_instruction],
             config=types.GenerateContentConfig(
                 response_mime_type="application/json", # Ép AI trả về JSON thuần
@@ -93,20 +93,41 @@ def generate_micro_quiz(task_title, career_goal):
     from .models import QuestionBank
     import random
     
-    # 1. Trích xuất Keyword siêu cơ bản (VD: "Học React Hooks" -> "React")
-    # Để an toàn cho đồ án, ta lấy các từ dài làm keyword
-    keywords = [word for word in task_title.split() if len(word) > 2]
+    # 1. Trích xuất Keyword chất lượng hơn (bỏ qua các từ quá ngắn hoặc quá phổ biến)
+    stop_words = ["học", "làm", "việc", "với", "cho", "của", "tại", "nâng", "cao", "cơ", "bản"]
+    keywords = [word for word in task_title.lower().split() if len(word) > 2 and word not in stop_words]
     
-    # 2. Tìm trong Database
+    # 2. Tìm trong Database (Ưu tiên khớp cả cụm từ trước)
     db_questions = []
-    for kw in keywords:
-        # Lấy tối đa 10 câu hỏi khớp với keyword
-        qs = list(QuestionBank.objects.filter(skill_topic__icontains=kw).order_by('?')[:10])
-        db_questions.extend(qs)
-        if len(db_questions) >= 10:
-            break
+    
+    # Kiểm tra xem task_title có liên quan đến English/TOEIC không để tránh "nhiễm" toán học
+    english_keywords = ["tiếng anh", "english", "toeic", "ielts", "vựng", "ngữ pháp", "english", "communication"]
+    is_english_task = any(ekw in task_title.lower() for ekw in english_keywords)
+    math_blacklist = ["ma trận", "vector", "đạo hàm", "tích phân", "matrix", "xác suất", "toán", "phương trình", "định lý", "bayes"]
+
+    # Tìm chính xác theo tiêu đề trước
+    qs_exact = list(QuestionBank.objects.filter(skill_topic__icontains=task_title).order_by('?')[:10])
+    
+    if is_english_task:
+        # Loại bỏ các câu hỏi có chứa từ khóa toán học nếu đây là bài học Tiếng Anh
+        qs_exact = [q for q in qs_exact if not any(mkw in q.question_text.lower() for mkw in math_blacklist)]
+
+    db_questions.extend(qs_exact)
+
+    if len(db_questions) < 10:
+        for kw in keywords:
+            # Chỉ lấy các câu hỏi thực sự khớp với keyword quan trọng
+            qs = list(QuestionBank.objects.filter(skill_topic__iexact=kw).order_by('?')[:5])
+            if is_english_task:
+                qs = [q for q in qs if not any(mkw in q.question_text.lower() for mkw in math_blacklist)]
             
-    # Lấy ngẫu nhiên tối đa 10 câu nếu dư
+            for q in qs:
+                if q not in db_questions:
+                    db_questions.append(q)
+            if len(db_questions) >= 10:
+                break
+            
+    # Lấy ngẫu nhiên tối đa 10 câu
     random.shuffle(db_questions)
     selected_db_questions = db_questions[:10]
     
@@ -124,13 +145,20 @@ def generate_micro_quiz(task_title, career_goal):
     needed_count = 10 - len(final_quiz)
     
     if needed_count > 0:
-        goal_text = f"Mục tiêu nghề nghiệp: {career_goal}" if career_goal else ""
+        goal_text = f"Mục tiêu nghề nghiệp dài hạn của người dùng: {career_goal}" if career_goal else ""
         
         prompt = f"""
-        Bạn là một chuyên gia đánh giá năng lực. Ứng viên đang học chủ đề: "{task_title}".
+        Bạn là một chuyên gia đánh giá năng lực học thuật. Ứng viên đang thực hiện nhiệm vụ học tập: "{task_title}".
         {goal_text}
         
-        Hãy sinh ra chính xác {needed_count} câu hỏi trắc nghiệm ngắn gọn để kiểm tra kiến thức của họ về "{task_title}".
+        NHIỆM VỤ CỦA BẠN:
+        1. Sinh ra chính xác {needed_count} câu hỏi trắc nghiệm kiểm tra kiến thức về CHỦ ĐỀ: "{task_title}".
+        2. QUAN TRỌNG NHẤT: Nội dung câu hỏi PHẢI tập trung 100% vào nhiệm vụ "{task_title}". 
+           - Nếu "{task_title}" là về Tiếng Anh, hãy hỏi về từ vựng/ngữ pháp/giao tiếp.
+           - Nếu "{task_title}" là về Kỹ năng mềm, hãy hỏi về tình huống kỹ năng mềm.
+           - TUYỆT ĐỐI KHÔNG hỏi về lập trình, toán học hay công nghệ của {career_goal} trừ khi chính tiêu đề "{task_title}" yêu cầu điều đó.
+        3. Mục tiêu nghề nghiệp chỉ dùng để cung cấp ngữ cảnh thực tế (Ví dụ: Nếu học Tiếng Anh, có thể dùng ví dụ về tình huống làm việc trong ngành {career_goal}).
+        
         Mức độ câu hỏi: Vừa phải, mang tính thực tế.
         
         Trả về định dạng JSON thuần túy (không chứa block code markdown ```json):
@@ -139,14 +167,14 @@ def generate_micro_quiz(task_title, career_goal):
             "question": "Nội dung câu hỏi?",
             "options": ["A. Lựa chọn 1", "B. Lựa chọn 2", "C. Lựa chọn 3", "D. Lựa chọn 4"],
             "correct_answer_index": 0,
-            "explanation": "Giải thích ngắn gọn."
+            "explanation": "Giải thích ngắn gọn tại sao chọn đáp án này."
           }}
         ]
         """
         
         try:
             response = client.models.generate_content(
-                model="gemini-flash-latest", 
+                model="gemini-2.5-flash", 
                 contents=prompt,
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
@@ -155,11 +183,12 @@ def generate_micro_quiz(task_title, career_goal):
             
             ai_generated_questions = json.loads(response.text)
             
-            # Ngầm lưu lại vào Database để dùng cho lần sau
+            # Lưu lại vào Database để dùng cho lần sau (lấy keyword đầu tiên làm topic)
+            topic_to_save = keywords[0] if keywords else task_title[:50]
             for ai_q in ai_generated_questions:
                 try:
                     QuestionBank.objects.create(
-                        skill_topic=keywords[0] if keywords else task_title[:50],
+                        skill_topic=topic_to_save,
                         difficulty="MEDIUM",
                         question_text=ai_q.get("question", ""),
                         options=ai_q.get("options", []),
@@ -167,11 +196,10 @@ def generate_micro_quiz(task_title, career_goal):
                         explanation=ai_q.get("explanation", "")
                     )
                 except Exception:
-                    pass # Bỏ qua nếu lỗi lưu DB
+                    pass 
                     
             final_quiz.extend(ai_generated_questions)
         except Exception as e:
-            # Nếu AI lỗi nhưng đã có câu hỏi trong DB thì vẫn trả về câu hỏi DB
             if len(final_quiz) == 0:
                 return {"status": "error", "message": f"Lỗi sinh Quiz: {str(e)}"}
 
@@ -207,7 +235,7 @@ def generate_mini_project(profile, topic_interest):
     
     try:
         response = client.models.generate_content(
-            model="gemini-flash-latest", 
+            model="gemini-2.5-flash", 
             contents=prompt,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
@@ -220,15 +248,27 @@ def generate_mini_project(profile, topic_interest):
         return {"status": "error", "message": f"Lỗi sinh Project: {str(e)}"}
             
 # Hàm lấy dữ liệu ai chat response
-def get_ai_chat_response(user, user_message):
+def get_ai_chat_response(user, user_message, session_id=None):
     """
     Hàm nhận tin nhắn của User, gửi cho Gemini và lưu lịch sử chat.
     """
+    system_instruction = """
+    Bạn là một chuyên gia hỗ trợ trong lĩnh vực Công nghệ thông tin (IT) và Freelance trên nền tảng FreelanceAI.
+    
+    QUY TẮC QUAN TRỌNG:
+    1. Chỉ trả lời các câu hỏi liên quan đến Công nghệ thông tin, lập trình, tư vấn sự nghiệp IT, kỹ năng chuyên môn, và các vấn đề liên quan đến nền tảng FreelanceAI.
+    2. Nếu người dùng hỏi về các chủ đề KHÔNG liên quan (ví dụ: bóng đá, người nổi tiếng như Messi, giải trí, nấu ăn, v.v.), hãy lịch sự từ chối và giải thích rằng bạn là Trợ lý AI chuyên trách về CNTT nên chỉ hỗ trợ các vấn đề trong lĩnh vực này.
+    3. Luôn giữ thái độ chuyên nghiệp, hữu ích và tập trung vào chuyên môn IT.
+    """
+
     try:
-        # 1. Gọi Gemini 2.5 Flash
+        # 1. Gọi Gemini 2.5 Flash với chỉ dẫn hệ thống
         response = client.models.generate_content(
-            model="gemini-flash-latest",
+            model="gemini-2.5-flash",
             contents=user_message,
+            config=types.GenerateContentConfig(
+                system_instruction=system_instruction
+            )
         )
         ai_reply = response.text
 
@@ -236,7 +276,8 @@ def get_ai_chat_response(user, user_message):
         AIChatHistory.objects.create(
             user=user,
             user_message=user_message,
-            ai_response=ai_reply
+            ai_response=ai_reply,
+            session_id=session_id
         )
 
         return {"status": "success", "ai_response": ai_reply}
@@ -272,7 +313,7 @@ def generate_bio_with_ai(profile):
         """
         
         response = client.models.generate_content(
-            model="gemini-flash-latest",
+            model="gemini-2.5-flash",
             contents=prompt,
         )
         bio_text = response.text.replace('"', '').replace('```', '').replace('json', '').strip()
@@ -298,7 +339,7 @@ def suggest_skills_with_ai(profile):
         """
         
         response = client.models.generate_content(
-            model="gemini-flash-latest",
+            model="gemini-2.5-flash",
             contents=prompt,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
@@ -376,17 +417,38 @@ def analyze_cv_strengths_weaknesses(freelancer_profile_id, cv_absolute_path, car
         
         # 2. Gọi AI phân tích
         response = client.models.generate_content(
-            model="gemini-flash-latest", 
+            model="gemini-2.5-flash", 
             contents=[cv_file_uploaded, system_instruction],
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
             )
         )
         
-        analysis_data = json.loads(response.text)
-        return {"status": "success", "analysis": analysis_data}
+        # Robust JSON Parsing
+        try:
+            raw_text = response.text.strip()
+            # Remove markdown code blocks if AI ignored the instruction
+            if raw_text.startswith("```"):
+                import re
+                raw_text = re.sub(r"```json\n?|```", "", raw_text).strip()
+            
+            analysis_data = json.loads(raw_text)
+            
+            # Ensure it's a dict and has 'roadmap'
+            if isinstance(analysis_data, list):
+                analysis_data = {"roadmap": analysis_data, "version": "v2.1_auto_wrapped"}
+            
+            if "roadmap" not in analysis_data:
+                analysis_data["roadmap"] = []
+
+            return {"status": "success", "analysis": analysis_data}
+        except Exception as parse_err:
+            print("AI Parsing Error:", parse_err, "Raw text:", response.text)
+            return {"status": "error", "message": f"Dữ liệu AI trả về không đúng định dạng JSON: {str(parse_err)}"}
 
     except Exception as e:
+        import traceback
+        traceback.print_exc()
         return {"status": "error", "message": f"Lỗi AI: {str(e)}"}
 
 def review_interview_answer_with_ai(question_text, question_type, user_answer):
@@ -423,7 +485,7 @@ def review_interview_answer_with_ai(question_text, question_type, user_answer):
     
     try:
         response = client.models.generate_content(
-            model="gemini-flash-latest",
+            model="gemini-2.5-flash",
             contents=[system_instruction],
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
@@ -450,14 +512,24 @@ def generate_interview_prep(career_goal, user=None, current_roadmap_context=None
     goal_text = career_goal if career_goal else "IT Professional"
     company_filter = company_type if company_type and company_type != "All" else None
     
-    # Calculate readiness score from history
-    readiness_score = 50 # Default
+    # Calculate readiness score from history (filtered by current career goal)
+    readiness_score = 0 # Default for new goals
     if user:
         from .models import InterviewPracticeHistory
-        recent_practice = InterviewPracticeHistory.objects.filter(freelancer__user=user).order_by('-created_at')[:5]
+        recent_practice = InterviewPracticeHistory.objects.filter(
+            freelancer__user=user, 
+            career_goal=career_goal
+        ).order_by('-created_at')[:5]
+        
         if recent_practice.exists():
             avg_score = sum(p.score for p in recent_practice) / len(recent_practice)
             readiness_score = int(avg_score)
+        else:
+            # Check if they have ANY history to decide baseline
+            if InterviewPracticeHistory.objects.filter(freelancer__user=user).exists():
+                readiness_score = 20 # Base score for someone with experience in other goals
+            else:
+                readiness_score = 0
     
     selected_qs = []
     
@@ -552,7 +624,7 @@ def generate_interview_prep(career_goal, user=None, current_roadmap_context=None
     
     try:
         response = client.models.generate_content(
-            model="gemini-flash-latest",
+            model="gemini-2.5-flash",
             contents=[system_instruction],
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",

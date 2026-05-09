@@ -14,5 +14,5 @@ class AIChatHistorySerializer(serializers.ModelSerializer):
     # Lớp Meta chứa thông tin cấu hình cho class này
     class Meta:
         model = AIChatHistory
-        fields = ['id', 'user', 'user_message', 'ai_response', 'timestamp']
+        fields = ['id', 'user', 'user_message', 'ai_response', 'session_id', 'timestamp']
         read_only_fields = ['timestamp']

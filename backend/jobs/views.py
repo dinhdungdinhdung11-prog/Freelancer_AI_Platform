@@ -8,8 +8,19 @@ from .services import calculate_and_save_matching_score
 
 class JobViewSet(viewsets.ModelViewSet):
     queryset = Job.objects.all().order_by('-created_at')
-    serializer_serializer = JobSerializer
+    serializer_class = JobSerializer
     permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+
+    def perform_create(self, serializer):
+        # Tự động gán công ty của người dùng hiện tại vào dự án
+        from accounts.models import CompanyProfile
+        try:
+            company = CompanyProfile.objects.get(user=self.request.user)
+            serializer.save(client=company)
+        except CompanyProfile.DoesNotExist:
+            # Nếu user không có profile công ty, ném lỗi rõ ràng hơn
+            from rest_framework.exceptions import ValidationError
+            raise ValidationError({"detail": "Bạn cần cập nhật hồ sơ công ty trước khi đăng tin dự án."})
 
     def get_serializer_class(self):
         return JobSerializer
@@ -25,6 +36,19 @@ class JobViewSet(viewsets.ModelViewSet):
             return Response({'matching_score': score}, status=status.HTTP_200_OK)
         except FreelancerProfile.DoesNotExist:
             return Response({'error': 'Freelancer not found'}, status=status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    @action(detail=True, methods=['get'])
+    def talent_match(self, request, pk=None):
+        job = self.get_object()
+        freelancers = FreelancerProfile.objects.all()
+        results = {}
+        for f in freelancers:
+            # We don't save application here, just calculate
+            score = calculate_and_save_matching_score(job, f, save_application=False)
+            results[f.id] = score
+        return Response(results, status=status.HTTP_200_OK)
 
 class SkillViewSet(viewsets.ModelViewSet):
     queryset = Skill.objects.all()
@@ -41,6 +65,29 @@ class ApplicationViewSet(viewsets.ModelViewSet):
         if freelancer_id:
             queryset = queryset.filter(freelancer_id=freelancer_id)
         return queryset
+
+    @action(detail=True, methods=['post'])
+    def update_status(self, request, pk=None):
+        application = self.get_object()
+        new_status = request.data.get('status')
+        
+        if new_status not in ['Pending', 'Accepted', 'Rejected']:
+            return Response({'error': 'Invalid status'}, status=status.HTTP_400_BAD_REQUEST)
+        
+        # Robust permission check
+        try:
+            # Get the company profile associated with the user
+            company = getattr(request.user, 'company_profile', None)
+            if not company or application.job.client != company:
+                return Response({'error': 'You do not have permission to update this application status.'}, 
+                                status=status.HTTP_403_FORBIDDEN)
+        except Exception as e:
+            return Response({'error': f'Permission check failed: {str(e)}'}, status=status.HTTP_403_FORBIDDEN)
+
+        application.status = new_status
+        application.save()
+        
+        return Response({'status': 'updated', 'new_status': new_status}, status=status.HTTP_200_OK)
 
 class SavedJobViewSet(viewsets.ModelViewSet):
     queryset = SavedJob.objects.all()

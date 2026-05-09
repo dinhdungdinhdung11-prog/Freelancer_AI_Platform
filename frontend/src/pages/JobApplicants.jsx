@@ -158,7 +158,7 @@ const JobApplicants = () => {
                                     <div className="w-full pt-6 space-y-3">
                                         <div className="flex gap-3">
                                             <button
-                                                onClick={() => navigate(`/applicant-profile/${app.freelancer_info?.id}`)}
+                                                onClick={() => navigate(`/freelancer-profile/${app.freelancer_info?.id}`)}
                                                 className="flex-1 py-3 bg-slate-900 text-white rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-slate-800 transition-colors shadow-lg"
                                             >
                                                 <span className="material-symbols-outlined text-sm">visibility</span> Hồ sơ

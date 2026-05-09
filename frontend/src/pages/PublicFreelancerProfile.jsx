@@ -1,12 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import api from '../api';
 
 const PublicFreelancerProfile = () => {
     const { id } = useParams();
     const navigate = useNavigate();
+    const { t } = useTranslation();
     const [profile, setProfile] = useState(null);
+    const [reviews, setReviews] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [selectedStars, setSelectedStars] = useState('all');
 
     useEffect(() => {
         fetchProfile();
@@ -16,12 +20,37 @@ const PublicFreelancerProfile = () => {
         try {
             const response = await api.get(`freelancers/${id}/`);
             setProfile(response.data);
+            if (response.data.user) {
+                fetchReviews(response.data.user);
+            }
         } catch (error) {
             console.error("Error fetching public freelancer profile:", error);
         } finally {
             setLoading(false);
         }
     };
+
+    const fetchReviews = async (userId) => {
+        try {
+            const response = await api.get(`reviews/?reviewee_id=${userId}`);
+            setReviews(response.data.results || response.data);
+        } catch (error) {
+            console.error("Error fetching reviews:", error);
+        }
+    };
+
+    const averageRating = reviews.length > 0 
+        ? (reviews.reduce((acc, item) => acc + item.rating, 0) / reviews.length).toFixed(1)
+        : 0;
+
+    const filteredReviews = selectedStars === 'all' 
+        ? reviews 
+        : reviews.filter(r => r.rating === Number(selectedStars));
+
+    const starCounts = [5, 4, 3, 2, 1].map(star => ({
+        star,
+        count: reviews.filter(r => r.rating === star).length
+    }));
 
     if (loading) return (
         <div className="min-h-screen flex items-center justify-center bg-slate-50">
@@ -39,10 +68,10 @@ const PublicFreelancerProfile = () => {
     return (
         <div className="bg-[#f8fafc] min-h-screen font-body text-slate-900 antialiased pt-24 pb-20 px-4 md:px-8 max-w-7xl mx-auto">
             {/* Top Navigation */}
-            <nav className="fixed top-0 w-full z-50 bg-white/80 backdrop-blur-md border-b border-slate-200 px-8 py-3 flex items-center justify-between shadow-sm">
-                <span onClick={() => navigate(-1)} className="text-2xl font-black text-teal-700 cursor-pointer">FreelanceAI</span>
+            <nav className="fixed top-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-md border-b border-slate-200 px-8 py-3 flex items-center justify-between shadow-sm">
+                <span onClick={() => navigate('/')} className="text-2xl font-black text-teal-700 cursor-pointer">FreelanceAI</span>
                 <button onClick={() => navigate(-1)} className="flex items-center gap-2 text-slate-600 font-bold hover:text-teal-600 transition-colors">
-                    <span className="material-symbols-outlined">arrow_back</span> Quay lại
+                    <span className="material-symbols-outlined">arrow_back</span> {t('common.back')}
                 </button>
             </nav>
 
@@ -51,7 +80,7 @@ const PublicFreelancerProfile = () => {
                 <div className="lg:col-span-12">
                     <article className="bg-white rounded-3xl shadow-sm border border-slate-200 p-10 flex flex-col md:flex-row gap-10 items-center md:items-start text-center md:text-left">
                         <img 
-                            src={profile.avatar || "https://lh3.googleusercontent.com/a/default-user"} 
+                            src={profile.avatar || "https://ui-avatars.com/api/?name=" + profile.full_name} 
                             alt={profile.full_name} 
                             className="w-40 h-40 rounded-full object-cover ring-4 ring-teal-50 shadow-lg"
                         />
@@ -70,7 +99,7 @@ const PublicFreelancerProfile = () => {
                                         onClick={() => navigate(`/chat?user_id=${profile.user}`)}
                                         className="w-full py-3 bg-slate-900 text-white font-bold rounded-2xl flex items-center justify-center gap-2 hover:bg-slate-800 transition-colors shadow-lg"
                                     >
-                                        <span className="material-symbols-outlined text-sm">chat</span> Nhắn tin
+                                        <span className="material-symbols-outlined text-sm">chat</span> {t('sidebar.messages')}
                                     </button>
                                 </div>
                             </div>
@@ -81,6 +110,12 @@ const PublicFreelancerProfile = () => {
                                 <span className="flex items-center gap-1">
                                     <span className="material-symbols-outlined text-teal-500">mail</span> {profile.user_info?.email}
                                 </span>
+                                {reviews.length > 0 && (
+                                    <span className="flex items-center gap-1 text-amber-500">
+                                        <span className="material-symbols-outlined fill-amber-500" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
+                                        {averageRating} ({reviews.length} {t('reviews.total')})
+                                    </span>
+                                )}
                             </div>
                             <p className="text-slate-600 leading-relaxed text-lg max-w-4xl mx-auto md:mx-0">
                                 {profile.bio || 'Ứng viên chưa cung cấp giới thiệu chi tiết.'}
@@ -96,20 +131,21 @@ const PublicFreelancerProfile = () => {
                     </article>
                 </div>
 
-                {/* Left Side: Experience & Education */}
+                {/* Left Side: Experience & Education & REVIEWS */}
                 <div className="lg:col-span-8 space-y-8">
+                    {/* Kinh nghiệm */}
                     <section className="bg-white rounded-3xl shadow-sm border border-slate-200 p-10">
                         <h2 className="text-2xl font-black text-slate-900 mb-8 flex items-center gap-4">
                             <span className="w-2 h-10 bg-teal-600 rounded-full"></span>
                             Kinh nghiệm làm việc
                         </h2>
                         <div className="space-y-10 border-l-2 border-teal-50 pl-8 ml-4">
-                            {profile.experience?.length > 0 ? profile.experience.map((exp, idx) => (
+                            {profile.work_experiences?.length > 0 ? profile.work_experiences.map((exp, idx) => (
                                 <div key={idx} className="relative">
                                     <div className="absolute -left-[41px] top-0 w-4 h-4 bg-teal-600 rounded-full border-4 border-white shadow-sm"></div>
                                     <div className="space-y-2">
                                         <div className="flex justify-between items-start">
-                                            <h3 className="text-xl font-bold text-slate-900">{exp.title}</h3>
+                                            <h3 className="text-xl font-bold text-slate-900">{exp.position}</h3>
                                             <span className="bg-teal-50 text-teal-600 px-3 py-1 rounded-lg text-xs font-black">{exp.duration}</span>
                                         </div>
                                         <p className="text-teal-700 font-bold">{exp.company}</p>
@@ -120,26 +156,116 @@ const PublicFreelancerProfile = () => {
                         </div>
                     </section>
 
+                    {/* Học vấn */}
                     <section className="bg-white rounded-3xl shadow-sm border border-slate-200 p-10">
                         <h2 className="text-2xl font-black text-slate-900 mb-8 flex items-center gap-4">
-                            <span className="w-2 h-10 bg-emerald-500 rounded-full"></span>
+                            <span className="w-2 h-10 bg-indigo-500 rounded-full"></span>
                             Học vấn & Bằng cấp
                         </h2>
-                        <div className="space-y-10 border-l-2 border-emerald-50 pl-8 ml-4">
-                            {profile.education?.length > 0 ? profile.education.map((edu, idx) => (
+                        <div className="space-y-10 border-l-2 border-indigo-50 pl-8 ml-4">
+                            {profile.educations?.length > 0 ? profile.educations.map((edu, idx) => (
                                 <div key={idx} className="relative">
-                                    <div className="absolute -left-[41px] top-0 w-4 h-4 bg-emerald-500 rounded-full border-4 border-white shadow-sm"></div>
+                                    <div className="absolute -left-[41px] top-0 w-4 h-4 bg-indigo-500 rounded-full border-4 border-white shadow-sm"></div>
                                     <div className="space-y-2">
                                         <div className="flex justify-between items-start">
-                                            <h3 className="text-xl font-bold text-slate-900">{edu.title}</h3>
-                                            <span className="bg-emerald-50 text-emerald-600 px-3 py-1 rounded-lg text-xs font-black">{edu.duration}</span>
+                                            <h3 className="text-xl font-bold text-slate-900">{edu.degree}</h3>
+                                            <span className="bg-indigo-50 text-indigo-600 px-3 py-1 rounded-lg text-xs font-black">{edu.duration}</span>
                                         </div>
-                                        <p className="text-emerald-700 font-bold">{edu.school}</p>
+                                        <p className="text-indigo-700 font-bold">{edu.school}</p>
                                         <p className="text-slate-600 leading-relaxed">{edu.description}</p>
                                     </div>
                                 </div>
                             )) : <p className="text-slate-400 italic">Chưa có thông tin học vấn.</p>}
                         </div>
+                    </section>
+
+                    {/* Đánh giá Shopee-style */}
+                    <section className="bg-white rounded-3xl shadow-sm border border-slate-200 p-10">
+                        <h2 className="text-2xl font-black text-slate-900 mb-8 flex items-center gap-4">
+                            <span className="w-2 h-10 bg-amber-500 rounded-full"></span>
+                            {t('reviews.title')}
+                        </h2>
+
+                        {reviews.length > 0 ? (
+                            <div className="space-y-8">
+                                {/* Overview Card */}
+                                <div className="bg-amber-50/30 rounded-2xl p-8 border border-amber-100 flex flex-col md:flex-row gap-8 items-center">
+                                    <div className="text-center md:text-left">
+                                        <div className="text-4xl font-black text-amber-600 flex items-center gap-2 justify-center md:justify-start">
+                                            {averageRating} <span className="text-2xl text-amber-400">/ 5</span>
+                                        </div>
+                                        <div className="flex gap-0.5 mt-2 justify-center md:justify-start">
+                                            {[1, 2, 3, 4, 5].map(s => (
+                                                <span key={s} className="material-symbols-outlined text-amber-400" style={{ fontVariationSettings: `'FILL' ${s <= Math.round(averageRating) ? 1 : 0}` }}>star</span>
+                                            ))}
+                                        </div>
+                                        <p className="text-amber-800/60 text-sm font-bold mt-2">{reviews.length} {t('reviews.total')}</p>
+                                    </div>
+
+                                    <div className="flex-1 flex flex-wrap gap-2">
+                                        <button 
+                                            onClick={() => setSelectedStars('all')}
+                                            className={`px-6 py-2.5 rounded-xl text-sm font-bold transition-all border ${selectedStars === 'all' ? 'bg-amber-500 text-white border-amber-500 shadow-lg shadow-amber-500/20' : 'bg-white text-slate-600 border-slate-200 hover:border-amber-500'}`}
+                                        >
+                                            {t('reviews.all')}
+                                        </button>
+                                        {starCounts.map(({ star, count }) => (
+                                            <button 
+                                                key={star}
+                                                onClick={() => setSelectedStars(star.toString())}
+                                                className={`px-6 py-2.5 rounded-xl text-sm font-bold transition-all border flex items-center gap-2 ${selectedStars === star.toString() ? 'bg-amber-500 text-white border-amber-500 shadow-lg shadow-amber-500/20' : 'bg-white text-slate-600 border-slate-200 hover:border-amber-500'}`}
+                                            >
+                                                {star} <span className="material-symbols-outlined text-xs fill-current" style={{ fontVariationSettings: "'FILL' 1" }}>star</span> ({count})
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {/* Reviews List */}
+                                <div className="space-y-6">
+                                    {filteredReviews.length > 0 ? filteredReviews.map((review) => (
+                                        <div key={review.id} className="p-6 rounded-2xl border border-slate-100 hover:border-amber-200 transition-colors bg-white group">
+                                            <div className="flex gap-4">
+                                                <img src={review.reviewer_avatar} alt={review.reviewer_name} className="w-12 h-12 rounded-full object-cover" />
+                                                <div className="flex-1">
+                                                    <div className="flex justify-between items-start">
+                                                        <div>
+                                                            <h4 className="font-bold text-slate-900">{review.reviewer_name}</h4>
+                                                            <div className="flex gap-0.5 my-1">
+                                                                {[1, 2, 3, 4, 5].map(s => (
+                                                                    <span key={s} className="material-symbols-outlined text-amber-400 text-sm" style={{ fontVariationSettings: `'FILL' ${s <= review.rating ? 1 : 0}` }}>star</span>
+                                                                ))}
+                                                            </div>
+                                                        </div>
+                                                        <span className="text-xs text-slate-400 font-medium">{new Date(review.created_at).toLocaleDateString()}</span>
+                                                    </div>
+                                                    
+                                                    <div className="flex items-center gap-2 mt-1 mb-3">
+                                                        <span className="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded font-bold uppercase tracking-wider">{t('reviews.project')}: {review.job_title}</span>
+                                                        <span className="text-[10px] text-emerald-600 font-bold flex items-center gap-0.5">
+                                                            <span className="material-symbols-outlined text-xs">verified</span> {t('reviews.verifiedHire')}
+                                                        </span>
+                                                    </div>
+
+                                                    <p className="text-slate-600 text-sm leading-relaxed">
+                                                        {review.comment}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )) : (
+                                        <div className="py-20 text-center text-slate-400 font-medium">
+                                            {t('reviews.noReviews')}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="py-20 text-center bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200">
+                                <span className="material-symbols-outlined text-5xl text-slate-300 mb-4">rate_review</span>
+                                <p className="text-slate-400 font-bold">{t('reviews.noReviews')}</p>
+                            </div>
+                        )}
                     </section>
                 </div>
 
@@ -177,23 +303,6 @@ const PublicFreelancerProfile = () => {
                         >
                             Tải CV / Xem CV
                         </a>
-                    </section>
-
-                    <section className="bg-white rounded-3xl shadow-sm border border-slate-200 p-8">
-                        <h3 className="font-bold text-slate-900 mb-6">Thông tin khác</h3>
-                        <div className="space-y-4">
-                            <div className="flex justify-between items-center text-sm">
-                                <span className="font-bold text-slate-400">Website</span>
-                                <a href={profile.portfolio_url} target="_blank" rel="noreferrer" className="text-teal-600 font-bold hover:underline">Link Portfolio</a>
-                            </div>
-                            <div className="flex justify-between items-center text-sm">
-                                <span className="font-bold text-slate-400">Trạng thái</span>
-                                <span className="text-emerald-600 font-black flex items-center gap-1">
-                                    <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></span>
-                                    Sẵn sàng (Open)
-                                </span>
-                            </div>
-                        </div>
                     </section>
                 </div>
             </div>
