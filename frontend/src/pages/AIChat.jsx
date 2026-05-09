@@ -269,10 +269,10 @@ function AIChat() {
                 <div className="p-4">
                     <button
                         onClick={handleNewChat}
-                        className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold transition-all shadow-md shadow-teal-600/20 mb-4"
+                        className="w-full flex items-center justify-center gap-2 py-3.5 px-4 bg-primary hover:bg-surface-tint text-white rounded-2xl font-bold transition-all shadow-lg shadow-primary/20 mb-6 group active:scale-95"
                     >
-                        <span className="material-symbols-outlined text-sm">add</span>
-                        {t('aiChat.newChat') || 'Chat mới'}
+                        <span className="material-symbols-outlined text-xl group-hover:rotate-90 transition-transform duration-300">add</span>
+                        <span className="tracking-tight">{t('aiChat.newChat')}</span>
                     </button>
 
                     <h3 className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-4 px-2">{t('aiChat.recentHistory') || 'Lịch sử gần đây'}</h3>

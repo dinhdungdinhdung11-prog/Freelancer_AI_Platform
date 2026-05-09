@@ -54,7 +54,12 @@ i18n
             unupdatedLabel: "Not updated",
             itProfessional: "IT Professional",
             remote: "Remote",
-            hiddenCompany: "Confidential Company"
+            hiddenCompany: "Confidential Company",
+            back: "Back",
+            account: "Account",
+            logout: "Logout",
+            success: "Success!",
+            error: "An error occurred!"
           },
           applications: {
             title: "My Applications",
@@ -160,7 +165,10 @@ i18n
               hourly: "Hourly"
             },
             match: "Match",
-            loadMore: "Load More Projects"
+            reapply: "Re-apply",
+            loadMore: "Load More Jobs",
+            allCategories: "All Categories",
+            allLevels: "All Levels"
           },
           clientDashboard: {
             welcome: "Welcome",
@@ -366,7 +374,19 @@ i18n
             portfolio: "Portfolio Link",
             successUpdate: "Profile updated successfully! ✨",
             emptyExp: "You have no experience or education yet. Add some above!",
-            skillExists: "This skill already exists!"
+            skillExists: "This skill already exists!",
+            viewPublic: "View Public Profile",
+            subtitle: "Update your information to increase AI-driven matching with employers.",
+            fullName: "Full Name",
+            locationPlaceholder: "Select or enter location",
+            cvFile: "CV File (PDF)",
+            aiSummary: "AI Summary (From CV)",
+            portfolioDesc: "Link to your real-world projects.",
+            extractSuccess: "AI successfully extracted information from your CV!",
+            extractError: "Error during AI analysis.",
+            bioGenError: "Error generating Bio with AI.",
+            suggestSkillsError: "Error getting skill suggestions.",
+            done: "Done"
           },
           learning: {
             title: "Learning Center",
@@ -413,6 +433,14 @@ i18n
               generate: "Generate Project",
               saving: "Saving to Portfolio...",
               saved: "Project saved! View it in your Portfolio."
+            },
+            interview: {
+              title: "Real-world Question Bank",
+              allEnvironments: "All Environments",
+              faang: "FAANG / Big Tech",
+              startup: "Startup",
+              product: "Product Company",
+              outsource: "Outsource Company"
             }
           },
           notifications: {
@@ -477,6 +505,9 @@ i18n
             subtitle: "Job analysis & Profile evaluation",
             welcome: "Hello! I am FreelanceAI's Assistant. I can help you optimize JDs, analyze salary markets, or evaluate candidates. Where would you like to start?",
             placeholder: "Enter request, create JD, or ask AI...",
+            newChat: "New Chat",
+            recentHistory: "Recent History",
+            noHistory: "No chat history",
             suggestions: "Suggested Questions",
             writeJD: "Write a JD",
             writeJDDesc: "Create professional job descriptions in seconds.",
@@ -501,6 +532,26 @@ i18n
             writeJDPrompt: "Help me write a complete JD for a Senior Django Developer position.",
             salaryPrompt: "Analyze the average salary for a React Developer in Vietnam currently.",
             analyzeCandidatePrompt: "Summarize and evaluate candidate Le Ha My's competency based on CV."
+          },
+          settings: {
+            title: "Account Settings",
+            subtitle: "Manage your security and login credentials",
+            oldPassword: "Current Password",
+            newPassword: "New Password",
+            confirmPassword: "Confirm New Password",
+            saveBtn: "Update Password",
+            successPasswordChange: "Password changed successfully!",
+            errorPasswordMismatch: "Confirm password does not match!",
+            errorGeneral: "An error occurred, please try again."
+          },
+          reviews: {
+            title: "Reviews & Feedback",
+            average: "Average Rating",
+            total: "Total Reviews",
+            noReviews: "No reviews yet.",
+            all: "All",
+            project: "Project",
+            verifiedHire: "Verified Hire"
           },
           footer: {
             desc: "Connecting top IT talent with global opportunities. Driven by AI, trusted by professionals worldwide.",
@@ -535,6 +586,34 @@ i18n
               evaluating: "Evaluating your skills and strengths...",
               roadmapping: "Building personalized development roadmap..."
             }
+          },
+          talentPool: {
+            discover: "AI Talent Pool",
+            desc: "AI system automatically ranks and suggests the most suitable experts for your requirements.",
+            matchForProject: "Calculate match for project:",
+            selectJob: "-- Select your project to see Match % --",
+            searchPlaceholder: "Search by skills, name, title...",
+            category: "Category",
+            allCategories: "All Categories",
+            sortBy: "Sort By",
+            matchScore: "Match Score %",
+            aiRank: "Highest AI Rank",
+            rateLowHigh: "Rate: Low → High",
+            rateHighLow: "Rate: High → Low",
+            expLevel: "Experience Level",
+            explore: "Explore",
+            saved: "Saved",
+            aiSuggestions: "AI Suggestions:",
+            activeMatching: "AI Matching Active",
+            loadingMatch: "Calculating match %...",
+            searching: "Searching for talent...",
+            noTalent: "No talent found",
+            noTalentDesc: "Try changing your filter criteria or search keywords.",
+            hourlyRate: "VNĐ/hr",
+            viewProfile: "Profile",
+            sendMessage: "Send Message",
+            expert: "Expert Freelancer",
+            jobsDone: "Jobs"
           }
         }
       },
@@ -580,7 +659,12 @@ i18n
             unupdatedLabel: "Chưa cập nhật",
             itProfessional: "Chuyên gia IT",
             remote: "Làm việc từ xa",
-            hiddenCompany: "Công ty ẩn danh"
+            hiddenCompany: "Công ty ẩn danh",
+            back: "Quay lại",
+            account: "Tài khoản",
+            logout: "Đăng xuất",
+            success: "Thành công!",
+            error: "Đã có lỗi xảy ra!"
           },
           applications: {
             title: "Đơn ứng tuyển của tôi",
@@ -703,7 +787,10 @@ i18n
                 manager: "Manager"
             },
             match: "Tương thích",
-            loadMore: "Xem thêm dự án"
+            reapply: "Ứng tuyển lại",
+            loadMore: "Xem thêm công việc",
+            allCategories: "Tất cả lĩnh vực",
+            allLevels: "Tất cả cấp độ"
         },
           clientDashboard: {
             welcome: "Chào",
@@ -909,7 +996,19 @@ i18n
             portfolio: "Link Portfolio",
             successUpdate: "Cập nhật hồ sơ thành công! ✨",
             emptyExp: "Bạn chưa có kinh nghiệm hay học vấn nào. Hãy nhấn thêm ở trên!",
-            skillExists: "Kỹ năng này đã tồn tại!"
+            skillExists: "Kỹ năng này đã tồn tại!",
+            viewPublic: "Xem hồ sơ công khai",
+            subtitle: "Cập nhật thông tin của bạn để tăng khả năng kết nối với nhà tuyển dụng bằng AI.",
+            fullName: "Họ và tên",
+            locationPlaceholder: "Chọn hoặc nhập vị trí",
+            cvFile: "Hồ sơ CV (PDF)",
+            aiSummary: "Tóm tắt từ AI (Từ CV)",
+            portfolioDesc: "Liên kết tới các dự án thực tế của bạn.",
+            extractSuccess: "AI đã trích xuất thông tin từ CV thành công!",
+            extractError: "Lỗi khi phân tích AI.",
+            bioGenError: "Lỗi khi tạo Bio bằng AI.",
+            suggestSkillsError: "Lỗi khi lấy gợi ý kỹ năng.",
+            done: "Xong"
           },
           learning: {
             title: "Trung tâm học tập",
@@ -956,6 +1055,14 @@ i18n
               generate: "Tạo dự án",
               saving: "Đang lưu vào Portfolio...",
               saved: "Đã lưu dự án! Bạn có thể xem trong Portfolio cá nhân."
+            },
+            interview: {
+              title: "Ngân hàng câu hỏi thực tế",
+              allEnvironments: "Mọi môi trường",
+              faang: "FAANG / Big Tech",
+              startup: "Startup",
+              product: "Công ty Product",
+              outsource: "Công ty Outsource"
             }
           },
           notifications: {
@@ -1020,6 +1127,9 @@ i18n
             subtitle: "Phân tích tin tuyển dụng & Đánh giá hồ sơ",
             welcome: "Xin chào! Tôi là AI Assistant của FreelanceAI. Tôi có thể giúp bạn tối ưu JD (Mô tả công việc), phân tích thị trường lương, hoặc đánh giá ứng viên. Bạn muốn bắt đầu từ đâu?",
             placeholder: "Nhập yêu cầu phân tích, tạo JD, hoặc hỏi AI...",
+            newChat: "Thêm Chat mới",
+            recentHistory: "Lịch sử gần đây",
+            noHistory: "Chưa có lịch sử chat",
             suggestions: "Gợi ý câu hỏi",
             writeJD: "Viết JD tuyển dụng",
             writeJDDesc: "Tạo mô tả công việc chuyên nghiệp chỉ trong vài giây.",
@@ -1044,6 +1154,26 @@ i18n
             writeJDPrompt: "Giúp tôi viết một JD hoàn chỉnh cho vị trí Senior Django Developer.",
             salaryPrompt: "Phân tích mức lương trung bình cho vị trí React Developer tại Việt Nam hiện tại.",
             analyzeCandidatePrompt: "Tóm tắt và đánh giá năng lực của ứng viên Le Ha My dựa trên CV."
+          },
+          settings: {
+            title: "Cài đặt tài khoản",
+            subtitle: "Quản lý bảo mật và thông tin đăng nhập của bạn",
+            oldPassword: "Mật khẩu hiện tại",
+            newPassword: "Mật khẩu mới",
+            confirmPassword: "Xác nhận mật khẩu mới",
+            saveBtn: "Cập nhật mật khẩu",
+            successPasswordChange: "Mật khẩu đã được thay đổi thành công!",
+            errorPasswordMismatch: "Mật khẩu xác nhận không khớp!",
+            errorGeneral: "Có lỗi xảy ra, vui lòng thử lại sau."
+          },
+          reviews: {
+            title: "Đánh giá & Nhận xét",
+            average: "Đánh giá trung bình",
+            total: "Đánh giá",
+            noReviews: "Chưa có đánh giá nào.",
+            all: "Tất cả",
+            project: "Dự án",
+            verifiedHire: "Đã hợp tác"
           },
           footer: {
             desc: "Kết nối tài năng IT hàng đầu với các cơ hội toàn cầu. Vận hành bởi AI, tin dùng bởi chuyên gia trên toàn thế giới.",
@@ -1078,6 +1208,34 @@ i18n
               evaluating: "Đang đánh giá kỹ năng và điểm mạnh của bạn...",
               roadmapping: "Đang xây dựng lộ trình phát triển cá nhân hóa..."
             }
+          },
+          talentPool: {
+            discover: "Nguồn nhân tài AI",
+            desc: "Hệ thống AI tự động xếp hạng và gợi ý những chuyên gia phù hợp nhất với yêu cầu của bạn.",
+            matchForProject: "Tính độ phù hợp cho dự án:",
+            selectJob: "-- Chọn dự án để xem Match % --",
+            searchPlaceholder: "Tìm kỹ năng, tên, chức danh...",
+            category: "Lĩnh vực",
+            allCategories: "Tất cả lĩnh vực",
+            sortBy: "Sắp xếp",
+            matchScore: "Độ phù hợp %",
+            aiRank: "Điểm AI cao nhất",
+            rateLowHigh: "Giá thuê: Thấp → Cao",
+            rateHighLow: "Giá thuê: Cao → Thấp",
+            expLevel: "Level kinh nghiệm",
+            explore: "Khám phá",
+            saved: "Đã lưu",
+            aiSuggestions: "Gợi ý từ AI:",
+            activeMatching: "Đang khớp lệnh AI",
+            loadingMatch: "Đang tính toán độ phù hợp %...",
+            searching: "Đang tìm kiếm nhân tài...",
+            noTalent: "Không tìm thấy nhân tài",
+            noTalentDesc: "Hãy thử thay đổi tiêu chí lọc hoặc từ khóa tìm kiếm.",
+            hourlyRate: "VNĐ/giờ",
+            viewProfile: "Hồ sơ",
+            sendMessage: "Gửi tin nhắn",
+            expert: "Chuyên gia Freelancer",
+            jobsDone: "Dự án"
           }
         }
       }

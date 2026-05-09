@@ -13,7 +13,7 @@ function ClientSidebar({ companyName, handleLogout }) {
         { name: t('sidebar.myJobs'), icon: 'work', path: '/my-jobs' },
         { name: t('sidebar.messages'), icon: 'chat', path: '/chat' },
         { name: t('sidebar.companyProfile'), icon: 'domain', path: '/company' },
-        { name: t('sidebar.talentPool'), icon: 'group', path: '#' },
+        { name: t('sidebar.talentPool'), icon: 'group', path: '/talent-pool' },
         { name: t('sidebar.aiChat'), icon: 'smart_toy', path: '/ai-chat' },
         { name: t('sidebar.settings'), icon: 'settings', path: '/settings' },
     ];

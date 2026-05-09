@@ -13,6 +13,7 @@ function PostJob() {
     const [company, setCompany] = useState(null);
     const [showModal, setShowModal] = useState(false);
     const [loading, setLoading] = useState(false);
+    const editorRef = React.useRef(null);
 
     // State lưu dữ liệu form (Khớp với Django Model)
     const [formData, setFormData] = useState({
@@ -57,6 +58,13 @@ function PostJob() {
         };
         if (userId) fetchCompany();
     }, [userId]);
+
+    // Đặt nội dung ban đầu cho trình soạn thảo (chỉ chạy 1 lần khi mount)
+    useEffect(() => {
+        if (editorRef.current && formData.description && !editorRef.current.innerHTML) {
+            editorRef.current.innerHTML = formData.description;
+        }
+    }, []);
 
     // --- 3. CÁC HÀM XỬ LÝ ---
     const handleLogout = (e) => {
@@ -133,7 +141,13 @@ function PostJob() {
             return;
         }
 
+        if (!company) {
+            alert("Không tìm thấy thông tin công ty. Vui lòng kiểm tra lại hồ sơ công ty của bạn.");
+            return;
+        }
+
         setLoading(true);
+        console.log("Dữ liệu công ty hiện tại:", company);
 
         try {
             // Gói dữ liệu gửi lên Django
@@ -150,6 +164,8 @@ function PostJob() {
                 category: formData.categories.join(', ') || 'General IT',
                 requirements: skills.map(s => ({ skill: s, weight: 1.0 }))
             };
+
+            console.log("Payload gửi đi (đã dọn dẹp):", payload);
 
             await api.post('jobs/', payload);
             setShowModal(true);
@@ -245,20 +261,79 @@ function PostJob() {
                             {/* Section 2: Job Description */}
                             <section className="bg-surface-container-lowest p-8 rounded-lg shadow-sm border border-slate-100">
                                 <label className="block text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-4">{t('postJob.jobDesc')}</label>
-                                <div className="min-h-[300px] border border-outline-variant/30 rounded-xl p-6 focus-within:ring-2 ring-primary/20 transition-shadow">
-                                    <div className="flex gap-4 mb-4 border-b border-outline-variant/10 pb-4">
-                                        <span className="material-symbols-outlined cursor-pointer text-outline hover:text-primary">format_bold</span>
-                                        <span className="material-symbols-outlined cursor-pointer text-outline hover:text-primary">format_italic</span>
-                                        <span className="material-symbols-outlined cursor-pointer text-outline hover:text-primary">format_list_bulleted</span>
+                                <div className="min-h-[400px] border border-outline-variant/30 rounded-xl flex flex-col focus-within:ring-2 ring-primary/20 transition-shadow overflow-hidden bg-white">
+                                    {/* Toolbar */}
+                                    <div className="flex flex-wrap items-center gap-1 p-3 bg-slate-50 border-b border-outline-variant/10">
+                                        <button 
+                                            type="button"
+                                            onClick={() => document.execCommand('bold', false, null)}
+                                            className="p-2 hover:bg-emerald-100 rounded transition-colors text-slate-600 flex items-center" title="Bold"
+                                        >
+                                            <span className="material-symbols-outlined">format_bold</span>
+                                        </button>
+                                        <button 
+                                            type="button"
+                                            onClick={() => document.execCommand('italic', false, null)}
+                                            className="p-2 hover:bg-emerald-100 rounded transition-colors text-slate-600 flex items-center" title="Italic"
+                                        >
+                                            <span className="material-symbols-outlined">format_italic</span>
+                                        </button>
+                                        <div className="w-px h-6 bg-slate-300 mx-1"></div>
+                                        <button 
+                                            type="button"
+                                            onClick={() => document.execCommand('insertUnorderedList', false, null)}
+                                            className="p-2 hover:bg-emerald-100 rounded transition-colors text-slate-600 flex items-center" title="Bullet List"
+                                        >
+                                            <span className="material-symbols-outlined">format_list_bulleted</span>
+                                        </button>
+                                        <button 
+                                            type="button"
+                                            onClick={() => document.execCommand('insertOrderedList', false, null)}
+                                            className="p-2 hover:bg-emerald-100 rounded transition-colors text-slate-600 flex items-center" title="Ordered List"
+                                        >
+                                            <span className="material-symbols-outlined">format_list_numbered</span>
+                                        </button>
+                                        <div className="w-px h-6 bg-slate-300 mx-1"></div>
+                                        {/* Font Size Select */}
+                                        <select 
+                                            onChange={(e) => document.execCommand('formatBlock', false, e.target.value)}
+                                            className="bg-transparent text-xs font-bold text-slate-600 border-none outline-none cursor-pointer p-2 hover:bg-emerald-100 rounded"
+                                        >
+                                            <option value="p">Paragraph</option>
+                                            <option value="h1">Heading 1</option>
+                                            <option value="h2">Heading 2</option>
+                                            <option value="h3">Heading 3</option>
+                                        </select>
+                                        <div className="w-px h-6 bg-slate-300 mx-1"></div>
+                                        <button 
+                                            type="button"
+                                            onClick={() => document.execCommand('justifyLeft', false, null)}
+                                            className="p-2 hover:bg-emerald-100 rounded transition-colors text-slate-600 flex items-center"
+                                        >
+                                            <span className="material-symbols-outlined text-[20px]">format_align_left</span>
+                                        </button>
+                                        <button 
+                                            type="button"
+                                            onClick={() => document.execCommand('justifyCenter', false, null)}
+                                            className="p-2 hover:bg-emerald-100 rounded transition-colors text-slate-600 flex items-center"
+                                        >
+                                            <span className="material-symbols-outlined text-[20px]">format_align_center</span>
+                                        </button>
                                     </div>
-                                    <textarea
-                                        name="description"
-                                        value={formData.description}
-                                        onChange={handleInputChange}
-                                        className="w-full bg-transparent border-none focus:ring-0 resize-none min-h-[220px] text-on-surface leading-relaxed p-0"
+                                    {/* Editable Area */}
+                                    <div 
+                                        ref={editorRef}
+                                        contentEditable
+                                        onInput={(e) => {
+                                            const html = e.currentTarget.innerHTML;
+                                            setFormData(prev => ({ ...prev, description: html }));
+                                        }}
+                                        className="flex-1 p-6 outline-none text-on-surface leading-relaxed min-h-[300px] prose prose-slate max-w-none focus:bg-white"
                                         placeholder={t('postJob.jobDescPlaceholder')}
-                                    ></textarea>
+                                        suppressContentEditableWarning={true}
+                                    ></div>
                                 </div>
+                                <p className="mt-2 text-[10px] text-slate-400 font-medium italic">* Mẹo: Sử dụng toolbar để làm nổi bật các yêu cầu quan trọng.</p>
                             </section>
 
                             {/* Section 3: Required Skills */}

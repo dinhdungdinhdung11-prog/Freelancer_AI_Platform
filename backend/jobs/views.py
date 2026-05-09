@@ -11,6 +11,17 @@ class JobViewSet(viewsets.ModelViewSet):
     serializer_class = JobSerializer
     permission_classes = [permissions.IsAuthenticatedOrReadOnly]
 
+    def perform_create(self, serializer):
+        # Tự động gán công ty của người dùng hiện tại vào dự án
+        from accounts.models import CompanyProfile
+        try:
+            company = CompanyProfile.objects.get(user=self.request.user)
+            serializer.save(client=company)
+        except CompanyProfile.DoesNotExist:
+            # Nếu user không có profile công ty, ném lỗi rõ ràng hơn
+            from rest_framework.exceptions import ValidationError
+            raise ValidationError({"detail": "Bạn cần cập nhật hồ sơ công ty trước khi đăng tin dự án."})
+
     def get_serializer_class(self):
         return JobSerializer
 
@@ -27,6 +38,17 @@ class JobViewSet(viewsets.ModelViewSet):
             return Response({'error': 'Freelancer not found'}, status=status.HTTP_404_NOT_FOUND)
         except Exception as e:
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    @action(detail=True, methods=['get'])
+    def talent_match(self, request, pk=None):
+        job = self.get_object()
+        freelancers = FreelancerProfile.objects.all()
+        results = {}
+        for f in freelancers:
+            # We don't save application here, just calculate
+            score = calculate_and_save_matching_score(job, f, save_application=False)
+            results[f.id] = score
+        return Response(results, status=status.HTTP_200_OK)
 
 class SkillViewSet(viewsets.ModelViewSet):
     queryset = Skill.objects.all()

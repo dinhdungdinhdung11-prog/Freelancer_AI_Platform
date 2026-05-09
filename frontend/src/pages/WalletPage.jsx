@@ -5,6 +5,8 @@ import axios from '../api';
 import MoMoPaymentModal from '../components/MoMoPaymentModal';
 import FreelancerSidebar from '../components/FreelancerSidebar';
 import FreelancerTopNav from '../components/FreelancerTopNav';
+import ClientSidebar from '../components/ClientSidebar';
+import ClientTopNav from '../components/ClientTopNav';
 
 const WalletPage = () => {
   const { t } = useTranslation();
@@ -14,9 +16,11 @@ const WalletPage = () => {
   const [selectedPackage, setSelectedPackage] = useState('pro');
   const [isMoMoModalOpen, setIsMoMoModalOpen] = useState(false);
   const [profile, setProfile] = useState(null);
+  const [company, setCompany] = useState(null);
   
-  const username = sessionStorage.getItem('username') || 'Freelancer';
+  const username = sessionStorage.getItem('username') || 'User';
   const userId = sessionStorage.getItem('user_id');
+  const userRole = sessionStorage.getItem('user_role');
 
   const packages = {
     free: { 
@@ -59,10 +63,17 @@ const WalletPage = () => {
 
   const fetchProfile = async () => {
     try {
-      const res = await axios.get('freelancers/');
-      const allProfiles = res.data.results || res.data;
-      const myProfile = allProfiles.find(p => String(p.user) === String(userId));
-      setProfile(myProfile);
+      if (userRole === 'client') {
+        const res = await axios.get('companies/');
+        const allCompanies = res.data.results || res.data;
+        const myCompany = allCompanies.find(c => String(c.user) === String(userId));
+        setCompany(myCompany);
+      } else {
+        const res = await axios.get('freelancers/');
+        const allProfiles = res.data.results || res.data;
+        const myProfile = allProfiles.find(p => String(p.user) === String(userId));
+        setProfile(myProfile);
+      }
     } catch (err) {
       console.error('Failed to fetch profile', err);
     }
@@ -90,10 +101,18 @@ const WalletPage = () => {
 
   return (
     <div className="min-h-screen bg-[#f8fafc] font-sans antialiased text-[#1e293b] flex">
-      <FreelancerSidebar profile={profile} username={username} handleLogout={handleLogout} />
+      {userRole === 'client' ? (
+        <ClientSidebar companyName={company?.company_name} handleLogout={handleLogout} />
+      ) : (
+        <FreelancerSidebar profile={profile} username={username} handleLogout={handleLogout} />
+      )}
       
       <div className="flex-1 flex flex-col min-h-screen md:pl-64">
-        <FreelancerTopNav profile={profile} username={username} notifications={[]} />
+        {userRole === 'client' ? (
+            <ClientTopNav company={company} username={username} notifications={[]} />
+        ) : (
+            <FreelancerTopNav profile={profile} username={username} notifications={[]} />
+        )}
 
         <div className="bg-white py-4 px-6 md:px-12 border-b border-slate-100 pt-24">
             <div className="max-w-7xl mx-auto flex items-center gap-2 text-xs font-medium text-slate-400">

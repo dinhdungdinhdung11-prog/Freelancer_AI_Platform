@@ -3,6 +3,7 @@ import api from '../api';
 import FreelancerSidebar from '../components/FreelancerSidebar';
 import ClientSidebar from '../components/ClientSidebar';
 import FreelancerTopNav from '../components/FreelancerTopNav';
+import ClientTopNav from '../components/ClientTopNav';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
@@ -87,7 +88,11 @@ const Settings = () => {
             )}
             
             <div className="flex-1 flex flex-col min-h-screen md:pl-64">
-                <FreelancerTopNav profile={profile} username={sessionStorage.getItem('username')} notifications={[]} />
+                {role === 'client' ? (
+                    <ClientTopNav company={profile} username={sessionStorage.getItem('username')} notifications={[]} />
+                ) : (
+                    <FreelancerTopNav profile={profile} username={sessionStorage.getItem('username')} notifications={[]} />
+                )}
                 
                 <main className="flex-grow flex items-center justify-center p-6 bg-slate-50">
                     <div className="w-full max-w-[420px]">

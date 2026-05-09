@@ -162,7 +162,11 @@ const FindJobs = () => {
       const response = await api.get(`applications/?freelancer_id=${freelancerProfile.id}`);
       const apps = response.data.results || response.data;
       setApplications(apps);
-      setAppliedJobIds(apps.map(app => app.job));
+      // Chỉ lưu job ID của những đơn chưa bị từ chối vào appliedJobIds để có thể ứng tuyển lại
+      const activeAppJobIds = apps
+        .filter(app => String(app.status).toLowerCase() !== 'rejected')
+        .map(app => app.job);
+      setAppliedJobIds(activeAppJobIds);
       setAppsLoaded(true);
     } catch (error) {
       console.error('Error fetching applications:', error);
@@ -223,11 +227,14 @@ const FindJobs = () => {
       return;
     }
 
-    if (appliedJobIds.includes(jobId)) {
+    // Kiểm tra xem đã ứng tuyển chưa (trừ những đơn bị từ chối)
+    const isActuallyApplied = appliedJobIds.includes(jobId);
+    if (isActuallyApplied) {
       alert(t('findJobs.alreadyApplied') || "Bạn đã ứng tuyển công việc này rồi.");
       return;
     }
 
+    console.log(`Starting application for job ${jobId}...`);
     setApplyingId(jobId);
     try {
       const response = await api.post(`jobs/${jobId}/calculate_match/`, {
@@ -598,9 +605,10 @@ const FindJobs = () => {
                         {!appsLoaded ? (
                           <div className="w-full h-[52px] bg-slate-100 rounded-full animate-pulse"></div>
                         ) : (() => {
-                          const application = applications.find(app => String(app.job) === String(job.id) && String(app.status).toLowerCase() !== 'rejected');
-                          const isApplied = !!application;
-                          const isAccepted = String(application?.status || '').toLowerCase() === 'accepted';
+                          const application = applications.find(app => String(app.job) === String(job.id));
+                          const isApplied = !!application && String(application.status).toLowerCase() !== 'rejected';
+                          const isRejected = !!application && String(application.status).toLowerCase() === 'rejected';
+                          const isAccepted = !!application && String(application.status).toLowerCase() === 'accepted';
 
                           if (isAccepted) {
                             return (
@@ -638,9 +646,13 @@ const FindJobs = () => {
                             <button
                               onClick={() => handleApply(job.id)}
                               disabled={applyingId === job.id}
-                              className="w-full bg-emerald-600 text-white py-3 rounded-full font-bold shadow-lg shadow-emerald-600/10 hover:bg-emerald-700 hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50"
+                              className={`w-full ${isRejected ? 'bg-orange-600' : 'bg-emerald-600'} text-white py-3 rounded-full font-bold shadow-lg transition-all disabled:opacity-50 hover:scale-[1.02] active:scale-95`}
                             >
-                              {applyingId === job.id ? (t('findJobs.sending') || 'Đang gửi...') : (t('findJobs.quickApply') || 'Ứng tuyển nhanh')}
+                              {applyingId === job.id 
+                                ? (t('findJobs.sending') || 'Đang gửi...') 
+                                : isRejected 
+                                  ? (t('findJobs.reapply')) 
+                                  : (t('findJobs.quickApply'))}
                             </button>
                           );
                         })()}
@@ -663,6 +675,18 @@ const FindJobs = () => {
                   </div>
                   );
                 })
+              )}
+
+              {filteredJobs.length > visibleCount && (
+                <div className="flex justify-center pt-8">
+                  <button
+                    onClick={() => setVisibleCount(prev => prev + 5)}
+                    className="flex items-center gap-2 bg-white border border-emerald-600 text-emerald-600 px-8 py-3 rounded-full font-bold hover:bg-emerald-50 transition-all shadow-sm"
+                  >
+                    <span className="material-symbols-outlined">expand_more</span>
+                    {t('findJobs.loadMore')}
+                  </button>
+                </div>
               )}
             </div>
           </div>

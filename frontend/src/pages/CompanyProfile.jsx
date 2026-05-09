@@ -25,7 +25,7 @@ function CompanyProfile() {
                 } else {
                     setCompany({
                         company_name: '', slogan: '', website: '', phone: '', address: '',
-                        founded_year: '', company_size: '11-50', description: '', industries: [],
+                        founded_year: '', size: '11-50', description: '', industries: [],
                         facebook: '', linkedin: '', twitter: '', logo: ''
                     });
                 }
@@ -40,16 +40,34 @@ function CompanyProfile() {
 
     const handleSave = async () => {
         try {
-            if (company.id) {
-                await api.put(`companies/${company.id}/`, company);
-                alert(t('companyProfile.saveSuccess'));
-            } else {
-                await api.post('companies/', { ...company, user: userId });
-                alert(t('companyProfile.createSuccess'));
+            // Chuẩn bị dữ liệu gửi đi
+            let dataToSave = { ...company };
+            
+            // 1. Xử lý URL website (đảm bảo có http/https)
+            if (dataToSave.website && !dataToSave.website.startsWith('http')) {
+                dataToSave.website = `https://${dataToSave.website}`;
             }
+
+            // 2. Loại bỏ các trường chỉ đọc hoặc không cần thiết khi PUT/POST
+            const { logo, user_info, jobs, ...finalData } = dataToSave;
+
+            if (company.id) {
+                await api.put(`companies/${company.id}/`, finalData);
+                alert(t('companyProfile.saveSuccess') || "Cập nhật hồ sơ thành công!");
+            } else {
+                await api.post('companies/', { ...finalData, user: userId });
+                alert(t('companyProfile.createSuccess') || "Tạo hồ sơ thành công!");
+            }
+            
+            // Tải lại dữ liệu để đồng bộ
+            const response = await api.get(`companies/${company.id || ''}`);
+            const updatedData = response.data.results ? response.data.results[0] : response.data;
+            if (updatedData) setCompany(updatedData);
+            
         } catch (error) {
             console.error("Lỗi lưu hồ sơ:", error);
-            alert(t('companyProfile.saveError'));
+            const errorMsg = error.response?.data ? JSON.stringify(error.response.data) : t('companyProfile.saveError');
+            alert(errorMsg);
         }
     };
 
@@ -161,10 +179,11 @@ function CompanyProfile() {
                                     </div>
                                     <div>
                                         <label className="block text-xs font-bold uppercase tracking-widest text-slate-400 mb-3">{t('companyProfile.companySize')}</label>
-                                        <select value={company.company_size} onChange={(e) => setCompany({ ...company, company_size: e.target.value })} className="w-full bg-slate-50 border-none rounded-xl px-5 py-4 text-sm text-slate-600 focus:ring-2 focus:ring-primary/20">
+                                        <select value={company.size} onChange={(e) => setCompany({ ...company, size: e.target.value })} className="w-full bg-slate-50 border-none rounded-xl px-5 py-4 text-sm text-slate-600 focus:ring-2 focus:ring-primary/20">
                                             <option value="1-10">1-10 {t('companyProfile.employees')}</option>
                                             <option value="11-50">11-50 {t('companyProfile.employees')}</option>
                                             <option value="51-200">51-200 {t('companyProfile.employees')}</option>
+                                            <option value="201+">201+ {t('companyProfile.employees')}</option>
                                         </select>
                                     </div>
                                 </div>
@@ -211,7 +230,7 @@ function CompanyProfile() {
                                 </div>
                                 <div className="text-left space-y-3 mb-6 text-xs text-slate-600">
                                     <div className="flex items-center gap-2"><span className="material-symbols-outlined text-base">location_on</span> {company.address || t('companyProfile.notUpdated')}</div>
-                                    <div className="flex items-center gap-2"><span className="material-symbols-outlined text-base">group</span> {company.company_size}</div>
+                                    <div className="flex items-center gap-2"><span className="material-symbols-outlined text-base">group</span> {company.size}</div>
                                 </div>
                                 <button
                                     onClick={() => navigate('/client')}

@@ -249,13 +249,13 @@ const LandingPage = () => {
                             <h2 className="text-4xl md:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight">{t('topFreelancers.title')}</h2>
                             <p className="text-slate-500 mt-6 text-xl lg:text-2xl font-medium">{t('topFreelancers.subtitle')}</p>
                         </div>
-                        <Link to="/freelancers" className="text-[#00bfa5] font-black text-xl flex items-center hover:translate-x-2 transition-transform">
+                        <Link to="/login" className="text-[#00bfa5] font-black text-xl flex items-center hover:translate-x-2 transition-transform">
                             {t('topFreelancers.viewAll')} <span className="material-symbols-outlined text-3xl ml-2">arrow_forward</span>
                         </Link>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                         {freelancers.slice(0, 6).map((fl) => (
-                            <div key={fl.id} onClick={() => navigate(`/public-freelancer/${fl.id}`)} className="bg-white border border-[#e5e5e5] rounded-xl flex flex-col relative overflow-hidden transition-all duration-200 hover:shadow-lg hover:-translate-y-1 group cursor-pointer">
+                            <div key={fl.id} onClick={() => navigate('/login')} className="bg-white border border-[#e5e5e5] rounded-xl flex flex-col relative overflow-hidden transition-all duration-200 hover:shadow-lg hover:-translate-y-1 group cursor-pointer">
                                 <div className="card-bg opacity-40"></div>
                                 <div className="card-logo rounded-full overflow-hidden p-0 border-4 border-white shadow-xl">
                                     <img src={fl.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(fl.full_name)}&background=random`} alt="Avatar" className="w-full h-full object-cover" />
