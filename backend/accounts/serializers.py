@@ -97,6 +97,16 @@ class FreelancerProfileSerializer(serializers.ModelSerializer):
     # Trường dữ liệu mở rộng (Serializer Field): skill_list
     skill_list = serializers.SerializerMethodField()
 
+    # Ham lấy email từ user để trả về trong API
+    def to_representation(self, instance):
+        # Gọi phương thức gốc để lấy dữ liệu đã được serialize
+        data = super().to_representation(instance)
+        
+        # Thêm email
+        data['email'] = instance.user.email if hasattr(instance, 'user') and instance.user else ""
+        
+        return data
+
     # Lớp Meta chứa thông tin cấu hình cho class này
     class Meta:
         model = FreelancerProfile
@@ -117,6 +127,12 @@ class FreelancerProfileSerializer(serializers.ModelSerializer):
 
     # Hàm cập nhật đối tượng
     def update(self, instance, validated_data):
+
+        raw_email = self.initial_data.get('email')
+        if raw_email is not None and hasattr(instance, 'user') and instance.user:
+            instance.user.email = raw_email
+            instance.user.save()
+
         # Extract nested data
         ext_info_data = validated_data.pop('ext_info', {})
         work_exp_data = validated_data.pop('work_experiences', None)

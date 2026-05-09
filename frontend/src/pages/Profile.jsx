@@ -10,6 +10,8 @@ function Profile() {
   const navigate = useNavigate();
   const [profileId, setProfileId] = useState(null);
   const [firstName, setFirstName] = useState("");
+  // thêm khai báo email
+  const [email, setEmail] = useState("");
   const [lastName, setLastName] = useState("");
   const [bio, setBio] = useState("");
   const [portfolioUrl, setPortfolioUrl] = useState("");
@@ -62,6 +64,9 @@ function Profile() {
           setLastName(
             myLocProfile.last_name || myLocProfile.user_info?.last_name || "",
           );
+          // them email đổ vào trường email
+          setEmail(myLocProfile.email || myLocProfile.user_info?.email || "");
+
           setBio(myLocProfile.bio || "");
           setPortfolioUrl(myLocProfile.portfolio_url || "");
           setAiSummary(myLocProfile.ai_summary_report || "");
@@ -107,6 +112,7 @@ function Profile() {
       await api.patch(`freelancers/${profileId}/`, {
         first_name: firstName,
         last_name: lastName,
+        email: email, // them email gửi lên be
         bio: bio,
         portfolio_url: portfolioUrl,
         work_experiences: experienceList.map((exp) => ({
@@ -384,7 +390,8 @@ function Profile() {
             <div className="lg:col-span-8 space-y-8">
               <section className="bg-white rounded-2xl p-8 shadow-sm border border-slate-100">
                 <div className="flex flex-col md:flex-row gap-8 items-start">
-                  <label className="relative group cursor-pointer block">
+                  {/* Khu vực Avatar */}
+                  <label className="relative group cursor-pointer block shrink-0">
                     <input
                       type="file"
                       className="hidden"
@@ -404,98 +411,136 @@ function Profile() {
                       </span>
                     </div>
                   </label>
+
+                  {/* Form nhập liệu */}
                   <div className="flex-1 w-full space-y-6">
+                    {/* Hàng họ và tên */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <div className="space-y-2">
                         <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-slate-400 px-1">
-                          {t("profile.fullName") || "Họ và tên"}
-                        </label>
-                        <div className="flex gap-2">
-                          <input
-                            className="w-1/3 bg-slate-50 border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all font-medium"
-                            placeholder={t("profile.lastName") || "Họ"}
-                            type="text"
-                            value={lastName}
-                            onChange={(e) => setLastName(e.target.value)}
-                          />
-                          <input
-                            className="w-2/3 bg-slate-50 border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all font-medium"
-                            placeholder={t("profile.firstName") || "Tên"}
-                            type="text"
-                            value={firstName}
-                            onChange={(e) => setFirstName(e.target.value)}
-                          />
-                        </div>
-                      </div>
-                      <div className="space-y-2">
-                        <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-slate-400 px-1">
-                          {t("profile.professionalTitle") ||
-                            "Vị trí chuyên môn"}
+                          {t("profile.lastName", "Họ và tên đệm")}
                         </label>
                         <input
-                          className="w-full bg-slate-50 border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all font-medium"
+                          className="w-full bg-slate-50 border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all font-medium text-slate-700"
+                          placeholder="VD: Nguyễn Đăng"
+                          type="text"
+                          value={lastName}
+                          onChange={(e) => setLastName(e.target.value)}
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-slate-400 px-1">
+                          {t("profile.firstName", "Tên")}
+                        </label>
+                        <input
+                          className="w-full bg-slate-50 border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all font-medium text-slate-700"
+                          placeholder="VD: Duy Toàn"
+                          type="text"
+                          value={firstName}
+                          onChange={(e) => setFirstName(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Hàng chuyên môn */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div className="space-y-2">
+                        <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-slate-400 px-1">
+                          {t("profile.professionalTitle", "Vị trí chuyên môn")}
+                        </label>
+                        <input
+                          className="w-full bg-slate-50 border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all font-medium text-slate-700"
                           placeholder="VD: UI/UX Designer"
                           type="text"
                           value={professionalTitle}
                           onChange={(e) => setProfessionalTitle(e.target.value)}
                         />
                       </div>
+
+                      <div className="space-y-2">
+                        <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-slate-400 px-1">
+                          {t("postJob.expLevel", "Cấp độ kinh nghiệm")}
+                        </label>
+                        <select
+                          className="w-full bg-slate-50 border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all font-bold text-emerald-700 cursor-pointer"
+                          value={experienceLevel}
+                          onChange={(e) => setExperienceLevel(e.target.value)}
+                        >
+                          <option value="Intern">Intern</option>
+                          <option value="Fresher">Fresher</option>
+                          <option value="Junior">Junior</option>
+                          <option value="Senior">Senior</option>
+                          <option value="Leader">Leader</option>
+                          <option value="Manager">Manager</option>
+                        </select>
+                      </div>
                     </div>
+
+                    {/* Hàng email */}
+                    <div className="space-y-2">
+                      <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-slate-400 px-1">
+                        {t("profile.email", "Email liên hệ")}
+                      </label>
+                      <div className="relative">
+                        <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-[20px]">
+                          mail
+                        </span>
+                        <input
+                          className="w-full bg-slate-50 border-none rounded-xl pl-12 pr-4 py-3 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all font-medium text-slate-700"
+                          placeholder="VD: toan.nguyen@example.com"
+                          type="email"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Hàng mức lương và địa điểm */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <div className="space-y-2">
                         <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-slate-400 px-1">
-                          {t("profile.hourlyRate") || "Mức lương/giờ"} ($/hr)
+                          {t("profile.hourlyRate", "Mức lương/giờ")} ($/hr)
                         </label>
                         <div className="relative">
-                          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">
+                          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-medium">
                             $
                           </span>
                           <input
-                            className="w-full bg-slate-50 border-none rounded-xl pl-8 pr-4 py-3 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all font-medium"
+                            className="w-full bg-slate-50 border-none rounded-xl pl-8 pr-4 py-3 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all font-medium text-slate-700"
                             type="number"
                             value={hourlyRate}
                             onChange={(e) => setHourlyRate(e.target.value)}
                           />
                         </div>
                       </div>
+
                       <div className="space-y-2">
                         <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-slate-400 px-1">
-                          {t("profile.location") || "Địa điểm"}
+                          {t("profile.location", "Địa điểm")}
                         </label>
-                        <input
-                          list="location-options"
-                          className="w-full bg-slate-50 border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all font-medium"
-                          placeholder={t(
-                            "profile.locationPlaceholder",
-                            "Chọn hoặc nhập vị trí",
-                          )}
-                          value={location}
-                          onChange={(e) => setLocation(e.target.value)}
-                        />
-                        <datalist id="location-options">
-                          <option value="TP. Hồ Chí Minh, Việt Nam" />
-                          <option value="Hà Nội, Việt Nam" />
-                          <option value="Đà Nẵng, Việt Nam" />
-                          <option value="Làm việc từ xa" />
-                        </datalist>
+                        <div className="relative">
+                          <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-[20px]">
+                            location_on
+                          </span>
+                          <input
+                            list="location-options"
+                            className="w-full bg-slate-50 border-none rounded-xl pl-12 pr-4 py-3 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all font-medium text-slate-700"
+                            placeholder={t(
+                              "profile.locationPlaceholder",
+                              "Chọn hoặc nhập vị trí",
+                            )}
+                            value={location}
+                            onChange={(e) => setLocation(e.target.value)}
+                          />
+                          <datalist id="location-options">
+                            <option value="TP. Hồ Chí Minh, Việt Nam" />
+                            <option value="Hà Nội, Việt Nam" />
+                            <option value="Đà Nẵng, Việt Nam" />
+                            <option value="Làm việc từ xa" />
+                          </datalist>
+                        </div>
                       </div>
-                    </div>
-                    <div className="space-y-2">
-                      <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-slate-400 px-1">
-                        {t("postJob.expLevel") || "Cấp độ kinh nghiệm"}
-                      </label>
-                      <select
-                        className="w-full bg-slate-50 border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all font-bold text-emerald-700"
-                        value={experienceLevel}
-                        onChange={(e) => setExperienceLevel(e.target.value)}
-                      >
-                        <option value="Intern">Intern</option>
-                        <option value="Fresher">Fresher</option>
-                        <option value="Junior">Junior</option>
-                        <option value="Senior">Senior</option>
-                        <option value="Leader">Leader</option>
-                        <option value="Manager">Manager</option>
-                      </select>
                     </div>
                   </div>
                 </div>
