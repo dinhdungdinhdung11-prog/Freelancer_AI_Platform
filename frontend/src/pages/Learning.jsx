@@ -792,12 +792,12 @@ function Learning() {
                             {interviewData ? (
                                 <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
                                     <div className="xl:col-span-2 space-y-6">
-                                        <div className="flex items-center justify-between px-2">
+                                        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 px-2">
                                             <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
                                                 <span className="material-symbols-outlined text-indigo-600">forum</span>
-                                                {t('learning.interview.title') || "Real-world Question Bank"}
+                                                {t('learning.interview.title')}
                                             </h2>
-                                            <div className="flex gap-2">
+                                            <div className="flex flex-wrap gap-2 justify-end">
                                                 <select 
                                                     value={interviewFilterCat}
                                                     onChange={(e) => setInterviewFilterCat(e.target.value)}
@@ -823,11 +823,11 @@ function Learning() {
                                                     onChange={(e) => setInterviewFilterCompany(e.target.value)}
                                                     className="bg-white border border-slate-200 text-sm font-medium text-slate-600 px-3 py-1.5 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500/20 print:hidden"
                                                 >
-                                                    <option value="All">All Environments</option>
-                                                    <option value="FAANG">FAANG / Big Tech</option>
-                                                    <option value="Startup">Startup</option>
-                                                    <option value="Product">Product Company</option>
-                                                    <option value="Outsource">Outsource Company</option>
+                                                    <option value="All">{t('learning.interview.allEnvironments')}</option>
+                                                    <option value="FAANG">{t('learning.interview.faang')}</option>
+                                                    <option value="Startup">{t('learning.interview.startup')}</option>
+                                                    <option value="Product">{t('learning.interview.product')}</option>
+                                                    <option value="Outsource">{t('learning.interview.outsource')}</option>
                                                 </select>
                                             </div>
                                         </div>

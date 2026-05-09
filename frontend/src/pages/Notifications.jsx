@@ -5,6 +5,7 @@ import api from '../api';
 import ClientSidebar from '../components/ClientSidebar';
 import FreelancerSidebar from '../components/FreelancerSidebar';
 import FreelancerTopNav from '../components/FreelancerTopNav';
+import ClientTopNav from '../components/ClientTopNav';
 
 function Notifications() {
     const { t } = useTranslation();
@@ -122,7 +123,11 @@ function Notifications() {
             )}
 
             <div className="flex-1 flex flex-col min-h-screen md:pl-64">
-                <FreelancerTopNav profile={profileData} username={sessionStorage.getItem('username')} notifications={notifications} />
+                {role === 'client' ? (
+                    <ClientTopNav company={company} username={sessionStorage.getItem('username')} notifications={notifications} />
+                ) : (
+                    <FreelancerTopNav profile={freelancer} username={sessionStorage.getItem('username')} notifications={notifications} />
+                )}
 
                 <main className="pt-24 pb-20 px-6 md:px-10 max-w-7xl mx-auto flex flex-col lg:flex-row gap-10 w-full">
                     <div className="flex-1">

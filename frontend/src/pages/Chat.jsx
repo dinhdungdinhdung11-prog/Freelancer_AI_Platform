@@ -4,12 +4,15 @@ import { useTranslation } from 'react-i18next';
 import api from '../api';
 import FreelancerSidebar from '../components/FreelancerSidebar';
 import FreelancerTopNav from '../components/FreelancerTopNav';
+import ClientSidebar from '../components/ClientSidebar';
+import ClientTopNav from '../components/ClientTopNav';
 
 const ChatPage = () => {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const location = useLocation();
     const userId = sessionStorage.getItem('user_id');
+    const userRole = sessionStorage.getItem('user_role'); // Đã sửa thành user_role
     const scrollRef = useRef();
 
     const [conversations, setConversations] = useState([]);
@@ -19,6 +22,7 @@ const ChatPage = () => {
     const [loadingConversations, setLoadingConversations] = useState(true);
     const [loadingMessages, setLoadingMessages] = useState(false);
     const [profile, setProfile] = useState(null);
+    const [company, setCompany] = useState(null); // Profile cho Client
     const [selectedFile, setSelectedFile] = useState(null);
     const [isUploading, setIsUploading] = useState(false);
     const fileInputRef = useRef();
@@ -34,10 +38,17 @@ const ChatPage = () => {
 
     const fetchProfile = async () => {
         try {
-            const res = await api.get('freelancers/');
-            const allProfiles = res.data.results || res.data;
-            const myProfile = allProfiles.find(p => String(p.user) === String(userId));
-            setProfile(myProfile);
+            if (userRole === 'client') {
+                const res = await api.get('companies/');
+                const allCompanies = res.data.results || res.data;
+                const myCompany = allCompanies.find(c => String(c.user) === String(userId));
+                setCompany(myCompany);
+            } else {
+                const res = await api.get('freelancers/');
+                const allProfiles = res.data.results || res.data;
+                const myProfile = allProfiles.find(p => String(p.user) === String(userId));
+                setProfile(myProfile);
+            }
         } catch (err) {
             console.error('Failed to fetch profile', err);
         }
@@ -168,10 +179,18 @@ const ChatPage = () => {
 
     return (
         <div className="bg-[#f8fafc] min-h-screen font-['Inter'] antialiased flex">
-            <FreelancerSidebar profile={profile} username={sessionStorage.getItem('username')} handleLogout={handleLogout} />
+            {userRole === 'client' ? (
+                <ClientSidebar companyName={company?.company_name} handleLogout={handleLogout} />
+            ) : (
+                <FreelancerSidebar profile={profile} username={sessionStorage.getItem('username')} handleLogout={handleLogout} />
+            )}
             
             <div className="flex-1 flex flex-col min-h-screen md:pl-64">
-                <FreelancerTopNav profile={profile} username={sessionStorage.getItem('username')} notifications={[]} />
+                {userRole === 'client' ? (
+                    <ClientTopNav company={company} username={sessionStorage.getItem('username')} notifications={[]} />
+                ) : (
+                    <FreelancerTopNav profile={profile} username={sessionStorage.getItem('username')} notifications={[]} />
+                )}
 
                 <div className="flex-1 p-4 md:p-8 flex flex-col items-center justify-center overflow-hidden">
                     <div className="w-full max-w-[1400px] flex h-[calc(100vh-180px)] bg-white rounded-[2rem] shadow-[0_20px_50px_rgba(0,0,0,0.05)] border border-slate-200 overflow-hidden">

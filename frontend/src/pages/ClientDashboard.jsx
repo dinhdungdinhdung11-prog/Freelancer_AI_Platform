@@ -11,7 +11,7 @@ function ClientDashboard() {
     const [company, setCompany] = useState(null);
     const [jobs, setJobs] = useState([]);
     const [freelancers, setFreelancers] = useState([]);
-    const [applications, setApplications] = useState([]); // THÊM STATE
+    const [applications, setApplications] = useState([]); 
     const [loading, setLoading] = useState(true);
 
     const [reviewModal, setReviewModal] = useState({
@@ -24,7 +24,6 @@ function ClientDashboard() {
     const navigate = useNavigate();
     const userId = sessionStorage.getItem('user_id');
 
-    // --- LOGIC ĐĂNG XUẤT CÓ XÁC NHẬN ---
     const handleLogout = (e) => {
         if (e) e.preventDefault();
         const isConfirm = window.confirm(t('common.logoutConfirm') || "Bạn có chắc chắn muốn đăng xuất không?");
@@ -34,7 +33,6 @@ function ClientDashboard() {
         }
     };
 
-    // --- LOGIC LẤY DỮ LIỆU THẬT TỪ BACKEND ---
     useEffect(() => {
         const fetchClientData = async () => {
             try {
@@ -45,28 +43,22 @@ function ClientDashboard() {
                     api.get('applications/')
                 ]);
 
-                // Tìm Profile công ty
                 const allCompanies = companyRes.data.results || companyRes.data;
                 const myCompany = allCompanies.find(c => String(c.user) === String(userId));
 
                 if (myCompany) {
                     setCompany(myCompany);
-
-                    // --- BỘ LỌC Ở ĐÂY ---
                     const allJobs = jobsRes.data.results || jobsRes.data;
                     const clientJobs = allJobs.filter(job => {
                         const jobClientId = typeof job.client === 'object' ? job.client?.id : job.client;
                         return String(jobClientId) === String(myCompany.id);
                     });
-
                     const sortedJobs = clientJobs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-                    setJobs(sortedJobs); // Đã lọc và sắp xếp mới nhất lên đầu
+                    setJobs(sortedJobs);
                 } else {
-                    // Nếu chưa có Profile công ty -> Chắc chắn chưa có Job nào
                     setJobs([]);
                 }
 
-                // Lấy danh sách Freelancer và Applications
                 setFreelancers(freelancersRes.data.results || freelancersRes.data);
                 setApplications(appsRes.data.results || appsRes.data);
             } catch (error) {
@@ -85,12 +77,8 @@ function ClientDashboard() {
     return (
         <div className="bg-surface font-body text-on-surface antialiased min-h-screen">
             <ClientTopNav company={company} username={sessionStorage.getItem('username')} notifications={[]} />
-
-
-            {/* SideNavBar Shell */}
             <ClientSidebar companyName={company?.company_name} handleLogout={handleLogout} />
 
-            {/* Main Content Canvas */}
             <main className="md:ml-64 pt-24 pb-20 px-10 min-h-screen">
                 <div className="grid grid-cols-12 gap-10">
 
@@ -132,24 +120,6 @@ function ClientDashboard() {
                                 </div>
                             </div>
                         </div>
-
-                        <section className="mt-4 bg-surface-container-low p-6 rounded-lg">
-                            <h3 className="text-sm font-bold uppercase tracking-tighter mb-4 text-on-surface-variant">{t('clientDashboard.quickActions') || "Thao tác nhanh"}</h3>
-                            <div className="flex flex-col gap-3">
-                                <button
-                                    onClick={() => navigate('/post-job')}
-                                    className="flex items-center gap-3 p-4 bg-gradient-to-r from-primary to-primary-container text-white rounded-full font-semibold shadow-md active:scale-95 transition-all"
-                                >
-                                    <span className="material-symbols-outlined">add</span> {t('clientDashboard.postNewJob') || "Đăng tin tuyển dụng"}
-                                </button>
-                                <button className="flex items-center gap-3 p-4 bg-secondary-container text-on-secondary-container rounded-full font-semibold active:scale-95 transition-all">
-                                    <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>visibility</span> {t('clientDashboard.reviewApps') || "Duyệt hồ sơ"}
-                                </button>
-                                <button className="flex items-center gap-3 p-4 bg-surface-container-lowest text-primary rounded-full font-semibold border border-primary/10 active:scale-95 transition-all">
-                                    <span className="material-symbols-outlined">search</span> {t('clientDashboard.viewTalent') || "Tìm nhân tài"}
-                                </button>
-                            </div>
-                        </section>
                     </div>
 
                     {/* Center Column: Active Postings & Pending Reviews */}
@@ -157,13 +127,13 @@ function ClientDashboard() {
                          <section>
                             <div className="flex items-center justify-between mb-8">
                                 <h2 className="text-2xl font-black text-on-surface">{t('clientDashboard.activePostings') || "Tin tuyển dụng đang hoạt động"}</h2>
-                                <a className="text-primary font-bold text-sm flex items-center gap-1 hover:underline" href="#">
+                                <button onClick={() => navigate('/my-jobs')} className="text-primary font-bold text-sm flex items-center gap-1 hover:underline">
                                     {t('clientDashboard.viewAll') || "Xem tất cả"} <span className="material-symbols-outlined text-sm">arrow_forward</span>
-                                </a>
+                                </button>
                             </div>
                             <div className="grid grid-cols-1 gap-6">
                                 {jobs.length > 0 ? jobs.slice(0, 3).map((job) => (
-                                    <div key={job.id} className="bg-surface-container-lowest p-8 rounded-lg shadow-sm hover:shadow-md transition-shadow group">
+                                    <div key={job.id} className="bg-surface-container-lowest p-8 rounded-lg shadow-sm hover:shadow-md transition-shadow group cursor-pointer" onClick={() => navigate('/my-jobs')}>
                                         <div className="flex justify-between items-start mb-4">
                                             <div>
                                                 <h3 className="text-xl font-bold group-hover:text-primary transition-colors">{job.title}</h3>
@@ -213,7 +183,7 @@ function ClientDashboard() {
                                         return (
                                             <div key={app.id} className="bg-white p-6 rounded-2xl border border-slate-100 flex items-center justify-between shadow-sm">
                                                 <div className="flex items-center gap-4">
-                                                    <img src={app.freelancer_info?.avatar || "https://lh3.googleusercontent.com/a/default-user"} className="w-12 h-12 rounded-full object-cover" />
+                                                    <img src={app.freelancer_info?.avatar || "https://lh3.googleusercontent.com/a/default-user"} className="w-12 h-12 rounded-full object-cover" alt="" />
                                                     <div>
                                                         <h4 className="font-bold text-slate-800">{app.freelancer_info?.full_name}</h4>
                                                         <p className="text-xs text-slate-500">{t('common.projectLabel') || "Dự án"}: {jobObj?.title}</p>
@@ -256,7 +226,7 @@ function ClientDashboard() {
                         </section>
                     </div>
 
-                    {/* Right Column: AI Recommendations - ĐÃ GẮN DỮ LIỆU THẬT */}
+                    {/* Right Column: AI Recommendations */}
                     <div className="col-span-12 lg:col-span-3">
                         <div className="bg-surface-container-low p-6 rounded-lg h-full">
                              <div className="flex items-center gap-2 mb-8">
@@ -264,7 +234,6 @@ function ClientDashboard() {
                                 <h2 className="text-lg font-black text-on-surface leading-tight uppercase tracking-tight">{t('clientDashboard.topAiRecommended') || "Nhân tài AI gợi ý"}</h2>
                             </div>
 
-                            {/* KIỂM TRA LOGIC: CÓ JOB THÌ HIỆN AI MATCH, KHÔNG CÓ THÌ KÊU GỌI ĐĂNG TIN */}
                             {jobs && jobs.length > 0 ? (
                                 <>
                                     <div className="flex flex-col gap-4">
@@ -272,7 +241,7 @@ function ClientDashboard() {
                                             freelancers.slice(0, 3).map((fl, index) => {
                                                 const mockMatchScore = 98 - (index * 4);
                                                 return (
-                                                    <div key={fl.id} className="bg-surface-container-lowest p-5 rounded-lg border border-outline-variant/10 hover:border-primary/30 transition-colors">
+                                                    <div key={fl.id} className="bg-surface-container-lowest p-5 rounded-lg border border-outline-variant/10 hover:border-primary/30 transition-colors cursor-pointer" onClick={() => navigate(`/freelancer-profile/${fl.id}`)}>
                                                         <div className="flex justify-between items-center mb-4">
                                                             <img
                                                                 alt={fl.full_name || "Avatar"}
@@ -281,8 +250,8 @@ function ClientDashboard() {
                                                             />
                                                             <div className={`text-white text-[10px] font-black px-2 py-1 rounded shadow-sm transition-all ${mockMatchScore >= 61 ? 'bg-emerald-500 shadow-emerald-500/10' :
                                                                     mockMatchScore >= 31 ? 'bg-orange-500 shadow-orange-500/10' :
-                                                                        'bg-rose-500 shadow-rose-500/10'
-                                                                }`}>
+                                                                         'bg-rose-500 shadow-rose-500/10'
+                                                                 }`}>
                                                                 {mockMatchScore}% {t('clientDashboard.match') || "MATCH"}
                                                             </div>
                                                         </div>
@@ -292,10 +261,10 @@ function ClientDashboard() {
                                                          </p>
 
                                                         <div className="flex flex-wrap gap-1 mb-4">
-                                                            {fl.skills && fl.skills.length > 0 ? (
-                                                                fl.skills.slice(0, 3).map((skill, idx) => (
+                                                            {fl.skill_list && fl.skill_list.length > 0 ? (
+                                                                fl.skill_list.slice(0, 3).map((skill, idx) => (
                                                                     <span key={idx} className="text-[10px] font-bold bg-surface-container-high text-on-surface-variant px-2 py-0.5 rounded">
-                                                                        {skill.name || skill}
+                                                                        {skill}
                                                                     </span>
                                                                 ))
                                                              ) : (
@@ -323,12 +292,11 @@ function ClientDashboard() {
                                          )}
                                     </div>
 
-                                     <button className="w-full mt-6 py-4 border-2 border-dashed border-primary/20 text-primary font-bold rounded-lg hover:bg-primary/5 transition-colors">
+                                     <button onClick={() => navigate('/talent-pool')} className="w-full mt-6 py-4 border-2 border-dashed border-primary/20 text-primary font-bold rounded-lg hover:bg-primary/5 transition-colors">
                                         {t('clientDashboard.discoverTalent') || "Khám phá tất cả nhân tài"}
                                     </button>
                                 </>
                             ) : (
-                                /* TRẠNG THÁI TRỐNG: DÀNH CHO CLIENT C */
                                 <div className="text-center p-6">
                                     <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
                                         <span className="material-symbols-outlined text-primary text-3xl">post_add</span>
@@ -350,11 +318,9 @@ function ClientDashboard() {
                 </div>
             </main>
 
-            {/* Floating Action Button for Mobile */}
-            <button className="md:hidden fixed bottom-6 right-6 w-14 h-14 bg-gradient-to-br from-primary to-primary-container text-white rounded-full shadow-lg flex items-center justify-center active:scale-90 transition-transform z-50">
+            <button onClick={() => navigate('/post-job')} className="md:hidden fixed bottom-6 right-6 w-14 h-14 bg-gradient-to-br from-primary to-primary-container text-white rounded-full shadow-lg flex items-center justify-center active:scale-90 transition-transform z-50">
                 <span className="material-symbols-outlined">add</span>
             </button>
-            {/* Review Modal */}
             <ReviewModal
                 isOpen={reviewModal.isOpen}
                 onClose={() => setReviewModal({ ...reviewModal, isOpen: false })}

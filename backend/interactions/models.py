@@ -13,7 +13,6 @@ class Review(models.Model):
 
     # Lớp Meta chứa thông tin cấu hình cho class này
     class Meta:
-        unique_together = ('reviewer', 'job') # Mỗi người chỉ được đánh giá 1 lần cho 1 dự án
         ordering = ['-created_at']
 
     # Hàm trả về chuỗi đại diện cho object

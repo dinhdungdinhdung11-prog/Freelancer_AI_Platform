@@ -286,9 +286,10 @@ const JobDetail = () => {
                                     <span className="w-2 h-8 bg-emerald-600 rounded-full"></span>
                                     {t('jobDetail.description') || 'Mô tả công việc'}
                                 </h2>
-                                <div className="prose prose-slate max-w-none text-slate-600 leading-relaxed whitespace-pre-wrap">
-                                    {job.description}
-                                </div>
+                                <div 
+                                    className="prose prose-slate max-w-none text-slate-600 leading-relaxed"
+                                    dangerouslySetInnerHTML={{ __html: job.description }}
+                                ></div>
                             </section>
 
                             <section>

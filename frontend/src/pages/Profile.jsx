@@ -290,7 +290,11 @@ function Profile() {
               <p className="text-slate-500 text-lg">{t('profile.subtitle') || 'Cập nhật thông tin của bạn để tăng khả năng kết nối với nhà tuyển dụng bằng AI.'}</p>
             </div>
             <div className="flex gap-4">
-              <Link className="text-emerald-600 font-bold hover:underline flex items-center gap-2" to="#">
+              <Link 
+                className="text-emerald-600 font-bold hover:underline flex items-center gap-2" 
+                to={profileId ? `/freelancer-profile/${profileId}` : "#"}
+                target="_blank"
+              >
                 <span className="material-symbols-outlined">visibility</span>
                 {t('profile.viewPublic') || 'Xem hồ sơ công khai'}
               </Link>

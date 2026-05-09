@@ -57,17 +57,33 @@ class RegisterSerializer(serializers.ModelSerializer):
 
 # Class chuyển đổi dữ liệu (Serializer) cho WorkExperience
 class WorkExperienceSerializer(serializers.ModelSerializer):
-    # Lớp Meta chứa thông tin cấu hình cho class này
+    duration = serializers.SerializerMethodField()
+
     class Meta:
         model = WorkExperience
-        fields = ['id', 'company', 'position', 'start_date', 'end_date', 'is_current', 'description']
+        fields = ['id', 'company', 'position', 'start_date', 'end_date', 'is_current', 'description', 'duration']
+
+    def get_duration(self, obj):
+        if not obj.start_date:
+            return ""
+        start = obj.start_date.strftime("%m/%Y")
+        end = "Hiện tại" if obj.is_current or not obj.end_date else obj.end_date.strftime("%m/%Y")
+        return f"{start} - {end}"
 
 # Class chuyển đổi dữ liệu (Serializer) cho Education
 class EducationSerializer(serializers.ModelSerializer):
-    # Lớp Meta chứa thông tin cấu hình cho class này
+    duration = serializers.SerializerMethodField()
+
     class Meta:
         model = Education
-        fields = ['id', 'school', 'degree', 'field_of_study', 'start_date', 'end_date']
+        fields = ['id', 'school', 'degree', 'field_of_study', 'start_date', 'end_date', 'duration']
+
+    def get_duration(self, obj):
+        if not obj.start_date:
+            return ""
+        start = obj.start_date.strftime("%m/%Y")
+        end = obj.end_date.strftime("%m/%Y") if obj.end_date else "Đang học"
+        return f"{start} - {end}"
 
 # Class chuyển đổi dữ liệu (Serializer) cho FreelancerProfile
 class FreelancerProfileSerializer(serializers.ModelSerializer):
@@ -102,7 +118,7 @@ class FreelancerProfileSerializer(serializers.ModelSerializer):
         model = FreelancerProfile
         fields = [
             'id', 'user', 'user_info', 'full_name', 'avatar', 
-            'bio', 'cv_url', 'portfolio_url', 'ai_summary_report',
+            'bio', 'cv_url', 'portfolio_url', 'ai_score', 'ai_summary_report',
             'work_experiences', 'educations', 'first_name', 'last_name',
             'professional_title', 'hourly_rate', 'location', 'skills', 'skill_list',
             'experience_level', 'career_goal', 'xp', 'level', 'learning_roadmap', 'completed_tasks', 'saved_projects', 'interview_prep_data'
@@ -114,6 +130,36 @@ class FreelancerProfileSerializer(serializers.ModelSerializer):
             return [fs.skill.name for fs in obj.skills.all()]
         except Exception:
             return []
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        
+        # Nếu ai_score là 0, tính toán điểm dựa trên độ hoàn thiện hồ sơ
+        if data.get('ai_score') == 0:
+            score = 0
+            if instance.bio: score += 20
+            if instance.avatar: score += 10
+            
+            # Kỹ năng (Max 30)
+            skills_count = instance.skills.count()
+            score += min(skills_count * 5, 30)
+            
+            # Kinh nghiệm (Max 25)
+            exp_count = instance.work_experiences.count()
+            score += min(exp_count * 10, 25)
+            
+            # Học vấn (Max 15)
+            edu_count = instance.educations.count()
+            score += min(edu_count * 15, 15)
+            
+            # Thêm chút ngẫu nhiên nhỏ để các hồ sơ cùng độ hoàn thiện không bị trùng lặp con số
+            import random
+            if score > 0:
+                score += random.randint(1, 9)
+                
+            data['ai_score'] = min(score, 100)
+            
+        return data
 
     # Hàm cập nhật đối tượng
     def update(self, instance, validated_data):

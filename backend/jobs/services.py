@@ -63,7 +63,10 @@ def calculate_and_save_matching_score(job, freelancer, save_application=True):
         Application.objects.update_or_create(
             job=job,
             freelancer=freelancer,
-            defaults={'matching_score': total_score}
+            defaults={
+                'matching_score': total_score,
+                'status': 'Pending'  # Reset status to Pending on re-apply
+            }
         )
     
     return total_score
