@@ -10,9 +10,8 @@ from .serializers import CustomTokenObtainPairSerializer
 from .models import User
 from .permissions import IsOwnerOrReadOnly
 
-# Import hàm AI từ service
-from ai_engine.services import process_cv_with_ai, generate_bio_with_ai, suggest_skills_with_ai
-
+# Import các hàm AI từ service
+from ai_engine.services import process_cv_with_ai, generate_bio_with_ai, suggest_skills_with_ai, extract_full_cv_for_autofill 
 import requests
 import uuid
 from rest_framework.views import APIView
@@ -146,6 +145,31 @@ class FreelancerProfileViewSet(viewsets.ModelViewSet):
             
             # Gọi hàm xử lý AI và chờ kết quả
             ai_result = process_cv_with_ai(profile.id, cv_absolute_path)
+            
+            if ai_result.get("status") == "success":
+                return Response(ai_result, status=status.HTTP_200_OK)
+            else:
+                return Response(ai_result, status=status.HTTP_400_BAD_REQUEST)
+                
+        except Exception as e:
+            return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    # API mới cho button extract CV toàn diện - Auto-fill Profile
+    @action(detail=True, methods=['post'])
+    def autofill_cv(self, request, pk=None):
+        profile = self.get_object()
+        
+        if profile.user != request.user:
+            return Response({"error": "Bạn không có quyền thực hiện hành động này."}, status=status.HTTP_403_FORBIDDEN)
+            
+        if not profile.cv_url:
+            return Response({"error": "Chưa có CV để tự động điền."}, status=status.HTTP_400_BAD_REQUEST)
+            
+        try:
+            cv_absolute_path = profile.cv_url.path
+            
+            # Gọi hàm AI mới tạo
+            ai_result = extract_full_cv_for_autofill(cv_absolute_path)
             
             if ai_result.get("status") == "success":
                 return Response(ai_result, status=status.HTTP_200_OK)
