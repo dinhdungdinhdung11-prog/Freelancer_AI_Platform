@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import api from "../api";
 import FreelancerSidebar from "../components/FreelancerSidebar";
 import FreelancerTopNav from "../components/FreelancerTopNav";
+import { toast } from "react-hot-toast";
 
 function Profile() {
   const { t } = useTranslation();
@@ -81,6 +82,7 @@ function Profile() {
           setExperienceList(
             (myLocProfile.work_experiences || []).map((exp) => ({
               ...exp,
+              id: exp.id || `exp-fetch-${Date.now()}-${index}`, // đảm bảo mỗi phần tử có id riêng
               title: exp.position,
               isEditing: false,
             })),
@@ -88,6 +90,7 @@ function Profile() {
           setEducationList(
             (myLocProfile.educations || []).map((edu) => ({
               ...edu,
+              id: edu.id || `edu-fetch-${Date.now()}-${index}`, // đảm bảo mỗi phần tử có id riêng
               isEditing: false,
             })),
           );
@@ -97,6 +100,57 @@ function Profile() {
           setSkills(myLocProfile.skill_list || []);
           setExperienceLevel(myLocProfile.experience_level || "Junior");
           setProfileData(myLocProfile);
+          // Kiểm tra khổi phục lại bản nháp
+          const draftData = sessionStorage.getItem("profile_draft_autofill");
+          if (draftData) {
+            try {
+              const data = JSON.parse(draftData);
+              if (data.first_name) setFirstName(data.first_name);
+              if (data.last_name) setLastName(data.last_name);
+              if (data.email) setEmail(data.email);
+              if (data.professional_title)
+                setProfessionalTitle(data.professional_title);
+              if (data.bio) setBio(data.bio);
+              if (data.skills && data.skills.length > 0) setSkills(data.skills);
+
+              if (
+                data.work_experiences &&
+                Array.isArray(data.work_experiences)
+              ) {
+                setExperienceList(
+                  data.work_experiences.map((exp, index) => ({
+                    ...exp,
+                    id: exp.id || `exp-draft-${Date.now()}-${index}`, // tạo id mới cho mỗi phần tử
+                    title:
+                      exp.position ||
+                      "Vị trí công việc (AI chưa trích xuất được)",
+                    company: exp.company || "Tên công ty / Tổ chức",
+                    isEditing: false,
+                  })),
+                );
+              }
+              if (data.educations && Array.isArray(data.educations)) {
+                setEducationList(
+                  data.educations.map((edu, index) => ({
+                    ...edu,
+                    id: edu.id || `edu-draft-${Date.now()}-${index}`, // tạo id mới cho mỗi phần tử
+                    school: edu.school || "Tên trường / Cơ sở đào tạo",
+                    degree:
+                      edu.title || edu.degree || "Bằng cấp / Chuyên ngành",
+                    isEditing: false,
+                  })),
+                );
+              }
+
+              // Thông báo nhỏ cho user biết mình vừa khôi phục nháp
+              toast("Đã khôi phục bản nháp AI chưa lưu của bạn.", {
+                icon: "📝",
+                duration: 3000,
+              });
+            } catch (e) {
+              console.error("Lỗi khi đọc bản nháp:", e);
+            }
+          }
         }
       } catch (error) {
         console.error("Error fetching profile:", error);
@@ -109,18 +163,30 @@ function Profile() {
     if (!profileId) return;
     setLoading(true);
     try {
+      // chuẩn hoá dữ liệu ex trước khi gởi
+      const formattedExperiences = experienceList.map((exp) => {
+        let safeDescription = exp.description;
+
+        // Nếu AI trả về mảng, nối nó lại thành 1 đoạn văn bản (xuống dòng)
+        if (Array.isArray(safeDescription)) {
+          safeDescription = safeDescription.join("\n");
+        }
+
+        return {
+          company: exp.company,
+          position: exp.title, // Chuyển title (UI) về lại position (Backend)
+          duration: exp.duration,
+          description: safeDescription || "", // Đảm bảo luôn là chuỗi
+        };
+      });
+
       await api.patch(`freelancers/${profileId}/`, {
         first_name: firstName,
         last_name: lastName,
         email: email, // them email gửi lên be
         bio: bio,
         portfolio_url: portfolioUrl,
-        work_experiences: experienceList.map((exp) => ({
-          company: exp.company,
-          position: exp.title,
-          duration: exp.duration,
-          description: exp.description,
-        })),
+        work_experiences: formattedExperiences,
         educations: educationList.map((edu) => ({
           school: edu.school,
           degree: edu.title,
@@ -146,12 +212,86 @@ function Profile() {
         });
       }
 
-      alert(t("common.success") || "Đã cập nhật thành công!");
+      toast.success(t("common.success") || "Đã cập nhật thành công!");
+      sessionStorage.removeItem("profile_draft_autofill");
     } catch (error) {
       console.error("Error saving profile:", error);
-      alert(t("common.error") || "Có lỗi khi lưu!");
+      toast.error(t("common.error") || "Có lỗi khi lưu!");
     } finally {
       setLoading(false);
+    }
+  };
+
+  {
+    /* Hàm trích xuất CV để autofill */
+  }
+  const handleAiAutofill = async () => {
+    console.log("Đã bấm vào AI Autofill, bắt đầu gọi API...");
+    const toastId = toast.loading(
+      t("profile.aiProcessing", "AI đang bóc tách dữ liệu CV..."),
+    );
+
+    try {
+      // Gọi API
+      const response = await api.post(`freelancers/${profileId}/autofill_cv/`);
+
+      if (response.data.status === "success") {
+        const data = response.data.extracted_data;
+
+        // --- Đổ dữ liệu vào các State ---
+        if (data.first_name) setFirstName(data.first_name);
+        if (data.last_name) setLastName(data.last_name);
+        if (data.email) setEmail(data.email);
+        if (data.professional_title)
+          setProfessionalTitle(data.professional_title);
+        if (data.bio) setBio(data.bio);
+
+        if (data.skills && data.skills.length > 0) {
+          setSkills(data.skills);
+        }
+
+        // --- Lọc dữ liệu Kinh nghiệm ---
+        if (data.work_experiences && Array.isArray(data.work_experiences)) {
+          const normalizedExperiences = data.work_experiences.map(
+            (exp, index) => ({
+              ...exp,
+              id: `ai-exp-${Date.now()}-${index}`, // tạo id mới cho mỗi phần tử
+              title:
+                exp.position || "Vị trí công việc (AI chưa trích xuất được)",
+              company: exp.company || "Tên công ty / Tổ chức",
+              isEditing: false,
+            }),
+          );
+          setExperienceList(normalizedExperiences);
+        }
+
+        // --- Lọc dữ liệu Học vấn ---
+        if (data.educations && Array.isArray(data.educations)) {
+          const normalizedEducations = data.educations.map((edu, index) => ({
+            ...edu,
+            id: `ai-edu-${Date.now()}-${index}`, // tạo id mới cho mỗi phần tử
+            school: edu.school || "Tên trường / Cơ sở đào tạo",
+            degree: edu.title || edu.degree || "Bằng cấp / Chuyên ngành",
+            isEditing: false,
+          }));
+          setEducationList(normalizedEducations);
+        }
+
+        // --- Lưu bản nháp vào SessionStorage ---
+        sessionStorage.setItem("profile_draft_autofill", JSON.stringify(data));
+
+        toast.success(
+          t("profile.autofillSuccess", "Đã tự động điền thông tin từ CV!"),
+          { id: toastId },
+        );
+      }
+    } catch (error) {
+      console.error("Autofill error:", error);
+
+      toast.error(
+        error.response?.data?.error || "Lỗi khi tự động điền dữ liệu",
+        { id: toastId },
+      );
     }
   };
 
@@ -273,7 +413,7 @@ function Profile() {
   const addExperience = () => {
     setExperienceList([
       {
-        id: Date.now().toString(),
+        id: `exp-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`, // dùng chuỗi ngẫu nhiên để tránh tạo trùng id cho phần tử mới
         title: "",
         company: "",
         duration: "",
@@ -297,7 +437,7 @@ function Profile() {
   const addEducation = () => {
     setEducationList([
       {
-        id: Date.now().toString(),
+        id: `edu-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`, // dùng chuỗi ngẫu nhiên để tránh tạo trùng id cho phần tử mới
         title: "",
         school: "",
         duration: "",
@@ -360,8 +500,8 @@ function Profile() {
               </p>
             </div>
             <div className="flex gap-4">
-              <Link 
-                className="text-emerald-600 font-bold hover:underline flex items-center gap-2" 
+              <Link
+                className="text-emerald-600 font-bold hover:underline flex items-center gap-2"
                 to={profileId ? `/freelancer-profile/${profileId}` : "#"}
                 target="_blank"
               >
@@ -931,6 +1071,23 @@ function Profile() {
                       {t("profile.uploadCV") || "Bấm để tải lên CV mới"}
                     </p>
                   </div>
+                </div>
+
+                {/* Button autofill */}
+                <div className="mt-4">
+                  <button
+                    onClick={handleAiAutofill}
+                    className="w-full flex items-center justify-center gap-2 py-3 bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-xl font-bold shadow-lg shadow-emerald-100 hover:shadow-emerald-200 hover:-translate-y-0.5 transition-all active:scale-95"
+                  >
+                    <span className="material-symbols-outlined text-[20px]">
+                      psychology
+                    </span>
+                    {t("profile.btnAutofill", "Tự động trích xuất CV")}
+                  </button>
+                  <p className="text-[9px] text-slate-400 text-center mt-2 italic px-2">
+                    * AI sẽ bóc tách thông tin từ CV và điền vào các ô trống
+                    phía trên. Bạn có thể kiểm tra lại trước khi lưu.
+                  </p>
                 </div>
 
                 {aiSummary && (

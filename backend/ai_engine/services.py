@@ -85,6 +85,73 @@ def process_cv_with_ai(freelancer_profile_id, cv_absolute_path):
             except Exception:
                 pass
 
+# Hàm Auto-fill Profile từ CV
+def extract_full_cv_for_autofill(cv_absolute_path):
+    """
+    Hàm đọc CV và trả về toàn bộ thông tin dưới dạng JSON chuẩn.
+    KHÔNG lưu vào database để người dùng preview ở Frontend.
+    """
+    system_instruction = """
+    Bạn là một hệ thống AI chuyên bóc tách dữ liệu CV (Resume Parser).
+    Nhiệm vụ của bạn là đọc file CV/Resume và trích xuất thông tin thành ĐÚNG 1 object JSON.
+    Không trả về bất kỳ text nào ngoài JSON. TUYỆT ĐỐI KHÔNG dùng markdown (không có ```json).
+    
+    Cấu trúc JSON BẮT BUỘC PHẢI TUÂN THỦ:
+    {
+        "first_name": "Tên (Ví dụ: Toàn)",
+        "last_name": "Họ và tên đệm (Ví dụ: Nguyễn Duy)",
+        "email": "email_tim_thay_trong_cv@example.com",
+        "professional_title": "Chức danh/Vị trí ứng tuyển (VD: Backend Developer)",
+        "bio": "Viết 1 đoạn tóm tắt ngắn gọn 3 câu về kinh nghiệm dựa trên CV",
+        "skills": ["Tên kỹ năng 1", "Tên kỹ năng 2", "Tên kỹ năng 3"],
+        "work_experiences": [
+            {"company": "Tên công ty", "position": "Vị trí", "duration": "Tháng/Năm - Tháng/Năm", "description": "Gạch đầu dòng mô tả công việc"}
+        ],
+        "educations": [
+            {"school": "Tên trường ĐH/Cao đẳng", "title": "Bằng cấp/Chuyên ngành", "duration": "Năm - Năm", "description": "GPA hoặc mô tả"}
+        ]
+    }
+    Lưu ý: Nếu thông tin nào không có trong CV, hãy để chuỗi rỗng "" hoặc mảng rỗng [].
+    """
+    
+    cv_file_uploaded = None
+    try:
+        # Tải file lên Gemini
+        cv_file_uploaded = client.files.upload(file=cv_absolute_path)
+        
+        # Gọi Gemini
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=[cv_file_uploaded, system_instruction],
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+            )
+        )
+        
+        # Xử lý text trả về, tránh trả dạng markdown 
+        raw_text = response.text.strip()
+        if raw_text.startswith("```json"):
+            raw_text = raw_text[7:]
+        if raw_text.endswith("```"):
+            raw_text = raw_text[:-3]
+            
+        ai_data = json.loads(raw_text.strip())
+        
+        return {"status": "success", "extracted_data": ai_data}
+        
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return {"status": "error", "message": f"Lỗi bóc tách CV: {str(e)}"}
+    finally:
+        # Dọn dẹp file trên server AI
+        if cv_file_uploaded:
+            try:
+                client.files.delete(name=cv_file_uploaded.name)
+            except Exception:
+                pass
+
+
 # Hàm sinh câu hỏi trắc nghiệm ngắn bằng AI (Hybrid Approach)
 def generate_micro_quiz(task_title, career_goal):
     """
