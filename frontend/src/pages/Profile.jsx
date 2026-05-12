@@ -230,6 +230,7 @@ function Profile() {
     const toastId = toast.loading(
       t("profile.aiProcessing", "AI đang bóc tách dữ liệu CV..."),
     );
+    setIsExtractingCV(true);
 
     try {
       // Gọi API
@@ -292,6 +293,8 @@ function Profile() {
         error.response?.data?.error || "Lỗi khi tự động điền dữ liệu",
         { id: toastId },
       );
+    } finally {
+      setIsExtractingCV(false);
     }
   };
 
@@ -1077,12 +1080,19 @@ function Profile() {
                 <div className="mt-4">
                   <button
                     onClick={handleAiAutofill}
-                    className="w-full flex items-center justify-center gap-2 py-3 bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-xl font-bold shadow-lg shadow-emerald-100 hover:shadow-emerald-200 hover:-translate-y-0.5 transition-all active:scale-95"
+                    disabled={isExtractingCV}
+                    className="w-full flex items-center justify-center gap-2 py-3 bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-xl font-bold shadow-lg shadow-emerald-100 hover:shadow-emerald-200 hover:-translate-y-0.5 transition-all active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed"
                   >
-                    <span className="material-symbols-outlined text-[20px]">
-                      psychology
-                    </span>
-                    {t("profile.btnAutofill", "Tự động trích xuất CV")}
+                    {isExtractingCV ? (
+                      <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                    ) : (
+                      <span className="material-symbols-outlined text-[20px]">
+                        psychology
+                      </span>
+                    )}
+                    {isExtractingCV
+                      ? t("profile.extracting", "Đang trích xuất...")
+                      : t("profile.btnAutofill", "Tự động trích xuất CV")}
                   </button>
                   <p className="text-[9px] text-slate-400 text-center mt-2 italic px-2">
                     * AI sẽ bóc tách thông tin từ CV và điền vào các ô trống
