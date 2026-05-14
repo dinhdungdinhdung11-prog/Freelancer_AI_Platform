@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../api';
 import ClientSidebar from '../components/ClientSidebar';
-
+import ClientTopNav from '../components/ClientTopNav';
+import { Navigate } from 'react-router-dom';
 function PostJob() {
     const { t, i18n } = useTranslation();
     const navigate = useNavigate();
@@ -51,13 +52,25 @@ function PostJob() {
                 const response = await api.get('companies/');
                 const allCompanies = response.data.results || response.data;
                 const myCompany = allCompanies.find(c => String(c.user) === String(userId));
-                if (myCompany) setCompany(myCompany);
+                if (
+                  myCompany &&
+                  myCompany.website &&
+                  myCompany.address &&
+                  myCompany.phone
+                )
+                  setCompany(myCompany);
+                else {
+                  alert(
+                    "Vui lòng hoàn thiện hồ sơ công ty của bạn trước khi đăng tin!",
+                  );
+                  navigate("/company");
+                }
             } catch (error) {
                 console.error("Lỗi lấy thông tin công ty:", error);
             }
         };
         if (userId) fetchCompany();
-    }, [userId]);
+    }, [userId, navigate]);
 
     // Đặt nội dung ban đầu cho trình soạn thảo (chỉ chạy 1 lần khi mount)
     useEffect(() => {
@@ -212,21 +225,7 @@ function PostJob() {
     return (
         <div className="bg-surface text-on-surface antialiased min-h-screen font-body">
             {/* TopNavBar */}
-            <header className="fixed top-0 w-full z-50 bg-emerald-50/70 dark:bg-slate-900/70 backdrop-blur-xl shadow-sm flex items-center justify-between px-8 py-3">
-                <div className="flex items-center gap-4">
-                    <span className="text-2xl font-black tracking-tighter text-emerald-700">FreelanceAI</span>
-                </div>
-                <div className="flex items-center gap-6">
-                    <div className="flex items-center gap-4">
-                        {/* Thêm onClick vào button chuông */}
-                        <button onClick={() => navigate('/notifications')} className="p-2 rounded-full text-slate-600 hover:bg-emerald-100/50 transition-colors active:scale-95">
-                            <span className="material-symbols-outlined">notifications</span>
-                        </button>
-                        {/* ĐÃ XÓA BUTTON SETTINGS Ở ĐÂY */}
-                    </div>
-                    <img alt="User profile" className="w-10 h-10 rounded-full object-cover ring-2 ring-primary-container" src={company?.logo || "https://lh3.googleusercontent.com/aida-public/AB6AXuDqP2VReRtLesqDPsKfb355Iz-q2O3Rg_JddVzb2FhF9UinMqe8QhGGj0WZ-V1_A2e0Bm2woQKglyvcO1DoQqaRCk63A2rLdU6RqgodvlKwByqMiuDE_T2r1ImsVy62LWWiWgaoy5N6vq1RJ-QOsWLj4Umsz_J69AfPCHaEbx4hqs_CNRS2cMw0_X89fNMGFuZ91b7tKhn5J8NUc5Gs6O_32mIedQtOdRnqL5DKCdWOm8XkuC6Q0njo1UOqrd062rxHJgLrI5m_v3Sb"} />
-                </div>
-            </header>
+            <ClientTopNav companyName={company?.company_name} handleLogout={handleLogout} />
 
             {/* KẾ THỪA SidenNavBar */}
             <ClientSidebar companyName={company?.company_name} handleLogout={handleLogout} />
