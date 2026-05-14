@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import api from "../api";
 import ClientSidebar from "../components/ClientSidebar";
 import PublicCompanyProfile from "./PublicCompanyProfile";
+import ClientTopNav from "../components/ClientTopNav";
 
 function CompanyProfile() {
   const { t, i18n } = useTranslation();
@@ -52,16 +53,36 @@ function CompanyProfile() {
   }, [userId]);
 
   const handleSave = async () => {
+    //  KIỂM TRA CÁC TRƯỜNG BẮT BUỘC (BỔ SUNG)
+    const requiredFields = {
+      company_name: "Tên công ty",
+      website: "Website",
+      phone: "Số điện thoại",
+      address: "Địa chỉ",
+      description: "Mô tả công ty",
+    };
+
+    const missingFields = [];
+    for (const [key, label] of Object.entries(requiredFields)) {
+      if (!company[key] || String(company[key]).trim() === "") {
+        missingFields.push(label);
+      }
+    }
+
+    if (missingFields.length > 0) {
+      alert(
+        `Vui lòng hoàn thành các trường bắt buộc: ${missingFields.join(", ")}`,
+      );
+      return; // Dừng hàm, không gọi API
+    }
+
     try {
       // Chuẩn bị dữ liệu gửi đi
       let dataToSave = { ...company };
-
-      // 1. Xử lý URL website (đảm bảo có http/https)
       if (dataToSave.website && !dataToSave.website.startsWith("http")) {
         dataToSave.website = `https://${dataToSave.website}`;
       }
 
-      // 2. Loại bỏ các trường chỉ đọc hoặc không cần thiết khi PUT/POST
       const { logo, user_info, jobs, ...finalData } = dataToSave;
 
       if (company.id) {
@@ -133,25 +154,8 @@ function CompanyProfile() {
 
   return (
     <div className="bg-surface selection:bg-primary-container selection:text-on-primary-container">
-      <nav className="fixed top-0 w-full z-50 bg-white/70 backdrop-blur-xl flex justify-between items-center px-8 h-16 w-full shadow-xl shadow-slate-200/50">
-        <div className="flex items-center gap-8">
-          <span className="text-2xl font-black text-teal-700 tracking-tight">
-            FreelanceAI
-          </span>
-        </div>
-        <div className="flex items-center gap-4">
-          <div className="w-10 h-10 rounded-full overflow-hidden bg-surface-container-highest ml-2">
-            <img
-              alt="Profile"
-              className="w-full h-full object-cover"
-              src={
-                company.logo ||
-                "https://lh3.googleusercontent.com/aida-public/AB6AXuD6IWF8jo9kS-XIgSuH8JNcPVFw3U4LTYW9EF8fvK5vIqSa4ZPVAV8q-Cy8jD8HL1aufRGzu0P3ggmOtyupxSkm1IvPYD2oj7O-ttOM5PbC9XBzqJrAhAyoy2oLHaRPL15P-7RECSNkV5VQfu_GhwDiQXbegT0K6EgPOu60Gd-u050rtAJFB9tOQv-5GUeCzuCy9l2gi1yhoWgcbufN5QDVwxxQA4vzPxNtNnuDbVQQGDWmdKVzZDKFqvI4MsWMDwfb0Ak1RFCsbOFM"
-              }
-            />
-          </div>
-        </div>
-      </nav>
+      {/* TOPNAV */}
+      <ClientTopNav company={company} username={sessionStorage.getItem('username')} notifications={[]} />
 
       <ClientSidebar
         companyName={company.company_name}
@@ -242,7 +246,8 @@ function CompanyProfile() {
                 <div className="space-y-8">
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-widest text-slate-400 mb-3">
-                      {t("companyProfile.website")}
+                      {t("companyProfile.website")}{" "}
+                      <span className="text-red-500">*</span>
                     </label>
                     <input
                       value={company.website}
@@ -255,7 +260,8 @@ function CompanyProfile() {
                   </div>
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-widest text-slate-400 mb-3">
-                      {t("companyProfile.phone")}
+                      {t("companyProfile.phone")}{" "}
+                      <span className="text-red-500">*</span>
                     </label>
                     <input
                       value={company.phone}
@@ -268,7 +274,8 @@ function CompanyProfile() {
                   </div>
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-widest text-slate-400 mb-3">
-                      {t("companyProfile.address")}
+                      {t("companyProfile.address")}{" "}
+                      <span className="text-red-500">*</span>
                     </label>
                     <input
                       value={company.address}
