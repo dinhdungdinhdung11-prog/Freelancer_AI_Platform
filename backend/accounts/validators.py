@@ -1,5 +1,6 @@
 import magic
 import os
+import re
 from django.core.exceptions import ValidationError
 
 # Hàm kiểm tra tính hợp lệ của trường file_signature
@@ -36,3 +37,24 @@ def validate_cv_file(file_obj):
 def validate_image_file(file_obj):
     allowed = ['image/jpeg', 'image/png', 'image/webp']
     validate_file_signature(file_obj, allowed, max_size_mb=5)
+
+# hàm kiểm tra tính hợp lệ của đường dẫn porfolio_link
+def validate_portfolio_url(value):
+    """
+    Kiểm tra URL Portfolio có bắt đầu bằng http hoặc https không
+    và đảm bảo nội dung không chứa ký tự lạ.
+    """
+    if value: # Chỉ kiểm tra nếu người dùng có nhập
+        # Regex kiểm tra định dạng URL cơ bản
+        url_pattern = re.compile(
+            r'^https?://'  # Phải bắt đầu bằng http:// hoặc https://
+            r'(?:(?:[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?\.)+[A-Z]{2,6}\.?|' # domain...
+            r'localhost|' # localhost...
+            r'\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})' # ...or ip
+            r'(?::\d+)?' # optional port
+            r'(?:/?|[/?]\S+)$', re.IGNORECASE)
+
+        if not url_pattern.match(value):
+            raise ValidationError(
+                "Đường dẫn Portfolio không hợp lệ. Vui lòng bắt đầu bằng http:// hoặc https://"
+            )
