@@ -237,3 +237,33 @@ class PracticeHistoryView(APIView):
             return Response({"error": "Hồ sơ không tồn tại."}, status=status.HTTP_404_NOT_FOUND)
         except Exception as e:
             return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+class SemanticMatchJobsView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        try:
+            profile = FreelancerProfile.objects.get(user=request.user)
+            from .services import find_matching_jobs, update_freelancer_embedding
+            
+            # Refresh embedding if requested
+            if request.query_params.get('refresh') == 'true' or not profile.embedding:
+                update_freelancer_embedding(profile)
+
+            matching_jobs = find_matching_jobs(profile)
+            
+            results = []
+            for job in matching_jobs:
+                results.append({
+                    "id": job.id,
+                    "title": job.title,
+                    "description": job.description[:200] + "...",
+                    "budget": str(job.budget),
+                    "distance": getattr(job, 'distance', 0) # lower is better
+                })
+                
+            return Response({"matching_jobs": results}, status=status.HTTP_200_OK)
+        except FreelancerProfile.DoesNotExist:
+            return Response({"error": "Hồ sơ Freelancer không tồn tại."}, status=status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)

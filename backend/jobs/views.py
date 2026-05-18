@@ -16,7 +16,15 @@ class JobViewSet(viewsets.ModelViewSet):
         from accounts.models import CompanyProfile
         try:
             company = CompanyProfile.objects.get(user=self.request.user)
-            serializer.save(client=company)
+            job = serializer.save(client=company)
+            
+            # Cập nhật embedding cho Job mới tạo
+            try:
+                from ai_engine.services import update_job_embedding
+                update_job_embedding(job)
+            except Exception as e:
+                print(f"Lỗi cập nhật embedding cho Job: {e}")
+                
         except CompanyProfile.DoesNotExist:
             # Nếu user không có profile công ty, ném lỗi rõ ràng hơn
             from rest_framework.exceptions import ValidationError

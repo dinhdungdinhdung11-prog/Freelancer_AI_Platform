@@ -23,7 +23,7 @@ from jobs.views import SkillViewSet, JobViewSet, ApplicationViewSet, SavedJobVie
 from ai_engine.views import (
     AIAnalysisViewSet, ChatWithAIView, AnalyzeCVView, GenerateQuizView, 
     GenerateMiniProjectView, GenerateInterviewPrepView, SaveInterviewQuestionView, 
-    ReviewInterviewAnswerView, PracticeHistoryView
+    ReviewInterviewAnswerView, PracticeHistoryView, SemanticMatchJobsView
 )
 from notifications.views import NotificationViewSet, AIChatHistoryViewSet
 from interactions.views import ReviewViewSet
@@ -65,6 +65,7 @@ urlpatterns = [
     path('api/ai-engine/save-interview-question/', SaveInterviewQuestionView.as_view(), name='ai_save_interview_question'),
     path('api/ai-engine/review-answer/', ReviewInterviewAnswerView.as_view(), name='ai_review_answer'),
     path('api/ai-engine/practice-history/', PracticeHistoryView.as_view(), name='ai_practice_history'),
+    path('api/ai-engine/match-jobs/', SemanticMatchJobsView.as_view(), name='ai_match_jobs'),
     
     # --- CÁC API XÁC THỰC JWT ---
     # Đăng ký (Tạo tài khoản mới)
