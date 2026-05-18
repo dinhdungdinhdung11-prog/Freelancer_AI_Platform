@@ -20,6 +20,8 @@ class User(AbstractUser):
     def __str__(self):
         return f"{self.username} ({self.role})"
 
+from pgvector.django import VectorField
+
 # Class định nghĩa dữ liệu (Model/Entity) cho FreelancerProfile
 class FreelancerProfile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='freelancer_profile')
@@ -38,6 +40,7 @@ class FreelancerProfile(models.Model):
     completed_tasks = models.JSONField(default=dict, blank=True)
     saved_projects = models.JSONField(default=list, blank=True)
     interview_prep_data = models.JSONField(null=True, blank=True)
+    embedding = VectorField(dimensions=3072, null=True, blank=True)
 
 
     # Hàm trả về chuỗi đại diện cho object

@@ -12,3 +12,5 @@ google-auth==2.49.1
 python-magic
 requests
 stripe
+pgvector
+numpy

@@ -9,6 +9,79 @@ from notifications.models import AIChatHistory
 
 client = genai.Client(api_key=settings.GEMINI_API_KEY)
 
+# --- PGVECTOR & SEMANTIC SEARCH SERVICES ---
+
+def generate_embedding(text):
+    """
+    Sinh vector embedding từ đoạn văn bản bằng Gemini.
+    Trả về list các số thực (768 chiều).
+    """
+    if not text or not text.strip():
+        return None
+        
+    try:
+        response = client.models.embed_content(
+            model="models/gemini-embedding-2",
+            contents=text
+        )
+        # response.embeddings là một list các Embedding objects
+        return response.embeddings[0].values
+    except Exception as e:
+        print(f"Error generating embedding: {e}")
+        return None
+
+def update_freelancer_embedding(profile):
+    """
+    Cập nhật vector embedding cho Freelancer dựa trên Bio và Skills.
+    """
+    skills = [fs.skill.name for fs in profile.skills.all()]
+    skills_str = ", ".join(skills)
+    text_to_embed = f"Chức danh: {getattr(profile.ext_info, 'professional_title', '')}. Giới thiệu: {profile.bio}. Kỹ năng: {skills_str}"
+    
+    vector = generate_embedding(text_to_embed)
+    if vector:
+        profile.embedding = vector
+        profile.save()
+        return True
+    return False
+
+def update_job_embedding(job):
+    """
+    Cập nhật vector embedding cho Job dựa trên Title và Description.
+    """
+    skills = [sr.skill.name for sr in job.jobrequirement_set.all()]
+    skills_str = ", ".join(skills)
+    text_to_embed = f"Công việc: {job.title}. Mô tả: {job.description}. Yêu cầu: {skills_str}"
+    
+    vector = generate_embedding(text_to_embed)
+    if vector:
+        job.embedding = vector
+        job.save()
+        return True
+    return False
+
+def find_matching_jobs(profile, limit=5):
+    """
+    Sử dụng Cosine Similarity để tìm các công việc phù hợp nhất.
+    Yêu cầu profile đã có embedding.
+    """
+    if not profile.embedding:
+        update_freelancer_embedding(profile)
+        
+    if not profile.embedding:
+        return []
+        
+    from jobs.models import Job
+    from pgvector.django import CosineDistance
+    
+    # Tìm các Job có embedding và tính khoảng cách Cosine
+    # Khoảng cách càng nhỏ = độ tương đồng càng cao
+    jobs = Job.objects.exclude(embedding__isnull=True).annotate(
+        distance=CosineDistance('embedding', profile.embedding)
+    ).order_by('distance')[:limit]
+    
+    return jobs
+
 # Hàm thực hiện process cv with ai
 def process_cv_with_ai(freelancer_profile_id, cv_absolute_path):
     """
@@ -70,6 +143,12 @@ def process_cv_with_ai(freelancer_profile_id, cv_absolute_path):
                     level=level,
                     is_ai_extracted=True
                 )
+            
+            # Sau khi lưu skills, cập nhật luôn vector embedding để dùng cho semantic matching
+            try:
+                update_freelancer_embedding(profile)
+            except Exception as e:
+                print(f"Lỗi cập nhật embedding sau khi trích xuất CV: {e}")
                 
         return {"status": "success", "message": "Trích xuất CV (kể cả Scan) thành công"}
 
