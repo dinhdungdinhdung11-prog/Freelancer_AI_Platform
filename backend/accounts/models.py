@@ -1,6 +1,6 @@
 from django.db import models
 from django.contrib.auth.models import AbstractUser
-from .validators import validate_cv_file, validate_image_file
+from .validators import validate_cv_file, validate_image_file, validate_portfolio_url
 
 # Class định nghĩa dữ liệu (Model/Entity) cho User
 class User(AbstractUser):
@@ -29,7 +29,7 @@ class FreelancerProfile(models.Model):
     avatar = models.ImageField(upload_to='avatars/', null=True, blank=True, validators=[validate_image_file])
     bio = models.TextField(blank=True)
     cv_url = models.FileField(upload_to='cvs/', null=True, blank=True, validators=[validate_cv_file])
-    portfolio_url = models.URLField(null=True, blank=True)
+    portfolio_url = models.URLField(null=True, blank=True, validators=[validate_portfolio_url])
     ai_score = models.IntegerField(default=0) 
     ai_summary_report = models.TextField(null=True, blank=True) 
     experience_level = models.CharField(max_length=50, default='Junior', blank=True, null=True)
