@@ -80,7 +80,7 @@ function Profile() {
             setAvatarPreview(myLocProfile.avatar);
           }
           setExperienceList(
-            (myLocProfile.work_experiences || []).map((exp) => ({
+            (myLocProfile.work_experiences || []).map((exp, index) => ({
               ...exp,
               id: exp.id || `exp-fetch-${Date.now()}-${index}`, // đảm bảo mỗi phần tử có id riêng
               title: exp.position,
@@ -88,7 +88,7 @@ function Profile() {
             })),
           );
           setEducationList(
-            (myLocProfile.educations || []).map((edu) => ({
+            (myLocProfile.educations || []).map((edu, index) => ({
               ...edu,
               id: edu.id || `edu-fetch-${Date.now()}-${index}`, // đảm bảo mỗi phần tử có id riêng
               isEditing: false,
@@ -157,7 +157,7 @@ function Profile() {
       }
     };
     if (userId) fetchProfile();
-  }, [userId]);
+  }, [userId, t]);
 
   const handleSave = async () => {
     if (!profileId) return;
@@ -336,28 +336,6 @@ function Profile() {
         setLoading(false);
         setIsExtractingCV(false);
       }
-    }
-  };
-
-  const handleExtractCV = async () => {
-    if (!profileId) return;
-    setIsExtractingCV(true);
-    try {
-      const res = await api.post(`freelancers/${profileId}/extract_cv/`);
-      if (res.data.status === "success") {
-        const newSummary = res.data.ai_summary;
-        setAiSummary(newSummary);
-        alert(
-          t("profile.extractSuccess") || "Phân tích AI từ file PDF thành công!",
-        );
-      } else {
-        alert(res.data.error || "Gặp lỗi khi phân tích.");
-      }
-    } catch (error) {
-      console.error(error);
-      alert(t("profile.extractError") || "Lỗi khi phân tích AI.");
-    } finally {
-      setIsExtractingCV(false);
     }
   };
 
@@ -770,7 +748,7 @@ function Profile() {
                   {experienceList.map((exp) => (
                     <div
                       key={exp.id}
-                      className="bg-white rounded-2xl p-6 relative group border-l-4 border-emerald-600 shadow-sm border border-slate-100"
+                      className="bg-white rounded-2xl p-6 relative group border-l-4 border-emerald-600 shadow-sm border"
                     >
                       {exp.isEditing ? (
                         <div className="space-y-3">
