@@ -1,13 +1,84 @@
 import json
+import random
+import time
+from tenacity import retry, wait_exponential, stop_after_attempt, retry_if_exception_type
 from google import genai
 from google.genai import types
+from google.genai.errors import APIError
 from django.conf import settings
 from django.db import transaction
 from accounts.models import FreelancerProfile
 from jobs.models import Skill, FreelancerSkill
 from notifications.models import AIChatHistory
 
-client = genai.Client(api_key=settings.GEMINI_API_KEY)
+# --- GEMINI MANAGER FOR KEY ROTATION & RETRY ---
+class GeminiManager:
+    def __init__(self, keys):
+        self.keys = keys if keys else []
+        self.current_index = random.randint(0, len(self.keys)-1) if self.keys else -1
+        self.client = self._create_client()
+
+    def _create_client(self):
+        if self.current_index == -1 or not self.keys:
+            return genai.Client(api_key=getattr(settings, "GEMINI_API_KEY", ""))
+        return genai.Client(api_key=self.keys[self.current_index])
+
+    def rotate_key(self):
+        if len(self.keys) > 1:
+            self.current_index = (self.current_index + 1) % len(self.keys)
+            self.client = self._create_client()
+            print(f"[GeminiManager] Rotated to key index {self.current_index}")
+
+gemini_manager = GeminiManager(getattr(settings, "GEMINI_API_KEYS", []))
+
+@retry(
+    wait=wait_exponential(multiplier=1, min=2, max=10),
+    stop=stop_after_attempt(3),
+    retry=retry_if_exception_type(Exception)
+)
+def safe_generate_content(*args, **kwargs):
+    try:
+        return gemini_manager.safe_generate_content(*args, **kwargs)
+    except APIError as e:
+        if e.code == 429:
+            print("[GeminiManager] 429 Too Many Requests caught. Rotating key and retrying...")
+            gemini_manager.rotate_key()
+        raise e
+
+@retry(
+    wait=wait_exponential(multiplier=1, min=2, max=10),
+    stop=stop_after_attempt(3),
+    retry=retry_if_exception_type(Exception)
+)
+def safe_embed_content(*args, **kwargs):
+    try:
+        return gemini_manager.safe_embed_content(*args, **kwargs)
+    except APIError as e:
+        if e.code == 429:
+            print("[GeminiManager] 429 Too Many Requests caught. Rotating key and retrying...")
+            gemini_manager.rotate_key()
+        raise e
+
+@retry(
+    wait=wait_exponential(multiplier=1, min=2, max=10),
+    stop=stop_after_attempt(3),
+    retry=retry_if_exception_type(Exception)
+)
+def safe_upload_file(*args, **kwargs):
+    try:
+        return gemini_manager.safe_upload_file(*args, **kwargs)
+    except APIError as e:
+        if e.code == 429:
+            print("[GeminiManager] 429 Too Many Requests caught. Rotating key and retrying...")
+            gemini_manager.rotate_key()
+        raise e
+
+def safe_delete_file(*args, **kwargs):
+    try:
+        return gemini_manager.safe_delete_file(*args, **kwargs)
+    except Exception:
+        pass
+
 
 # --- PGVECTOR & SEMANTIC SEARCH SERVICES ---
 
@@ -20,7 +91,7 @@ def generate_embedding(text):
         return None
         
     try:
-        response = client.models.embed_content(
+        response = safe_embed_content(
             model="models/gemini-embedding-2",
             contents=text
         )
@@ -100,10 +171,10 @@ def process_cv_with_ai(freelancer_profile_id, cv_absolute_path):
     
     try:
         # 1. Tải trực tiếp file CV lên server của Gemini (hỗ trợ đọc cả PDF text và PDF ảnh scan)
-        cv_file_uploaded = client.files.upload(file=cv_absolute_path)
+        cv_file_uploaded = safe_upload_file(file=cv_absolute_path)
         
         # 2. Gọi API sử dụng model Gemini 2.5 Flash, truyền cả file và system_instruction
-        response = client.models.generate_content(
+        response = safe_generate_content(
             model="gemini-2.5-flash", 
             contents=[cv_file_uploaded, system_instruction],
             config=types.GenerateContentConfig(
@@ -160,7 +231,7 @@ def process_cv_with_ai(freelancer_profile_id, cv_absolute_path):
         # 5. Dọn dẹp: Xóa file trên server Google sau khi xử lý xong để bảo mật và tiết kiệm
         if cv_file_uploaded:
             try:
-                client.files.delete(name=cv_file_uploaded.name)
+                safe_delete_file(name=cv_file_uploaded.name)
             except Exception:
                 pass
 
@@ -196,10 +267,10 @@ def extract_full_cv_for_autofill(cv_absolute_path):
     cv_file_uploaded = None
     try:
         # Tải file lên Gemini
-        cv_file_uploaded = client.files.upload(file=cv_absolute_path)
+        cv_file_uploaded = safe_upload_file(file=cv_absolute_path)
         
         # Gọi Gemini
-        response = client.models.generate_content(
+        response = safe_generate_content(
             model="gemini-2.5-flash",
             contents=[cv_file_uploaded, system_instruction],
             config=types.GenerateContentConfig(
@@ -226,7 +297,7 @@ def extract_full_cv_for_autofill(cv_absolute_path):
         # Dọn dẹp file trên server AI
         if cv_file_uploaded:
             try:
-                client.files.delete(name=cv_file_uploaded.name)
+                safe_delete_file(name=cv_file_uploaded.name)
             except Exception:
                 pass
 
@@ -319,7 +390,7 @@ def generate_micro_quiz(task_title, career_goal):
         """
         
         try:
-            response = client.models.generate_content(
+            response = safe_generate_content(
                 model="gemini-2.5-flash", 
                 contents=prompt,
                 config=types.GenerateContentConfig(
@@ -380,7 +451,7 @@ def generate_mini_project(profile, topic_interest):
     """
     
     try:
-        response = client.models.generate_content(
+        response = safe_generate_content(
             model="gemini-2.5-flash", 
             contents=prompt,
             config=types.GenerateContentConfig(
@@ -409,7 +480,7 @@ def get_ai_chat_response(user, user_message, session_id=None):
 
     try:
         # 1. Gọi Gemini 2.5 Flash với chỉ dẫn hệ thống
-        response = client.models.generate_content(
+        response = safe_generate_content(
             model="gemini-2.5-flash",
             contents=user_message,
             config=types.GenerateContentConfig(
@@ -458,7 +529,7 @@ def generate_bio_with_ai(profile):
         Lưu ý: Kết hợp các thông tin một cách chân thực và chuyên nghiệp. Chỉ trả về một đoạn text, tuyệt đối KHÔNG có lời chào, ngoặc kép, KHÔNG giải thích gì thêm.
         """
         
-        response = client.models.generate_content(
+        response = safe_generate_content(
             model="gemini-2.5-flash",
             contents=prompt,
         )
@@ -484,7 +555,7 @@ def suggest_skills_with_ai(profile):
         Không kèm Markdown.
         """
         
-        response = client.models.generate_content(
+        response = safe_generate_content(
             model="gemini-2.5-flash",
             contents=prompt,
             config=types.GenerateContentConfig(
@@ -559,10 +630,10 @@ def analyze_cv_strengths_weaknesses(freelancer_profile_id, cv_absolute_path, car
     cv_file_uploaded = None
     try:
         # 1. Tải file lên Gemini
-        cv_file_uploaded = client.files.upload(file=cv_absolute_path)
+        cv_file_uploaded = safe_upload_file(file=cv_absolute_path)
         
         # 2. Gọi AI phân tích
-        response = client.models.generate_content(
+        response = safe_generate_content(
             model="gemini-2.5-flash", 
             contents=[cv_file_uploaded, system_instruction],
             config=types.GenerateContentConfig(
@@ -630,7 +701,7 @@ def review_interview_answer_with_ai(question_text, question_type, user_answer):
     """
     
     try:
-        response = client.models.generate_content(
+        response = safe_generate_content(
             model="gemini-2.5-flash",
             contents=[system_instruction],
             config=types.GenerateContentConfig(
@@ -769,7 +840,7 @@ def generate_interview_prep(career_goal, user=None, current_roadmap_context=None
     """
     
     try:
-        response = client.models.generate_content(
+        response = safe_generate_content(
             model="gemini-2.5-flash",
             contents=[system_instruction],
             config=types.GenerateContentConfig(

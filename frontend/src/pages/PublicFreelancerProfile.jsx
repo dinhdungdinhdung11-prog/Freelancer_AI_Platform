@@ -12,6 +12,17 @@ const PublicFreelancerProfile = () => {
   const [loading, setLoading] = useState(true);
   const [selectedStars, setSelectedStars] = useState("all");
 
+  const handleLogoClick = () => {
+    const role = sessionStorage.getItem("user_role") || localStorage.getItem("user_role");
+    if (role === "freelancer") {
+      navigate("/freelancer");
+    } else if (role === "client") {
+      navigate("/client");
+    } else {
+      navigate("/");
+    }
+  };
+
   useEffect(() => {
     fetchProfile();
   }, [id]);
@@ -83,7 +94,7 @@ const PublicFreelancerProfile = () => {
       {/* Top Navigation */}
       <nav className="fixed top-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-md border-b border-slate-200 px-8 py-3 flex items-center justify-between shadow-sm">
         <span
-          onClick={() => navigate("/")}
+          onClick={handleLogoClick}
           className="text-2xl font-black text-teal-700 cursor-pointer"
         >
           FreelanceAI

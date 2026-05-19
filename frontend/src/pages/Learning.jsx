@@ -2,20 +2,82 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api';
 import FreelancerSidebar from '../components/FreelancerSidebar';
+import LearningHero from '../components/LearningHero';
+import LearningRoadmapTab from '../components/LearningRoadmapTab';
+import LearningSidebar from '../components/LearningSidebar';
+import LearningInterviewTab from '../components/LearningInterviewTab';
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from 'recharts';
 import { useTranslation } from 'react-i18next';
+import { useLearningProfile, useUpdateProfile } from '../hooks/learning/useLearningProfile';
+import { useLearningRoadmap } from '../hooks/learning/useLearningRoadmap';
+import { usePracticeHistory, useGenerateInterview, useSaveInterviewQuestion, useReviewInterviewAnswer } from '../hooks/learning/useInterviewPractice';
+import { useProjectGenerator } from '../hooks/learning/useProjectGenerator';
+import { useQuiz } from '../hooks/learning/useQuiz';
 
 function Learning() {
     const { t, i18n } = useTranslation();
     const navigate = useNavigate();
     const userId = sessionStorage.getItem('user_id');
-    const [profile, setProfile] = useState(null);
-    const [loading, setLoading] = useState(true);
     
-    // STATES FOR PERSONALIZATION
-    const [careerGoal, setCareerGoal] = useState("");
+    // HOOKS
+    const { data: profiles, isLoading: profileLoading } = useLearningProfile({ enabled: !!userId });
+    const updateProfileMutation = useUpdateProfile();
+    const generateRoadmapMutation = useLearningRoadmap();
+    const generateInterviewMutation = useGenerateInterview();
+    const saveQuestionMutation = useSaveInterviewQuestion();
+    const reviewAnswerMutation = useReviewInterviewAnswer();
+    const generateQuizMutation = useQuiz();
+    const generateProjectMutation = useProjectGenerator();
+    const { data: practiceHistoryData = [], isLoading: historyLoading } = usePracticeHistory({ enabled: !!userId });
 
-    // Safely map milestone_badge to valid Material Icons
+    const myProfile = profiles ? (Array.isArray(profiles.results) ? profiles.results.find(p => String(p.user) === String(userId)) : (Array.isArray(profiles) ? profiles.find(p => String(p.user) === String(userId)) : profiles)) : null;
+
+    const profile = myProfile;
+    const loading = profileLoading;
+    const xp = myProfile?.xp || 0;
+    const level = myProfile?.level || 1;
+    const analysis = myProfile?.learning_roadmap || null;
+    const completedTasks = myProfile?.completed_tasks || {};
+    const savedProjects = myProfile?.saved_projects || [];
+    const interviewData = myProfile?.interview_prep_data || null;
+
+    const [localCareerGoal, setLocalCareerGoal] = useState("");
+    useEffect(() => {
+        if (myProfile?.career_goal) setLocalCareerGoal(myProfile.career_goal);
+    }, [myProfile?.career_goal]);
+    const careerGoal = localCareerGoal;
+    const setCareerGoal = setLocalCareerGoal;
+
+    const [error, setError] = useState(null);
+    const [quizModalOpen, setQuizModalOpen] = useState(false);
+    const [currentQuiz, setCurrentQuiz] = useState([]);
+    const [activeTaskKey, setActiveTaskKey] = useState(null);
+    const [quizAnswers, setQuizAnswers] = useState({});
+    const [quizResult, setQuizResult] = useState(null);
+    const [projectModalOpen, setProjectModalOpen] = useState(false);
+    const [projectTopic, setProjectTopic] = useState("");
+    const [generatedProject, setGeneratedProject] = useState(null);
+    const [savingProject, setSavingProject] = useState(false);
+    const [expandedMilestones, setExpandedMilestones] = useState({0: true});
+    const [radarData, setRadarData] = useState([]);
+    const [activeTab, setActiveTab] = useState("roadmap");
+    const [interviewFilterCat, setInterviewFilterCat] = useState("All");
+    const [interviewFilterDiff, setInterviewFilterDiff] = useState("All");
+    const [interviewFilterCompany, setInterviewFilterCompany] = useState("All");
+    const [expandedQuestions, setExpandedQuestions] = useState({});
+    const [savedQuestionIds, setSavedQuestionIds] = useState([]);
+    const [practiceHistory, setPracticeHistory] = useState([]);
+    const [practiceModalOpen, setPracticeModalOpen] = useState(false);
+    const [selectedQuestion, setSelectedQuestion] = useState(null);
+    const [userAnswer, setUserAnswer] = useState("");
+    const [reviewResult, setReviewResult] = useState(null);
+
+    useEffect(() => {
+        if (practiceHistoryData) {
+            setPracticeHistory(practiceHistoryData);
+        }
+    }, [practiceHistoryData]);
+
     const getMilestoneIcon = (badgeStr) => {
         if (!badgeStr) return 'flag';
         const lower = badgeStr.toLowerCase();
@@ -23,134 +85,15 @@ function Learning() {
         if (lower.includes('mid') || lower.includes('intermediate') || lower.includes('2')) return 'military_tech';
         if (lower.includes('senior') || lower.includes('advanced') || lower.includes('3')) return 'workspace_premium';
         if (lower.includes('expert') || lower.includes('master')) return 'diamond';
-        // Check if it's a known valid material icon name (simple heuristic)
         if (!badgeStr.includes('_level') && badgeStr.length < 20 && /^[a-z_]+$/.test(badgeStr)) return badgeStr;
         return 'flag';
     };
 
-    const [analyzing, setAnalyzing] = useState(false);
-    const [analysis, setAnalysis] = useState(null);
-    const [completedTasks, setCompletedTasks] = useState({}); // { "mIdx-tIdx": true }
-    const [savedProjects, setSavedProjects] = useState([]);
-    const [xp, setXp] = useState(0);
-    const [level, setLevel] = useState(1);
-    const [error, setError] = useState(null);
-
-    // STATES FOR AI QUIZ (AUTO-VERIFICATION)
-    const [quizModalOpen, setQuizModalOpen] = useState(false);
-    const [quizLoading, setQuizLoading] = useState(false);
-    const [currentQuiz, setCurrentQuiz] = useState([]);
-    const [activeTaskKey, setActiveTaskKey] = useState(null); // "mIdx-tIdx"
-    const [quizAnswers, setQuizAnswers] = useState({}); // { questionIndex: selectedOptionIndex }
-    const [quizResult, setQuizResult] = useState(null);
-
-    // Scroll to result when quiz ends
-    useEffect(() => {
-        if (quizResult) {
-            setTimeout(() => {
-                const element = document.getElementById('quiz-result-view');
-                if (element) element.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }, 100);
-        }
-    }, [quizResult]);
-
-    // STATES FOR MINI PROJECT GENERATOR
-    const [projectModalOpen, setProjectModalOpen] = useState(false);
-    const [projectLoading, setProjectLoading] = useState(false);
-    const [projectTopic, setProjectTopic] = useState("");
-    const [generatedProject, setGeneratedProject] = useState(null);
-    const [savingProject, setSavingProject] = useState(false);
-
-    // ACCORDION STATE
-    const [expandedMilestones, setExpandedMilestones] = useState({0: true});
-
-    // RADAR CHART DATA
-    const [radarData, setRadarData] = useState([]);
-
-    // INTERVIEW PREP STATE
-    const [activeTab, setActiveTab] = useState("roadmap"); // "roadmap" | "interview"
-    const [interviewData, setInterviewData] = useState(null);
-    const [generatingInterview, setGeneratingInterview] = useState(false);
-    const [interviewFilterCat, setInterviewFilterCat] = useState("All");
-    const [interviewFilterDiff, setInterviewFilterDiff] = useState("All");
-    const [interviewFilterCompany, setInterviewFilterCompany] = useState("All");
-    const [expandedQuestions, setExpandedQuestions] = useState({});
-    const [savedQuestionIds, setSavedQuestionIds] = useState([]);
-    const [practiceHistory, setPracticeHistory] = useState([]);
-
-    // STATES FOR INTERVIEW PRACTICE
-    const [practiceModalOpen, setPracticeModalOpen] = useState(false);
-    const [selectedQuestion, setSelectedQuestion] = useState(null);
-    const [userAnswer, setUserAnswer] = useState("");
-    const [reviewLoading, setReviewLoading] = useState(false);
-    const [reviewResult, setReviewResult] = useState(null);
-
-    // XỬ LÝ ĐĂNG XUẤT
-    const handleLogout = (e) => {
-        if (e) e.preventDefault();
-        if (window.confirm(t('common.logoutConfirm'))) {
-            sessionStorage.clear();
-            navigate('/');
-        }
-    };
-
-    // LẤY THÔNG TIN USER TỪ BACKEND
-    const fetchUserData = async () => {
-        try {
-            const response = await api.get('freelancers/');
-            const allProfiles = response.data.results || response.data;
-            const myProfile = allProfiles.find(p => String(p.user) === String(userId));
-            if (myProfile) {
-                setProfile(myProfile);
-                setCareerGoal(myProfile.career_goal || "");
-                setXp(myProfile.xp || 0);
-                setLevel(myProfile.level || 1);
-                
-                // Lấy lộ trình và task đã hoàn thành từ DB
-                if (myProfile.learning_roadmap) {
-                    setAnalysis(myProfile.learning_roadmap);
-                    generateMockRadarData(myProfile.learning_roadmap, myProfile.completed_tasks || {});
-                }
-                if (myProfile.completed_tasks) {
-                    setCompletedTasks(myProfile.completed_tasks);
-                }
-                if (myProfile.saved_projects) {
-                    setSavedProjects(myProfile.saved_projects);
-                }
-                if (myProfile.interview_prep_data) {
-                    setInterviewData(myProfile.interview_prep_data);
-                }
-                fetchPracticeHistory();
-            }
-        } catch (error) {
-            console.error("Lỗi khi tải dữ liệu:", error);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    useEffect(() => {
-        if (userId) fetchUserData();
-        else setLoading(false);
-    }, [userId]);
-
-    // LƯU CẬP NHẬT PROFILE VÀO BACKEND
-    const updateProfileData = async (updateData) => {
-        if (!profile) return;
-        try {
-            await api.patch(`freelancers/${profile.id}/`, updateData);
-        } catch (err) {
-            console.error("Lỗi update profile", err);
-        }
-    };
-
-    // GENERATE RADAR DATA (Mock base on roadmap)
     const generateMockRadarData = (roadmapData, completed) => {
         if (!roadmapData || !roadmapData.roadmap) return;
-        // Gom nhóm kỹ năng từ Milestone title
         const skills = {};
         roadmapData.roadmap.forEach((m, mIdx) => {
-            const skillName = m.milestone.split(':')[0].substring(0, 15); // Lấy chữ đầu làm tên kỹ năng
+            const skillName = m.milestone.split(':')[0].substring(0, 15);
             if (!skills[skillName]) skills[skillName] = { total: 0, done: 0 };
             m.tasks.forEach((t, tIdx) => {
                 skills[skillName].total++;
@@ -164,83 +107,93 @@ function Learning() {
             fullMark: 100,
         }));
         
-        // Cần ít nhất 3 đỉnh cho Radar
         while(data.length < 3) {
             data.push({ subject: 'Soft Skills', A: 20, fullMark: 100 });
         }
-        setRadarData(data.slice(0, 6)); // Giới hạn 6 đỉnh cho đẹp
+        setRadarData(data.slice(0, 6));
     };
 
-    // HÀM GỌI AI PHÂN TÍCH LỘ TRÌNH HỌC TẬP MỚI
-    const handleGenerateRoadmap = async () => {
+    useEffect(() => {
+        if (analysis) {
+            generateMockRadarData(analysis, completedTasks);
+        }
+    }, [analysis, completedTasks]);
+
+    useEffect(() => {
+        if (quizResult) {
+            setTimeout(() => {
+                const element = document.getElementById('quiz-result-view');
+                if (element) element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 100);
+        }
+    }, [quizResult]);
+
+    const handleLogout = (e) => {
+        if (e) e.preventDefault();
+        if (window.confirm(t('common.logoutConfirm'))) {
+            sessionStorage.clear();
+            navigate('/');
+        }
+    };
+
+    const handleClearGoals = () => {
+        if (!profile) return;
+        updateProfileData({ learning_roadmap: null, interview_prep_data: null });
+        setCareerGoal("");
+    };
+
+    const updateProfileData = (updateData) => {
+        if (!profile) return;
+        updateProfileMutation.mutate({ id: profile.id, updateData });
+    };
+
+    const handleGenerateRoadmap = () => {
         if (!profile?.cv_url) {
             setError(t('profile.noCV'));
             return;
         }
-
-        setAnalyzing(true);
         setError(null);
-
-        try {
-            const response = await api.post('ai-analyze-cv/', { career_goal: careerGoal });
-            const data = response.data.analysis;
-            setAnalysis(data);
-            setCompletedTasks({}); // Reset
-            setInterviewData(null); // Clear stale interview data UI
-            generateMockRadarData(data, {});
-            setExpandedMilestones({0: true});
-            
-            updateProfileData({ completed_tasks: {} });
-        } catch (error) {
-            console.error("Lỗi phân tích lộ trình:", error);
-            setError(error.response?.data?.error || t('learning.analyzing'));
-        } finally {
-            setAnalyzing(false);
-        }
+        generateRoadmapMutation.mutate(careerGoal, {
+            onSuccess: (data) => {
+                setExpandedMilestones({0: true});
+                updateProfileData({ completed_tasks: {} });
+            },
+            onError: (err) => {
+                setError(err.response?.data?.error || t('learning.analyzing'));
+            }
+        });
     };
 
-    // HÀM TẠO BỘ CÂU HỎI PHỎNG VẤN
-    const handleGenerateInterview = async (forceAi = false) => {
-        setGeneratingInterview(true);
+    const handleGenerateInterview = (forceAi = false) => {
         setError("");
-        try {
-            const payload = { company_type: interviewFilterCompany };
-            if (forceAi) payload.force_ai = true;
-            
-            const response = await api.post("ai-engine/generate-interview/", payload);
-            setInterviewData(response.data);
-            setExpandedQuestions({});
-        } catch (error) {
-            console.error("Lỗi khi tạo bộ câu hỏi:", error);
-            setError(error.response?.data?.error || t('learning.interview.generating'));
-        } finally {
-            setGeneratingInterview(false);
-        }
+        const payload = { company_type: interviewFilterCompany };
+        if (forceAi) payload.force_ai = true;
+        
+        generateInterviewMutation.mutate(payload, {
+            onSuccess: () => {
+                setExpandedQuestions({});
+            },
+            onError: (err) => {
+                setError(err.response?.data?.error || t('learning.interview.generating'));
+            }
+        });
     };
 
-    // HÀM LƯU BỘ CÂU HỎI VÀO MY PRACTICE
-    const fetchPracticeHistory = async () => {
-        try {
-            const res = await api.get('ai-engine/practice-history/');
-            setPracticeHistory(res.data);
-        } catch (err) {
-            console.error("Lỗi lấy lịch sử luyện tập:", err);
-        }
-    };
-
-    const handleSaveQuestion = async (e, qId) => {
+    const handleSaveQuestion = (e, qId) => {
         e.stopPropagation();
         if (!qId) return;
-        try {
-            const res = await api.post('ai-engine/save-interview-question/', { question_id: qId });
-            if (res.data.status === 'saved') {
-                setSavedQuestionIds(prev => [...prev, qId]);
-            } else {
-                setSavedQuestionIds(prev => prev.filter(id => id !== qId));
+        saveQuestionMutation.mutate(qId, {
+            onSuccess: (res) => {
+                if (res.data.status === 'saved') {
+                    setSavedQuestionIds(prev => [...prev, qId]);
+                } else {
+                    setSavedQuestionIds(prev => prev.filter(id => id !== qId));
+                }
+            },
+            onError: (err) => {
+                alert(err.response?.data?.error || t('common.loading'));
             }
-        } catch (error) {
-            alert(error.response?.data?.error || t('common.loading'));
-        }
+        });
     };
 
     // SCROLL TO TOP WHEN FILTER CHANGES
@@ -261,29 +214,25 @@ function Learning() {
         setReviewResult(null);
     };
 
-    const handleSubmitAnswer = async () => {
+    const handleSubmitAnswer = () => {
         if (!userAnswer.trim()) return;
-        setReviewLoading(true);
-        try {
-            const response = await api.post('ai-engine/review-answer/', {
+        setReviewResult(null);
+        reviewAnswerMutation.mutate(
+            { 
                 question_text: selectedQuestion.question,
                 question_type: selectedQuestion.type,
-                user_answer: userAnswer
-            });
-            setReviewResult(response.data);
-            fetchPracticeHistory(); // Refresh history
-            
-            // Re-fetch profile to get updated readiness score if necessary
-            const profRes = await api.get('freelancers/me/');
-            if (profRes.data.interview_prep_data) {
-                setInterviewData(profRes.data.interview_prep_data);
+                user_answer: userAnswer 
+            },
+            {
+                onSuccess: (resData) => {
+                    setReviewResult(resData.review);
+                },
+                onError: (err) => {
+                    console.error("Lỗi chấm điểm:", err);
+                    alert("Có lỗi xảy ra khi chấm điểm.");
+                }
             }
-        } catch (error) {
-            console.error("Lỗi đánh giá câu trả lời:", error);
-            alert(t('learning.quiz.failed'));
-        } finally {
-            setReviewLoading(false);
-        }
+        );
     };
 
     // HÀM IN PDF
@@ -292,87 +241,81 @@ function Learning() {
     };
 
     // HÀM CLICK VÀO TASK (LÀM QUIZ)
-    const handleTaskClick = async (mIdx, tIdx, taskTitle) => {
+    const handleTaskClick = (mIdx, tIdx, taskTitle) => {
         const key = `${mIdx}-${tIdx}`;
         if (completedTasks[key]) return; // Đã xong rồi thì bỏ qua
 
         setActiveTaskKey(key);
         setQuizModalOpen(true);
-        setQuizLoading(true);
         setCurrentQuiz([]);
-        setQuizResult(null);
         setQuizAnswers({});
+        setQuizResult(null);
 
-        try {
-            const response = await api.post('ai-engine/generate-quiz/', {
-                task_title: taskTitle,
-                career_goal: careerGoal
-            });
-            setCurrentQuiz(response.data.quiz);
-        } catch (err) {
-            console.error("Lỗi sinh quiz", err);
-            setQuizResult({ success: false, message: t('learning.quiz.failed') });
-        } finally {
-            setQuizLoading(false);
-        }
+        generateQuizMutation.mutate({ task_title: taskTitle, career_goal: careerGoal }, {
+            onSuccess: (resData) => {
+                setCurrentQuiz(resData.quiz || []);
+            },
+            onError: (err) => {
+                console.error("Lỗi sinh quiz", err);
+                setQuizResult({ success: false, message: t('learning.quiz.failed') });
+            }
+        });
     };
 
     // CHẤM ĐIỂM QUIZ (Cần 80% đúng, tức 8/10)
     const handleSubmitQuiz = () => {
         let score = 0;
         currentQuiz.forEach((q, idx) => {
-            if (quizAnswers[idx] === q.correct_answer_index) score++;
+            if (quizAnswers[idx] === q.correct_option) score++;
         });
 
         const passingScore = Math.ceil(currentQuiz.length * 0.8);
+        const isPassed = score >= passingScore;
 
-        if (score >= passingScore) {
+        if (isPassed) {
             setQuizResult({ success: true, score: score, total: currentQuiz.length });
             
             const newTasks = { ...completedTasks, [activeTaskKey]: true };
-            setCompletedTasks(newTasks);
-            
-            const newXp = xp + 100; // Tăng XP lên 100 cho 10 câu
+            const newXp = xp + 100;
             const newLevel = Math.floor(newXp / 500) + 1;
-            setXp(newXp);
-            setLevel(newLevel);
 
             updateProfileData({ completed_tasks: newTasks, xp: newXp, level: newLevel });
-            generateMockRadarData(analysis, newTasks); // Cập nhật lại Radar
-            
-            // let user read explanations if they want
-            // setTimeout(() => setQuizModalOpen(false), 3000);
+            // Note: radar chart will automatically update due to useEffect
         } else {
             setQuizResult({ success: false, score: score, total: currentQuiz.length, message: t('learning.quiz.passingScore', { count: passingScore }) + " " + t('learning.quiz.tryAgain') });
         }
     };
 
     // HÀM SINH DỰ ÁN MINI
-    const handleGenerateProject = async () => {
-        setProjectLoading(true);
+    const handleGenerateProject = () => {
+        if (!projectTopic) return;
         setGeneratedProject(null);
-        try {
-            const response = await api.post('ai-engine/generate-project/', {
-                topic_interest: projectTopic
-            });
-            setGeneratedProject(response.data.project);
-        } catch (err) {
-            console.error(err);
-        } finally {
-            setProjectLoading(false);
-        }
+        
+        generateProjectMutation.mutate({
+            focus_area: projectTopic,
+            current_level: profile?.experience_level || "Junior"
+        }, {
+            onSuccess: (resData) => {
+                setGeneratedProject(resData.project || resData);
+            },
+            onError: (error) => {
+                console.error("Lỗi sinh dự án", error);
+                alert(t('learning.quiz.failed'));
+            }
+        });
     };
 
     // LƯU DỰ ÁN VÀO PORTFOLIO
-    const handleSaveProject = async () => {
+    const handleSaveProject = () => {
         if (!generatedProject) return;
         setSavingProject(true);
         const newSaved = [...savedProjects, generatedProject];
-        setSavedProjects(newSaved);
-        await updateProfileData({ saved_projects: newSaved });
-        setSavingProject(false);
-        setProjectModalOpen(false);
-        alert(t('learning.project.saved'));
+        updateProfileData({ saved_projects: newSaved });
+        setTimeout(() => {
+            setSavingProject(false);
+            setProjectModalOpen(false);
+            alert(t('learning.project.saved'));
+        }, 800);
     };
 
     // TÍNH TOÁN TIẾN ĐỘ
@@ -430,69 +373,17 @@ function Learning() {
             <main className="md:ml-64 pt-24 pb-12 px-8">
                 <div className="max-w-6xl mx-auto">
                     
-                    {/* Hero Section */}
-                    <div className="mb-10 bg-white rounded-[2.5rem] p-8 shadow-sm border border-slate-200/60 relative overflow-hidden">
-                        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
-                            <div>
-                                <div className="inline-flex items-center gap-2 bg-rose-50 text-rose-600 px-3 py-1 rounded-full text-xs font-bold mb-4 border border-rose-100">
-                                    <span className="material-symbols-outlined text-sm">local_fire_department</span>
-                                    {t('learning.xpStreak')}
-                                </div>
-                                <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight mb-4">{t('learning.targetTitle')}</h1>
-                                <p className="text-slate-500 mb-6 leading-relaxed">{t('learning.targetSubtitle')}</p>
-                                
-                                {!analysis ? (
-                                    <div className="flex gap-3 max-w-md">
-                                        <input 
-                                            type="text" 
-                                            value={careerGoal}
-                                            onChange={(e) => setCareerGoal(e.target.value)}
-                                            placeholder={t('learning.goalPlaceholder')}
-                                            className="flex-1 bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-sm focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none transition-all"
-                                        />
-                                        <button 
-                                            onClick={handleGenerateRoadmap}
-                                            disabled={analyzing}
-                                            className="bg-teal-600 text-white px-6 py-3 rounded-2xl font-bold hover:bg-teal-700 transition-all shadow-lg shadow-teal-900/10 disabled:bg-slate-200 disabled:text-slate-400 flex items-center justify-center min-w-[120px]"
-                                        >
-                                            {analyzing ? <span className="material-symbols-outlined animate-spin">sync</span> : t('learning.createRoadmap')}
-                                        </button>
-                                    </div>
-                                ) : (
-                                    <div className="flex items-center gap-4">
-                                        <div className="bg-slate-100 px-4 py-2 rounded-xl border border-slate-200 flex items-center gap-2">
-                                            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">{t('learning.currentGoal')}</span>
-                                            <span className="font-bold text-slate-800">{careerGoal || profile?.career_goal || "Unknown"}</span>
-                                        </div>
-                                        <button 
-                                            onClick={() => {
-                                                if (window.confirm(t('learning.confirmChangeGoal'))) {
-                                                    setAnalysis(null);
-                                                    setInterviewData(null); // Clear old interview data
-                                                }
-                                            }}
-                                            className="text-teal-600 text-sm font-bold hover:underline flex items-center gap-1"
-                                        >
-                                            <span className="material-symbols-outlined text-sm">refresh</span>
-                                            {t('learning.changeGoal')}
-                                        </button>
-                                    </div>
-                                )}
-                            </div>
-                            <div className="hidden lg:flex justify-end gap-4">
-                                <div className="bg-teal-50 rounded-3xl p-6 border border-teal-100 w-full max-w-[200px] flex flex-col justify-center">
-                                    <div className="flex items-center justify-between mb-4">
-                                        <span className="text-xs font-bold text-teal-600 uppercase">{t('learning.overallProgress')}</span>
-                                        <span className="text-xl font-black text-teal-700">{progress}%</span>
-                                    </div>
-                                    <div className="w-full bg-teal-200/40 h-3 rounded-full mb-2 overflow-hidden">
-                                        <div className="bg-teal-600 h-full transition-all duration-1000" style={{ width: `${progress}%` }}></div>
-                                    </div>
-                                    <p className="text-[9px] text-teal-600/70 font-medium">Completed {Object.keys(completedTasks).length} {t('learning.tasksCompleted')}</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                    <LearningHero 
+                        careerGoal={careerGoal}
+                        setCareerGoal={setCareerGoal}
+                        handleGenerateRoadmap={handleGenerateRoadmap}
+                        analyzing={generateRoadmapMutation.isPending}
+                        analysis={analysis}
+                        profile={profile}
+                        progress={progress}
+                        completedTasks={completedTasks}
+                        handleClearGoals={handleClearGoals}
+                    />
 
                     {error && (
                         <div className="mb-8 p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl flex items-center gap-3">
@@ -520,485 +411,43 @@ function Learning() {
 
                     {activeTab === "roadmap" ? (
                     <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
-                        {/* LEFT: Dynamic Roadmap */}
-                        <div className="xl:col-span-2 space-y-6">
-                            <div className="flex items-center justify-between px-2">
-                                <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
-                                    <span className="material-symbols-outlined text-teal-600">route</span>
-                                    {t('learning.roadmapTab')}
-                                </h2>
-                                <span className="text-xs font-medium text-slate-500 bg-slate-200/50 px-3 py-1 rounded-full border border-slate-200">
-                                    Click task to start AI Quiz
-                                </span>
-                            </div>
-
-                            {analysis ? (
-                                <div className="space-y-4">
-                                    {analysis.roadmap?.map((milestone, mIdx) => (
-                                        <div key={mIdx} className="bg-white rounded-3xl border border-slate-200/60 shadow-sm overflow-hidden">
-                                            <div 
-                                                onClick={() => setExpandedMilestones(prev => ({...prev, [mIdx]: !prev[mIdx]}))}
-                                                className="p-5 bg-slate-50/50 border-b border-slate-100 flex items-center justify-between cursor-pointer hover:bg-slate-100 transition-colors"
-                                            >
-                                                <div className="flex items-center gap-3">
-                                                    <div className="w-10 h-10 shrink-0 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center overflow-hidden">
-                                                        <span className="material-symbols-outlined">{getMilestoneIcon(milestone.milestone_badge)}</span>
-                                                    </div>
-                                                    <div>
-                                                        <h3 className="font-bold text-slate-800 text-lg">{milestone.milestone}</h3>
-                                                        {milestone.key_outcomes && milestone.key_outcomes.length > 0 && (
-                                                            <p className="text-xs text-slate-500 mt-1">Goal: {milestone.key_outcomes.join(', ')}</p>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                                <div className="flex items-center gap-3">
-                                                    <span className="text-[10px] bg-white border border-slate-200 px-2 py-1 rounded-lg text-slate-500 font-bold uppercase tracking-wider">
-                                                        {milestone.tasks?.length || 0} {t('learning.tasks')}
-                                                    </span>
-                                                    <span className={`material-symbols-outlined text-slate-400 transition-transform ${expandedMilestones[mIdx] ? 'rotate-180' : ''}`}>
-                                                        expand_more
-                                                    </span>
-                                                </div>
-                                            </div>
-                                            
-                                            {expandedMilestones[mIdx] && (
-                                                <div className="p-5 space-y-6">
-                                                    {milestone.suggested_projects && milestone.suggested_projects.length > 0 && (
-                                                        <div className="bg-indigo-50/50 rounded-2xl p-4 border border-indigo-100/50">
-                                                            <h4 className="text-xs font-bold text-indigo-800 uppercase tracking-wider mb-3 flex items-center gap-2">
-                                                                <span className="material-symbols-outlined text-sm">rocket_launch</span>
-                                                                {t('learning.project.title')}
-                                                            </h4>
-                                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                                                {milestone.suggested_projects.map((proj, pIdx) => (
-                                                                    <div key={pIdx} className="bg-white p-3 rounded-xl border border-indigo-100 shadow-sm hover:shadow-md transition-shadow group relative overflow-hidden">
-                                                                        <div className="flex justify-between items-start mb-2">
-                                                                            <h5 className="font-bold text-sm text-slate-800 group-hover:text-indigo-600 transition-colors">{proj.title}</h5>
-                                                                            <span className={`text-[9px] px-2 py-0.5 rounded font-bold uppercase ${proj.difficulty === 'beginner' ? 'bg-green-100 text-green-700' : proj.difficulty === 'advanced' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}`}>
-                                                                                {proj.difficulty || 'Normal'}
-                                                                            </span>
-                                                                        </div>
-                                                                        <p className="text-xs text-slate-500 mb-3 line-clamp-2">{proj.description}</p>
-                                                                        {proj.github_template && (
-                                                                            <a href={proj.github_template} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-1 rounded hover:bg-slate-200 transition-colors">
-                                                                                <span className="material-symbols-outlined text-[12px]">code</span>
-                                                                                Template
-                                                                            </a>
-                                                                        )}
-                                                                    </div>
-                                                                ))}
-                                                            </div>
-                                                        </div>
-                                                    )}
-
-                                                    <div className="space-y-3">
-                                                        {milestone.tasks?.map((task, tIdx) => {
-                                                            const isDone = completedTasks[`${mIdx}-${tIdx}`];
-                                                            return (
-                                                                <div 
-                                                                    key={tIdx} 
-                                                                    className={`p-4 rounded-2xl transition-all border group ${isDone ? 'bg-teal-50/30 border-teal-100 opacity-70' : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-sm'}`}
-                                                                >
-                                                                    <div className="flex gap-4">
-                                                                        <div 
-                                                                            onClick={() => handleTaskClick(mIdx, tIdx, task.task)}
-                                                                            className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center border-2 transition-all cursor-pointer ${isDone ? 'bg-teal-600 border-teal-600 text-white shadow-md shadow-teal-600/20' : 'border-slate-200 bg-slate-50 text-slate-400 group-hover:border-teal-500 group-hover:text-teal-500 group-hover:bg-teal-50'}`}
-                                                                            title={t('learning.startQuiz')}
-                                                                        >
-                                                                            {isDone ? <span className="material-symbols-outlined text-lg font-bold">check</span> : <span className="material-symbols-outlined text-lg">quiz</span>}
-                                                                        </div>
-                                                                        
-                                                                        <div className="flex-1 min-w-0">
-                                                                            <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                                                                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
-                                                                                    task.priority === 'Critical' ? 'bg-rose-50 text-rose-600 border border-rose-100' :
-                                                                                    task.priority === 'Important' ? 'bg-amber-50 text-amber-600 border border-amber-100' : 'bg-slate-100 text-slate-500 border border-slate-200'
-                                                                                }`}>
-                                                                                    {task.priority || t('learning.recommended')}
-                                                                                </span>
-                                                                                {task.difficulty && (
-                                                                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200 uppercase">
-                                                                                        {task.difficulty}
-                                                                                    </span>
-                                                                                )}
-                                                                                {task.estimated_time && (
-                                                                                    <span className="flex items-center gap-1 text-[10px] font-semibold text-slate-500">
-                                                                                        <span className="material-symbols-outlined text-[12px]">schedule</span>
-                                                                                        {task.estimated_time}
-                                                                                    </span>
-                                                                                )}
-                                                                            </div>
-                                                                            <p className={`text-sm font-medium ${isDone ? 'text-slate-500 line-through' : 'text-slate-800'}`}>{task.task}</p>
-                                                                            
-                                                                            {!isDone && task.multiple_learning_links && task.multiple_learning_links.length > 0 && (
-                                                                                <div className="mt-3 flex flex-wrap gap-2">
-                                                                                    {task.multiple_learning_links.map((link, lIdx) => (
-                                                                                        <a 
-                                                                                            key={lIdx}
-                                                                                            href={link.url}
-                                                                                            target="_blank"
-                                                                                            rel="noreferrer"
-                                                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-600 hover:bg-white hover:text-indigo-600 hover:border-indigo-200 transition-colors"
-                                                                                        >
-                                                                                            <span className="material-symbols-outlined text-[14px]">
-                                                                                                {link.type === 'video' ? 'play_circle' : link.type === 'coding' ? 'code' : 'menu_book'}
-                                                                                            </span>
-                                                                                            {link.title}
-                                                                                        </a>
-                                                                                    ))}
-                                                                                </div>
-                                                                            )}
-                                                                        </div>
-                                                                    </div>
-                                                                </div>
-                                                            );
-                                                        })}
-                                                    </div>
-                                                </div>
-                                            )}
-                                        </div>
-                                    ))}
-                                </div>
-                            ) : (
-                                <div className="bg-white rounded-[2rem] p-12 text-center border border-dashed border-slate-300">
-                                    <span className="material-symbols-outlined text-5xl text-slate-200 mb-4">rocket_launch</span>
-                                    <p className="text-slate-400 font-medium">{t('learning.noRoadmap')}</p>
-                                </div>
-                            )}
-                        </div>
-
-                        {/* RIGHT SIDEBAR */}
-                        <div className="space-y-8">
-                            
-                            {/* OVERVIEW METRICS */}
-                            {analysis && (
-                                <div className="space-y-6">
-                                    <div className="bg-white rounded-3xl p-6 border border-slate-200/60 shadow-sm flex flex-col items-center">
-                                        <h3 className="font-bold text-slate-800 mb-6 flex items-center gap-2 w-full justify-center">
-                                            <span className="material-symbols-outlined text-indigo-500">speed</span>
-                                            {t('learning.skillScore')}
-                                        </h3>
-                                        <div className="relative w-32 h-32 flex items-center justify-center">
-                                            <svg className="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
-                                                <circle cx="50" cy="50" r="40" fill="transparent" stroke="#f1f5f9" strokeWidth="12" />
-                                                <circle 
-                                                    cx="50" cy="50" r="40" fill="transparent" 
-                                                    stroke={analysis.job_readiness_score >= 80 ? '#10b981' : analysis.job_readiness_score >= 60 ? '#f59e0b' : '#ef4444'} 
-                                                    strokeWidth="12" 
-                                                    strokeDasharray="251.2" 
-                                                    strokeDashoffset={251.2 - (251.2 * (analysis.job_readiness_score || 0)) / 100}
-                                                    strokeLinecap="round"
-                                                    className="transition-all duration-1000 ease-out"
-                                                />
-                                            </svg>
-                                            <div className="absolute inset-0 flex flex-col items-center justify-center">
-                                                <span className="text-3xl font-black text-slate-800">{analysis.job_readiness_score || 0}</span>
-                                                <span className="text-[10px] text-slate-500 font-bold">/100</span>
-                                            </div>
-                                        </div>
-                                        {analysis.estimated_total_time && (
-                                            <div className="mt-6 px-4 py-2 bg-indigo-50 text-indigo-700 rounded-xl text-sm font-bold flex items-center gap-2 border border-indigo-100 w-full justify-center">
-                                                <span className="material-symbols-outlined text-lg">timelapse</span>
-                                                Est. Time: {analysis.estimated_total_time}
-                                            </div>
-                                        )}
-                                        {analysis.next_milestone_recommendation && (
-                                            <p className="mt-4 text-xs text-slate-500 text-center leading-relaxed">
-                                                <span className="font-bold text-slate-700">Weekly Tip: </span>
-                                                {analysis.next_milestone_recommendation}
-                                            </p>
-                                        )}
-                                    </div>
-
-                                    {(analysis.jd_skills?.length > 0 || analysis.skills_gap?.length > 0) && (
-                                        <div className="bg-white rounded-3xl p-6 border border-slate-200/60 shadow-sm">
-                                            <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
-                                                <span className="material-symbols-outlined text-rose-500 text-sm">troubleshoot</span>
-                                                Skills Gap Analysis
-                                            </h3>
-                                            
-                                            {analysis.jd_skills?.length > 0 && (
-                                                <div className="mb-4">
-                                                    <p className="text-xs font-bold text-slate-500 uppercase mb-2">Common in JD</p>
-                                                    <div className="flex flex-wrap gap-1.5">
-                                                        {analysis.jd_skills.map((skill, i) => (
-                                                            <span key={i} className="px-2 py-1 bg-slate-100 text-slate-600 text-[10px] font-bold rounded-md border border-slate-200">{skill}</span>
-                                                        ))}
-                                                    </div>
-                                                </div>
-                                            )}
-
-                                            {analysis.skills_gap?.length > 0 && (
-                                                <div>
-                                                    <p className="text-xs font-bold text-slate-500 uppercase mb-2">Missing Skills</p>
-                                                    <div className="flex flex-wrap gap-1.5">
-                                                        {analysis.skills_gap.map((skill, i) => (
-                                                            <span key={i} className="px-2 py-1 bg-rose-50 text-rose-600 text-[10px] font-bold rounded-md border border-rose-200">{skill}</span>
-                                                        ))}
-                                                    </div>
-                                                </div>
-                                            )}
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-
-                            {/* RADAR CHART */}
-                            {radarData.length > 0 && (
-                                <div className="bg-white rounded-3xl p-6 border border-slate-200/60 shadow-sm">
-                                    <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
-                                        <span className="material-symbols-outlined text-teal-600 text-sm">radar</span>
-                                        {t('learning.aiAnalysis')}
-                                    </h3>
-                                    <div className="h-[200px] w-full">
-                                        <ResponsiveContainer width="100%" height={200} minWidth={0}>
-                                            <RadarChart cx="50%" cy="50%" outerRadius="70%" data={radarData}>
-                                                <PolarGrid stroke="#e2e8f0" />
-                                                <PolarAngleAxis dataKey="subject" tick={{ fill: '#64748b', fontSize: 10, fontWeight: 'bold' }} />
-                                                <PolarRadiusAxis angle={30} domain={[0, 100]} tick={false} axisLine={false} />
-                                                <Radar name="Tiến độ" dataKey="A" stroke="#0d9488" fill="#14b8a6" fillOpacity={0.5} />
-                                            </RadarChart>
-                                        </ResponsiveContainer>
-                                    </div>
-                                </div>
-                            )}
-
-                            {/* PROJECT GENERATOR */}
-                            <div className="bg-gradient-to-br from-indigo-900 to-indigo-800 rounded-3xl p-6 text-white shadow-xl shadow-indigo-900/10 relative overflow-hidden">
-                                <div className="relative z-10">
-                                    <div className="flex items-center gap-2 mb-2">
-                                        <span className="material-symbols-outlined text-indigo-300">engineering</span>
-                                        <h3 className="font-bold text-lg">{t('learning.project.title')}</h3>
-                                    </div>
-                                    <p className="text-xs text-indigo-200 mb-4 leading-relaxed">
-                                        Learning is not just about points, but real-world products. AI designs personalized projects for your Portfolio.
-                                    </p>
-                                    <button 
-                                        onClick={() => setProjectModalOpen(true)}
-                                        className="w-full py-3 bg-white text-indigo-900 rounded-xl text-sm font-bold hover:bg-indigo-50 transition-colors shadow-lg shadow-black/10 flex items-center justify-center gap-2"
-                                    >
-                                        <span className="material-symbols-outlined text-sm">magic_button</span>
-                                        {t('learning.project.generate')}
-                                    </button>
-                                </div>
-                                <span className="material-symbols-outlined absolute -right-8 -bottom-8 text-9xl text-white/5 rotate-12 pointer-events-none">code_blocks</span>
-                            </div>
-
-                        </div>
+                        <LearningRoadmapTab 
+                            analysis={analysis}
+                            expandedMilestones={expandedMilestones}
+                            setExpandedMilestones={setExpandedMilestones}
+                            getMilestoneIcon={getMilestoneIcon}
+                            completedTasks={completedTasks}
+                            handleTaskClick={handleTaskClick}
+                        />
+                        <LearningSidebar 
+                            analysis={analysis}
+                            radarData={radarData}
+                            setProjectModalOpen={setProjectModalOpen}
+                        />
                     </div>
                     ) : (
-                        <div className="space-y-8">
-                            {/* INTERVIEW UI */}
-                            {interviewData ? (
-                                <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
-                                    <div className="xl:col-span-2 space-y-6">
-                                        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 px-2">
-                                            <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
-                                                <span className="material-symbols-outlined text-indigo-600">forum</span>
-                                                {t('learning.interview.title')}
-                                            </h2>
-                                            <div className="flex flex-wrap gap-2 justify-end">
-                                                <select 
-                                                    value={interviewFilterCat}
-                                                    onChange={(e) => setInterviewFilterCat(e.target.value)}
-                                                    className="bg-white border border-slate-200 text-sm font-medium text-slate-600 px-3 py-1.5 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500/20"
-                                                >
-                                                    <option value="All">{t('findJobs.allCategories')}</option>
-                                                    {[...new Set((interviewData.question_bank || []).map(q => q.category))].map((c, i) => (
-                                                        <option key={i} value={c}>{c}</option>
-                                                    ))}
-                                                </select>
-                                                <select 
-                                                    value={interviewFilterDiff}
-                                                    onChange={(e) => setInterviewFilterDiff(e.target.value)}
-                                                    className="bg-white border border-slate-200 text-sm font-medium text-slate-600 px-3 py-1.5 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500/20 print:hidden"
-                                                >
-                                                    <option value="All">{t('findJobs.allLevels')}</option>
-                                                    <option value="Easy">Easy</option>
-                                                    <option value="Medium">Medium</option>
-                                                    <option value="Hard">Hard</option>
-                                                </select>
-                                                <select 
-                                                    value={interviewFilterCompany}
-                                                    onChange={(e) => setInterviewFilterCompany(e.target.value)}
-                                                    className="bg-white border border-slate-200 text-sm font-medium text-slate-600 px-3 py-1.5 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500/20 print:hidden"
-                                                >
-                                                    <option value="All">{t('learning.interview.allEnvironments')}</option>
-                                                    <option value="FAANG">{t('learning.interview.faang')}</option>
-                                                    <option value="Startup">{t('learning.interview.startup')}</option>
-                                                    <option value="Product">{t('learning.interview.product')}</option>
-                                                    <option value="Outsource">{t('learning.interview.outsource')}</option>
-                                                </select>
-                                            </div>
-                                        </div>
-
-                                        <div className="space-y-4 printable-area interview-list-container">
-                                            {(interviewData.question_bank || []).filter(q => (interviewFilterCat === 'All' || q.category === interviewFilterCat) && (interviewFilterDiff === 'All' || q.difficulty === interviewFilterDiff) && (interviewFilterCompany === 'All' || !q.company_type || q.company_type === interviewFilterCompany)).map((q, qIdx) => (
-                                                <div key={qIdx} className="bg-white rounded-2xl border border-slate-200/60 shadow-sm overflow-hidden">
-                                                    <div 
-                                                        onClick={() => setExpandedQuestions(prev => ({...prev, [qIdx]: !prev[qIdx]}))}
-                                                        className="p-5 flex items-start gap-4 cursor-pointer hover:bg-slate-50 transition-colors"
-                                                    >
-                                                        <div className="mt-1">
-                                                            <span className={`material-symbols-outlined ${q.type === 'Behavioral' ? 'text-amber-500' : 'text-indigo-500'}`}>
-                                                                {q.type === 'Behavioral' ? 'psychology' : 'code'}
-                                                            </span>
-                                                        </div>
-                                                        <div className="flex-1">
-                                                            <div className="flex items-center gap-2 mb-2">
-                                                                <span className="text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-500 px-2 py-0.5 rounded-md">{q.category}</span>
-                                                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${q.difficulty === 'Easy' ? 'bg-green-50 text-green-600' : q.difficulty === 'Hard' ? 'bg-rose-50 text-rose-600' : 'bg-amber-50 text-amber-600'}`}>{t(`learning.${q.difficulty.toLowerCase()}`)}</span>
-                                                                <span className="text-[10px] font-bold bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-md">{q.type}</span>
-                                                                {q.company_type && <span className="text-[10px] font-bold bg-purple-50 text-purple-600 px-2 py-0.5 rounded-md border border-purple-200">{q.company_type}</span>}
-                                                            </div>
-                                                            <h3 className="font-bold text-slate-800 text-base leading-relaxed">{q.question}</h3>
-                                                        </div>
-                                                        <div className="flex flex-col items-center gap-2 print:hidden">
-                                                            <div className="flex gap-1">
-                                                                <button 
-                                                                    onClick={(e) => {
-                                                                        e.stopPropagation();
-                                                                        handlePracticeClick(q);
-                                                                    }} 
-                                                                    className="px-3 py-1 bg-indigo-50 text-indigo-600 rounded-lg text-[10px] font-bold hover:bg-indigo-100 transition-colors border border-indigo-100"
-                                                                >
-                                                                    {t('learning.practice').toUpperCase()}
-                                                                </button>
-                                                                {q.id && (
-                                                                    <button onClick={(e) => handleSaveQuestion(e, q.id)} className="p-1 hover:bg-slate-200 rounded-full text-slate-400 transition-colors" title={t('learning.saveQuestion')}>
-                                                                        <span className={`material-symbols-outlined ${savedQuestionIds.includes(q.id) ? 'fill-current text-indigo-500' : ''}`} style={savedQuestionIds.includes(q.id) ? {fontVariationSettings: "'FILL' 1"} : {}}>bookmark</span>
-                                                                    </button>
-                                                                )}
-                                                            </div>
-                                                            <span className={`material-symbols-outlined text-slate-400 transition-transform ${expandedQuestions[qIdx] ? 'rotate-180' : ''}`}>expand_more</span>
-                                                        </div>
-                                                    </div>
-                                                    {(expandedQuestions[qIdx] || window.matchMedia("print").matches) && (
-                                                        <div className="p-5 pt-0 border-t border-slate-100 mt-2 bg-slate-50/50">
-                                                            <div className="pt-4">
-                                                                <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1">
-                                                                    <span className="material-symbols-outlined text-sm">lightbulb</span>
-                                                                    Key Concepts / STAR Method
-                                                                </h4>
-                                                                <p className="text-sm text-slate-700 leading-relaxed bg-white p-4 rounded-xl border border-slate-200">{q.key_concepts_or_star}</p>
-                                                            </div>
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            ))}
-                                        </div>
-                                        
-                                        {/* LỊCH SỬ LUYỆN TẬP */}
-                                        {practiceHistory?.length > 0 && (
-                                            <div className="mt-12">
-                                                <div className="flex items-center justify-between mb-6">
-                                                    <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
-                                                        <span className="material-symbols-outlined text-indigo-600">history</span>
-                                                        Practice History
-                                                    </h2>
-                                                    <span className="text-xs text-slate-400 font-medium">Showing last 20 attempts</span>
-                                                </div>
-                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                                    {practiceHistory.map((h) => (
-                                                        <div key={h.id} className="bg-white p-5 rounded-2xl border border-slate-200/60 shadow-sm hover:border-indigo-200 transition-all group">
-                                                            <div className="flex items-center justify-between mb-3">
-                                                                <span className="text-[10px] font-bold text-slate-400 uppercase">{new Date(h.created_at).toLocaleDateString('vi-VN')}</span>
-                                                                <div className={`px-2 py-1 rounded-lg text-xs font-black ${h.score >= 80 ? 'bg-green-50 text-green-600' : h.score >= 60 ? 'bg-amber-50 text-amber-600' : 'bg-rose-50 text-rose-600'}`}>
-                                                                    {h.score}/100
-                                                                </div>
-                                                            </div>
-                                                            <h4 className="font-bold text-slate-800 text-sm line-clamp-2 mb-4 h-10">{h.question_text}</h4>
-                                                            <button 
-                                                                onClick={() => {
-                                                                    setSelectedQuestion({ question: h.question_text, type: h.question_type });
-                                                                    setReviewResult(h.ai_feedback);
-                                                                    setPracticeModalOpen(true);
-                                                                }}
-                                                                className="w-full py-2 text-xs font-bold text-indigo-600 bg-indigo-50 rounded-xl hover:bg-indigo-100 transition-colors"
-                                                            >
-                                                                View AI Feedback
-                                                            </button>
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    <div className="space-y-6">
-                                        <div className="bg-gradient-to-br from-indigo-900 to-indigo-800 rounded-3xl p-6 text-white shadow-xl flex flex-col items-center text-center relative overflow-hidden">
-                                            <div className="relative z-10 w-full">
-                                                <h3 className="font-bold mb-6 flex items-center justify-center gap-2">
-                                                    <span className="material-symbols-outlined text-indigo-300">target</span>
-                                                    Interview Readiness
-                                                </h3>
-                                                <div className="relative w-32 h-32 mx-auto flex items-center justify-center mb-6">
-                                                    <svg className="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
-                                                        <circle cx="50" cy="50" r="40" fill="transparent" stroke="rgba(255,255,255,0.1)" strokeWidth="12" />
-                                                        <circle 
-                                                            cx="50" cy="50" r="40" fill="transparent" 
-                                                            stroke={interviewData.interview_readiness_score >= 80 ? '#34d399' : interviewData.interview_readiness_score >= 60 ? '#fbbf24' : '#f87171'} 
-                                                            strokeWidth="12" 
-                                                            strokeDasharray="251.2" 
-                                                            strokeDashoffset={251.2 - (251.2 * (interviewData.interview_readiness_score || 0)) / 100}
-                                                            strokeLinecap="round"
-                                                            className="transition-all duration-1000 ease-out"
-                                                        />
-                                                    </svg>
-                                                    <div className="absolute inset-0 flex flex-col items-center justify-center">
-                                                        <span className="text-4xl font-black">{interviewData.interview_readiness_score || 0}</span>
-                                                    </div>
-                                                </div>
-                                                
-                                                <button 
-                                                    onClick={() => handleGenerateInterview(true)}
-                                                    disabled={generatingInterview}
-                                                    className="w-full py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl text-sm font-bold transition-colors border border-white/20 flex items-center justify-center gap-2 mb-3"
-                                                >
-                                                    {generatingInterview ? <span className="material-symbols-outlined animate-spin">sync</span> : <span className="material-symbols-outlined">refresh</span>}
-                                                    {generatingInterview ? t('common.loading') : 'Generate New Question Set'}
-                                                </button>
-                                                <button 
-                                                    onClick={handlePrintPDF}
-                                                    className="w-full py-2.5 bg-indigo-900/40 hover:bg-indigo-900/60 text-indigo-100 rounded-xl text-sm font-bold transition-colors border border-indigo-500/30 flex items-center justify-center gap-2"
-                                                >
-                                                    <span className="material-symbols-outlined text-sm">print</span>
-                                                    Export PDF
-                                                </button>
-                                            </div>
-                                            <span className="material-symbols-outlined absolute -right-8 -bottom-8 text-9xl text-white/5 rotate-12 pointer-events-none">model_training</span>
-                                        </div>
-
-                                        <div className="bg-white rounded-3xl p-6 border border-slate-200/60 shadow-sm">
-                                            <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
-                                                <span className="material-symbols-outlined text-amber-500 text-sm">tips_and_updates</span>
-                                                Practice Tips
-                                            </h3>
-                                            <p className="text-sm text-slate-600 leading-relaxed">
-                                                {interviewData.practice_suggestions}
-                                            </p>
-                                        </div>
-                                    </div>
-                                </div>
-                            ) : (
-                                <div className="bg-white rounded-[2rem] p-12 text-center border border-dashed border-slate-300 max-w-2xl mx-auto">
-                                    <div className="w-20 h-20 bg-indigo-50 rounded-full flex items-center justify-center mx-auto mb-6">
-                                        <span className="material-symbols-outlined text-4xl text-indigo-500">record_voice_over</span>
-                                    </div>
-                                    <h3 className="text-xl font-bold text-slate-800 mb-2">No Interview Kit Found</h3>
-                                    <p className="text-slate-500 mb-8">AI Technical Recruiter will create a real-world question set based on your career goals.</p>
-                                    <button 
-                                        onClick={() => handleGenerateInterview(true)}
-                                        disabled={generatingInterview || !careerGoal}
-                                        className="bg-indigo-600 text-white px-8 py-4 rounded-2xl font-bold hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-900/20 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none inline-flex items-center gap-2"
-                                    >
-                                        {generatingInterview ? <span className="material-symbols-outlined animate-spin">sync</span> : <span className="material-symbols-outlined">magic_button</span>}
-                                        {generatingInterview ? 'AI is drafting documents...' : 'Generate Interview Kit'}
-                                    </button>
-                                    {!careerGoal && <p className="text-xs text-rose-500 mt-4">Please return to the Learning Roadmap tab to define your career goal first.</p>}
-                                </div>
-                            )}
-                        </div>
+                        <LearningInterviewTab 
+                            interviewData={interviewData}
+                            interviewFilterCat={interviewFilterCat}
+                            setInterviewFilterCat={setInterviewFilterCat}
+                            interviewFilterDiff={interviewFilterDiff}
+                            setInterviewFilterDiff={setInterviewFilterDiff}
+                            interviewFilterCompany={interviewFilterCompany}
+                            setInterviewFilterCompany={setInterviewFilterCompany}
+                            expandedQuestions={expandedQuestions}
+                            setExpandedQuestions={setExpandedQuestions}
+                            handlePracticeClick={handlePracticeClick}
+                            handleSaveQuestion={handleSaveQuestion}
+                            savedQuestionIds={savedQuestionIds}
+                            practiceHistory={practiceHistory}
+                            setSelectedQuestion={setSelectedQuestion}
+                            setReviewResult={setReviewResult}
+                            setPracticeModalOpen={setPracticeModalOpen}
+                            generatingInterview={generateInterviewMutation.isPending}
+                            handleGenerateInterview={handleGenerateInterview}
+                            handlePrintPDF={handlePrintPDF}
+                            careerGoal={careerGoal}
+                        />
                     )}
                 </div>
             </main>
@@ -1018,7 +467,7 @@ function Learning() {
                         </div>
                         
                         <div className="p-6 flex-1 bg-slate-50/50">
-                            {quizLoading ? (
+                            {generateQuizMutation.isPending ? (
                                 <div className="flex flex-col items-center justify-center py-20">
                                     <span className="material-symbols-outlined text-5xl text-teal-500 animate-spin mb-4">settings</span>
                                     <p className="text-slate-600 font-medium animate-pulse">{t('learning.quiz.loading')}</p>
@@ -1160,11 +609,11 @@ function Learning() {
                                         />
                                         <button 
                                             onClick={handleGenerateProject}
-                                            disabled={projectLoading || !projectTopic}
+                                            disabled={generateProjectMutation.isPending || !projectTopic}
                                             className="w-full py-4 bg-indigo-600 text-white rounded-2xl font-bold hover:bg-indigo-700 transition-colors shadow-lg shadow-indigo-900/20 flex items-center justify-center gap-2 disabled:bg-slate-300 disabled:shadow-none text-lg"
                                         >
-                                            {projectLoading ? <span className="material-symbols-outlined animate-spin">sync</span> : <span className="material-symbols-outlined">auto_awesome</span>}
-                                            {projectLoading ? 'Designing architecture...' : t('learning.project.generate')}
+                                            {generateProjectMutation.isPending ? <span className="material-symbols-outlined animate-spin">sync</span> : <span className="material-symbols-outlined">auto_awesome</span>}
+                                            {generateProjectMutation.isPending ? 'Designing architecture...' : t('learning.project.generate')}
                                         </button>
                                     </div>
                                 </div>
@@ -1270,11 +719,11 @@ function Learning() {
                                             </div>
                                             <button 
                                                 onClick={handleSubmitAnswer}
-                                                disabled={reviewLoading || !userAnswer.trim()}
+                                                disabled={reviewAnswerMutation.isPending || !userAnswer.trim()}
                                                 className="w-full py-4 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition-colors shadow-lg shadow-indigo-900/20 flex items-center justify-center gap-2 disabled:bg-slate-300"
                                             >
-                                                {reviewLoading ? <span className="material-symbols-outlined animate-spin">sync</span> : <span className="material-symbols-outlined">analytics</span>}
-                                                {reviewLoading ? 'AI is analyzing your answer...' : 'Submit Answer'}
+                                                {reviewAnswerMutation.isPending ? <span className="material-symbols-outlined animate-spin">sync</span> : <span className="material-symbols-outlined">analytics</span>}
+                                                {reviewAnswerMutation.isPending ? 'AI is analyzing your answer...' : 'Submit Answer'}
                                             </button>
                                         </div>
                                     ) : (
