@@ -112,7 +112,7 @@ class GoogleLoginView(APIView):
 
 # Class xử lý API (View) cho FreelancerProfileViewSet
 class FreelancerProfileViewSet(viewsets.ModelViewSet):
-    queryset = FreelancerProfile.objects.all()
+    queryset = FreelancerProfile.objects.select_related('user', 'ext_info').prefetch_related('work_experiences', 'educations', 'skills__skill').all()
     serializer_class = FreelancerProfileSerializer
     permission_classes = [permissions.IsAuthenticatedOrReadOnly, IsOwnerOrReadOnly]
 
@@ -201,9 +201,8 @@ class FreelancerProfileViewSet(viewsets.ModelViewSet):
             return Response(result, status=status.HTTP_200_OK)
         return Response(result, status=status.HTTP_400_BAD_REQUEST)
 
-# Class xử lý API (View) cho CompanyProfileViewSet
 class CompanyProfileViewSet(viewsets.ModelViewSet):
-    queryset = CompanyProfile.objects.all()
+    queryset = CompanyProfile.objects.select_related('user').prefetch_related('industries', 'jobs').all()
     serializer_class = CompanyProfileSerializer
     permission_classes = [permissions.IsAuthenticatedOrReadOnly, IsOwnerOrReadOnly]
     

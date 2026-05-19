@@ -160,6 +160,7 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
+    'EXCEPTION_HANDLER': 'core.exceptions.custom_exception_handler',
 }
 
 # Cấu hình thời gian sống của Token
@@ -172,6 +173,12 @@ SIMPLE_JWT = {
 }
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+_gemini_keys_str = os.getenv("GEMINI_API_KEYS", "")
+if _gemini_keys_str:
+    GEMINI_API_KEYS = [k.strip() for k in _gemini_keys_str.split(",") if k.strip()]
+else:
+    GEMINI_API_KEYS = [GEMINI_API_KEY] if GEMINI_API_KEY else []
+
 GOOGLE_OAUTH_CLIENT_ID = os.getenv("GOOGLE_OAUTH_CLIENT_ID")
 
 # Stripe Settings
