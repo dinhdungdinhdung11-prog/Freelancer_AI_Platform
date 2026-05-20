@@ -37,7 +37,7 @@ function LearningHero({
                             <button 
                                 onClick={handleGenerateRoadmap}
                                 disabled={analyzing}
-                                className="bg-teal-600 text-white px-6 py-3 rounded-2xl font-bold hover:bg-teal-700 transition-all shadow-lg shadow-teal-900/10 disabled:bg-slate-200 disabled:text-slate-400 flex items-center justify-center min-w-[120px]"
+                                className="bg-teal-600 text-white px-6 py-3 rounded-2xl font-bold hover:bg-teal-700 transition-all shadow-lg shadow-teal-900/10 disabled:bg-slate-200 disabled:text-slate-400 flex items-center justify-center min-w-30"
                             >
                                 {analyzing ? <span className="material-symbols-outlined animate-spin">sync</span> : t('learning.createRoadmap')}
                             </button>
@@ -63,7 +63,7 @@ function LearningHero({
                     )}
                 </div>
                 <div className="hidden lg:flex justify-end gap-4">
-                    <div className="bg-teal-50 rounded-3xl p-6 border border-teal-100 w-full max-w-[200px] flex flex-col justify-center">
+                    <div className="bg-teal-50 rounded-3xl p-6 border border-teal-100 w-full max-w-50 flex flex-col justify-center">
                         <div className="flex items-center justify-between mb-4">
                             <span className="text-xs font-bold text-teal-600 uppercase">{t('learning.overallProgress')}</span>
                             <span className="text-xl font-black text-teal-700">{progress}%</span>

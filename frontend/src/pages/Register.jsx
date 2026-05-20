@@ -120,7 +120,7 @@ function Register() {
                 <div className="absolute bottom-[-10%] left-[-10%] w-[40%] h-[40%] bg-emerald-500/10 rounded-full blur-[120px] animate-pulse" style={{ animationDelay: '2s' }}></div>
             </div>
 
-            <main className="w-full max-w-[500px] flex flex-col items-center relative z-10 py-12">
+            <main className="w-full max-w-125 flex flex-col items-center relative z-10 py-12">
                 <div className="mb-10 text-center animate-fade-in-down">
                     <h1 className="text-4xl font-black tracking-tighter text-white mb-2">
                         Join Freelance<span className="text-emerald-400">AI</span>

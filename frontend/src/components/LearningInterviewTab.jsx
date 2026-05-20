@@ -185,7 +185,7 @@ function LearningInterviewTab({
             </div>
 
             <div className="space-y-6">
-                <div className="bg-gradient-to-br from-indigo-900 to-indigo-800 rounded-3xl p-6 text-white shadow-xl flex flex-col items-center text-center relative overflow-hidden">
+                <div className="bg-linear-to-br from-indigo-900 to-indigo-800 rounded-3xl p-6 text-white shadow-xl flex flex-col items-center text-center relative overflow-hidden">
                     <div className="relative z-10 w-full">
                         <h3 className="font-bold mb-6 flex items-center justify-center gap-2">
                             <span className="material-symbols-outlined text-indigo-300">target</span>

@@ -1,7 +1,6 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import api from "../api";
 import { useFreelancerProfile } from '../hooks/profile/useFreelancerProfile';
 import { useUpdateProfile, useExtractCV, useAutofillCV, useGenerateBio, useSuggestSkills } from '../hooks/profile/useProfileMutations';
 
@@ -28,10 +27,7 @@ function Profile() {
   );
   const [cvFile, setCvFile] = useState(null);
   const [aiSummary, setAiSummary] = useState("");
-  const [isExtractingCV, setIsExtractingCV] = useState(false);
-  const [isGeneratingBio, setIsGeneratingBio] = useState(false);
   const [aiSkills, setAiSkills] = useState([]);
-  const [isGeneratingSkills, setIsGeneratingSkills] = useState(false);
   const [experienceList, setExperienceList] = useState([]);
   const [educationList, setEducationList] = useState([]);
   const [professionalTitle, setProfessionalTitle] = useState("");
@@ -41,105 +37,122 @@ function Profile() {
   const [experienceLevel, setExperienceLevel] = useState("Junior");
   const [newSkill, setNewSkill] = useState("");
   const [notifications, setNotifications] = useState([]);
-  const [loading, setLoading] = useState(false);
   const userId = sessionStorage.getItem("user_id");
 
   const [profileData, setProfileData] = useState(null);
 
-    const { data, isLoading: isProfileLoading } = useFreelancerProfile(userId);
+  const { data } = useFreelancerProfile(userId);
   const updateProfileMutation = useUpdateProfile(userId);
   const autofillCvMutation = useAutofillCV(userId);
   const extractCvMutation = useExtractCV(userId);
   const generateBioMutation = useGenerateBio(userId);
   const suggestSkillsMutation = useSuggestSkills(userId);
+  const isExtractingCV = extractCvMutation.isPending || autofillCvMutation.isPending;
+  const isGeneratingBio = generateBioMutation.isPending;
+  const isGeneratingSkills = suggestSkillsMutation.isPending;
+  const isSavingProfile = updateProfileMutation.isPending;
+
+  const applyProfileData = useCallback((nextData) => {
+    const myLocProfile = nextData.profile;
+    setNotifications(nextData.notifications || []);
+
+    if (myLocProfile) {
+      setProfileId(myLocProfile.id);
+      setFirstName(myLocProfile.first_name || myLocProfile.user_info?.first_name || "");
+      setLastName(myLocProfile.last_name || myLocProfile.user_info?.last_name || "");
+      setEmail(myLocProfile.email || myLocProfile.user_info?.email || "");
+      setBio(myLocProfile.bio || "");
+      setPortfolioUrl(myLocProfile.portfolio_url || "");
+      setAiSummary(myLocProfile.ai_summary_report || "");
+
+      if (myLocProfile.cv_url) {
+        setCvName(myLocProfile.cv_url.split("/").pop() || t("profile.noCV"));
+      }
+      if (myLocProfile.avatar) {
+        setAvatarPreview(myLocProfile.avatar);
+      }
+
+      setExperienceList(
+        (myLocProfile.work_experiences || []).map((exp, index) => ({
+          ...exp,
+          id: exp.id || `exp-fetch-${Date.now()}-${index}`,
+          title: exp.position,
+          isEditing: false,
+        }))
+      );
+
+      setEducationList(
+        (myLocProfile.educations || []).map((edu, index) => ({
+          ...edu,
+          id: edu.id || `edu-fetch-${Date.now()}-${index}`,
+          isEditing: false,
+        }))
+      );
+
+      setProfessionalTitle(myLocProfile.professional_title || "");
+      setHourlyRate(myLocProfile.hourly_rate || "");
+      setLocation(myLocProfile.location || "");
+      setSkills(myLocProfile.skill_list || []);
+      setExperienceLevel(myLocProfile.experience_level || "Junior");
+      setProfileData(myLocProfile);
+
+      const draftData = sessionStorage.getItem("profile_draft_autofill");
+      if (draftData) {
+        try {
+          const draft = JSON.parse(draftData);
+          if (draft.first_name) setFirstName(draft.first_name);
+          if (draft.last_name) setLastName(draft.last_name);
+          if (draft.email) setEmail(draft.email);
+          if (draft.professional_title) setProfessionalTitle(draft.professional_title);
+          if (draft.bio) setBio(draft.bio);
+          if (draft.skills && draft.skills.length > 0) setSkills(draft.skills);
+
+          if (draft.work_experiences && Array.isArray(draft.work_experiences)) {
+            setExperienceList(
+              draft.work_experiences.map((exp, index) => ({
+                ...exp,
+                id: exp.id || `exp-draft-${Date.now()}-${index}`,
+                title: exp.position || "Vị trí công việc (AI chưa trích xuất được)",
+                company: exp.company || "Tên công ty / Tổ chức",
+                isEditing: false,
+              }))
+            );
+          }
+          if (draft.educations && Array.isArray(draft.educations)) {
+            setEducationList(
+              draft.educations.map((edu, index) => ({
+                ...edu,
+                id: edu.id || `edu-draft-${Date.now()}-${index}`,
+                school: edu.school || "Tên trường / Cơ sở đào tạo",
+                degree: edu.title || edu.degree || "Bằng cấp / Chuyên ngành",
+                isEditing: false,
+              }))
+            );
+          }
+
+          toast("Đã khôi phục bản nháp AI chưa lưu của bạn.", { icon: "📝", duration: 3000 });
+        } catch (e) {
+          console.error("Lỗi khi đọc bản nháp:", e);
+        }
+      }
+    }
+  }, [t]);
 
   useEffect(() => {
-    if (data) {
-        const myLocProfile = data.profile;
-        setNotifications(data.notifications || []);
-        
-        if (myLocProfile) {
-          setProfileId(myLocProfile.id);
-          setFirstName(myLocProfile.first_name || myLocProfile.user_info?.first_name || "");
-          setLastName(myLocProfile.last_name || myLocProfile.user_info?.last_name || "");
-          setEmail(myLocProfile.email || myLocProfile.user_info?.email || "");
-          setBio(myLocProfile.bio || "");
-          setPortfolioUrl(myLocProfile.portfolio_url || "");
-          setAiSummary(myLocProfile.ai_summary_report || "");
-          
-          if (myLocProfile.cv_url) {
-            setCvName(myLocProfile.cv_url.split("/").pop() || t("profile.noCV"));
-          }
-          if (myLocProfile.avatar) {
-            setAvatarPreview(myLocProfile.avatar);
-          }
-          
-          setExperienceList(
-            (myLocProfile.work_experiences || []).map((exp, index) => ({
-              ...exp,
-              id: exp.id || `exp-fetch-${Date.now()}-${index}`,
-              title: exp.position,
-              isEditing: false,
-            }))
-          );
-          
-          setEducationList(
-            (myLocProfile.educations || []).map((edu, index) => ({
-              ...edu,
-              id: edu.id || `edu-fetch-${Date.now()}-${index}`,
-              isEditing: false,
-            }))
-          );
-          
-          setProfessionalTitle(myLocProfile.professional_title || "");
-          setHourlyRate(myLocProfile.hourly_rate || "");
-          setLocation(myLocProfile.location || "");
-          setSkills(myLocProfile.skill_list || []);
-          setExperienceLevel(myLocProfile.experience_level || "Junior");
-          setProfileData(myLocProfile);
-          
-          const draftData = sessionStorage.getItem("profile_draft_autofill");
-          if (draftData) {
-            try {
-              const data = JSON.parse(draftData);
-              if (data.first_name) setFirstName(data.first_name);
-              if (data.last_name) setLastName(data.last_name);
-              if (data.email) setEmail(data.email);
-              if (data.professional_title) setProfessionalTitle(data.professional_title);
-              if (data.bio) setBio(data.bio);
-              if (data.skills && data.skills.length > 0) setSkills(data.skills);
+    if (!data) return;
 
-              if (data.work_experiences && Array.isArray(data.work_experiences)) {
-                setExperienceList(
-                  data.work_experiences.map((exp, index) => ({
-                    ...exp,
-                    id: exp.id || `exp-draft-${Date.now()}-${index}`,
-                    title: exp.position || "Vị trí công việc (AI chưa trích xuất được)",
-                    company: exp.company || "Tên công ty / Tổ chức",
-                    isEditing: false,
-                  }))
-                );
-              }
-              if (data.educations && Array.isArray(data.educations)) {
-                setEducationList(
-                  data.educations.map((edu, index) => ({
-                    ...edu,
-                    id: edu.id || `edu-draft-${Date.now()}-${index}`,
-                    school: edu.school || "Tên trường / Cơ sở đào tạo",
-                    degree: edu.title || edu.degree || "Bằng cấp / Chuyên ngành",
-                    isEditing: false,
-                  }))
-                );
-              }
+    let isActive = true;
 
-              toast("Đã khôi phục bản nháp AI chưa lưu của bạn.", { icon: "📝", duration: 3000 });
-            } catch (e) {
-              console.error("Lỗi khi đọc bản nháp:", e);
-            }
-          }
-        }
-    }
-  }, [data, t]);
+    Promise.resolve().then(() => {
+      if (isActive) {
+        applyProfileData(data);
+      }
+    });
+
+    return () => {
+      isActive = false;
+    };
+  }, [data, applyProfileData]);
 
     const handleSave = async () => {
     if (!profileId) return;
@@ -316,7 +329,7 @@ function Profile() {
       }
     } catch (error) {
       console.error(error);
-      alert(t("profile.suggestSkillsError") || "Lỗi khi lấy gợi ý kỹ năng.");
+      alert(error.response?.data?.message || error.response?.data?.error || t("profile.suggestSkillsError") || "Lỗi khi lấy gợi ý kỹ năng.");
     }
   };
 
@@ -430,7 +443,7 @@ function Profile() {
                     save
                   </span>
                 )}
-                {loading
+                {isSavingProfile
                   ? t("companyProfile.syncing") || "Đang lưu..."
                   : t("profile.save") || "Lưu hồ sơ"}
               </button>
@@ -617,7 +630,7 @@ function Profile() {
                       : t("profile.aiWrite") || "AI Viết hỗ trợ"}
                   </button>
                 </div>
-                <div className="w-full bg-slate-50 rounded-xl p-4 min-h-[200px] border border-transparent focus-within:border-emerald-500/20 transition-all">
+                <div className="w-full bg-slate-50 rounded-xl p-4 min-h-50 border border-transparent focus-within:border-emerald-500/20 transition-all">
                   <div className="flex gap-4 border-b border-slate-200 pb-2 mb-4">
                     <span className="material-symbols-outlined cursor-pointer hover:text-emerald-600">
                       format_bold
@@ -781,7 +794,7 @@ function Profile() {
                   {educationList.map((edu) => (
                     <div
                       key={edu.id}
-                      className="bg-white rounded-2xl p-6 relative group border-l-4 border-teal-500 shadow-sm border border-slate-100"
+                      className="bg-white rounded-2xl p-6 relative group border-l-4 border-teal-500 shadow-sm border"
                     >
                       {edu.isEditing ? (
                         <div className="space-y-3">
@@ -988,7 +1001,7 @@ function Profile() {
                   <button
                     onClick={handleAiAutofill}
                     disabled={extractCvMutation.isPending || autofillCvMutation.isPending}
-                    className="w-full flex items-center justify-center gap-2 py-3 bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-xl font-bold shadow-lg shadow-emerald-100 hover:shadow-emerald-200 hover:-translate-y-0.5 transition-all active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed"
+                    className="w-full flex items-center justify-center gap-2 py-3 bg-linear-to-r from-emerald-500 to-teal-600 text-white rounded-xl font-bold shadow-lg shadow-emerald-100 hover:shadow-emerald-200 hover:-translate-y-0.5 transition-all active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed"
                   >
                     {isExtractingCV ? (
                       <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>

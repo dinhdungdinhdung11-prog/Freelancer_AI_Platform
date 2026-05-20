@@ -7,7 +7,7 @@ import PublicCompanyProfile from "./PublicCompanyProfile";
 import ClientTopNav from "../components/ClientTopNav";
 
 function CompanyProfile() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const userId = sessionStorage.getItem("user_id");
 
@@ -83,7 +83,10 @@ function CompanyProfile() {
         dataToSave.website = `https://${dataToSave.website}`;
       }
 
-      const { logo, user_info, jobs, ...finalData } = dataToSave;
+      const finalData = { ...dataToSave };
+      delete finalData.logo;
+      delete finalData.user_info;
+      delete finalData.jobs;
 
       if (company.id) {
         await api.put(`companies/${company.id}/`, finalData);
@@ -339,7 +342,7 @@ function CompanyProfile() {
                 onChange={(e) =>
                   setCompany({ ...company, description: e.target.value })
                 }
-                className="w-full bg-slate-50 border-none rounded-xl px-6 py-5 text-sm text-slate-600 leading-relaxed focus:ring-2 focus:ring-primary/20 min-h-[250px]"
+                className="w-full bg-slate-50 border-none rounded-xl px-6 py-5 text-sm text-slate-600 leading-relaxed focus:ring-2 focus:ring-primary/20 min-h-62.5"
                 placeholder="Giới thiệu chi tiết..."
               ></textarea>
             </section>
@@ -401,7 +404,7 @@ function CompanyProfile() {
 
           <aside className="space-y-8">
             <div className="bg-white rounded-lg shadow-xl shadow-slate-200/50 overflow-hidden border border-slate-100 sticky top-44">
-              <div className="bg-gradient-to-r from-teal-600 to-teal-400 h-20"></div>
+              <div className="bg-linear-to-r from-teal-600 to-teal-400 h-20"></div>
               <div className="px-6 pb-6 -mt-10 text-center">
                 <div className="w-20 h-20 mx-auto rounded-full border-4 border-white overflow-hidden bg-white shadow-md shadow-slate-200">
                   <img

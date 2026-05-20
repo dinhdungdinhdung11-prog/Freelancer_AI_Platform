@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../api';
@@ -20,7 +20,7 @@ const ChatPage = () => {
     const [selectedUser, setSelectedUser] = useState(null);
     const [newMessage, setNewMessage] = useState('');
     const [loadingConversations, setLoadingConversations] = useState(true);
-    const [loadingMessages, setLoadingMessages] = useState(false);
+    //const [loadingMessages, setLoadingMessages] = useState(false);
     const [profile, setProfile] = useState(null);
     const [company, setCompany] = useState(null); // Profile cho Client
     const [selectedFile, setSelectedFile] = useState(null);
@@ -36,7 +36,7 @@ const ChatPage = () => {
         }
     };
 
-    const fetchProfile = async () => {
+    const fetchProfile = useCallback(async () => {
         try {
             if (userRole === 'client') {
                 const res = await api.get('companies/');
@@ -52,17 +52,9 @@ const ChatPage = () => {
         } catch (err) {
             console.error('Failed to fetch profile', err);
         }
-    };
+    }, [userId, userRole]);
 
-    useEffect(() => {
-        const queryParams = new URLSearchParams(location.search);
-        const targetUserId = queryParams.get('user_id');
-        if (targetUserId && !selectedUser) {
-            fetchOtherUser(targetUserId);
-        }
-    }, [location]);
-
-    const fetchOtherUser = async (id) => {
+    const fetchOtherUser = useCallback(async (id) => {
         try {
             const response = await api.get(`messages/conversations/`);
             const convos = response.data;
@@ -79,14 +71,50 @@ const ChatPage = () => {
         } catch (error) {
             console.error("Error fetching user info:", error);
         }
-    };
+    }, [t]);
+
+    const fetchConversations = useCallback(async () => {
+        try {
+            const response = await api.get('messages/conversations/');
+            setConversations(response.data);
+            setLoadingConversations(false);
+        } catch (error) {
+            console.error("Error fetching conversations:", error);
+        }
+    }, []);
+
+    const fetchMessages = useCallback(async (otherId) => {
+        try {
+            const response = await api.get(`messages/?other_user_id=${otherId}`);
+            setMessages(response.data.results || response.data);
+        } catch (error) {
+            console.error("Error fetching messages:", error);
+        }
+    }, []);
+
+    const markAsRead = useCallback(async (otherId) => {
+        try {
+            await api.post('messages/mark_as_read/', { other_user_id: otherId });
+            fetchConversations();
+        } catch (error) {
+            console.error("Error marking messages as read:", error);
+        }
+    }, [fetchConversations]);
+
+    useEffect(() => {
+        const queryParams = new URLSearchParams(location.search);
+        const targetUserId = queryParams.get('user_id');
+        if (targetUserId && !selectedUser) {
+            fetchOtherUser(targetUserId);
+        }
+    }, [location, selectedUser, fetchOtherUser]);
 
     useEffect(() => {
         fetchConversations();
         if (userId) fetchProfile();
         const interval = setInterval(fetchConversations, 10000);
         return () => clearInterval(interval);
-    }, [userId]);
+    }, [userId, fetchConversations, fetchProfile]);
 
     useEffect(() => {
         if (selectedUser) {
@@ -95,41 +123,13 @@ const ChatPage = () => {
             const interval = setInterval(() => fetchMessages(selectedUser.id), 3000);
             return () => clearInterval(interval);
         }
-    }, [selectedUser]);
+    }, [selectedUser, fetchMessages, markAsRead]);
 
     useEffect(() => {
         if (scrollRef.current) {
             scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
         }
     }, [messages]);
-
-    const fetchConversations = async () => {
-        try {
-            const response = await api.get('messages/conversations/');
-            setConversations(response.data);
-            setLoadingConversations(false);
-        } catch (error) {
-            console.error("Error fetching conversations:", error);
-        }
-    };
-
-    const fetchMessages = async (otherId) => {
-        try {
-            const response = await api.get(`messages/?other_user_id=${otherId}`);
-            setMessages(response.data.results || response.data);
-        } catch (error) {
-            console.error("Error fetching messages:", error);
-        }
-    };
-
-    const markAsRead = async (otherId) => {
-        try {
-            await api.post('messages/mark_as_read/', { other_user_id: otherId });
-            fetchConversations();
-        } catch (error) {
-            console.error("Error marking messages as read:", error);
-        }
-    };
 
     const handleFileChange = (e) => {
         const file = e.target.files[0];
@@ -193,7 +193,7 @@ const ChatPage = () => {
                 )}
 
                 <div className="flex-1 p-4 md:p-8 flex flex-col items-center justify-center overflow-hidden">
-                    <div className="w-full max-w-[1400px] flex h-[calc(100vh-180px)] bg-white rounded-[2rem] shadow-[0_20px_50px_rgba(0,0,0,0.05)] border border-slate-200 overflow-hidden">
+                    <div className="w-full max-w-350 flex h-[calc(100vh-180px)] bg-white rounded-[2rem] shadow-[0_20px_50px_rgba(0,0,0,0.05)] border border-slate-200 overflow-hidden">
                         
                         <aside className="w-80 border-r border-slate-100 flex flex-col">
                             <div className="p-4 border-b border-slate-50">

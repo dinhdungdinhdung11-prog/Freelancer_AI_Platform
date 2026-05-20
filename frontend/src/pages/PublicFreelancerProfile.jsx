@@ -3,6 +3,19 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import api from "../api";
 
+const fetchPublicFreelancerProfile = async (id) => {
+  const profileResponse = await api.get(`freelancers/${id}/`);
+  const nextProfile = profileResponse.data;
+  let nextReviews = [];
+
+  if (nextProfile.user) {
+    const reviewsResponse = await api.get(`reviews/?reviewee_id=${nextProfile.user}`);
+    nextReviews = reviewsResponse.data.results || reviewsResponse.data;
+  }
+
+  return { profile: nextProfile, reviews: nextReviews };
+};
+
 const PublicFreelancerProfile = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -24,31 +37,28 @@ const PublicFreelancerProfile = () => {
   };
 
   useEffect(() => {
-    fetchProfile();
+    let isActive = true;
+
+    fetchPublicFreelancerProfile(id)
+      .then(({ profile: nextProfile, reviews: nextReviews }) => {
+        if (!isActive) return;
+
+        setProfile(nextProfile);
+        setReviews(nextReviews);
+      })
+      .catch((error) => {
+        console.error("Error fetching public freelancer profile:", error);
+      })
+      .finally(() => {
+        if (isActive) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      isActive = false;
+    };
   }, [id]);
-
-  const fetchProfile = async () => {
-    try {
-      const response = await api.get(`freelancers/${id}/`);
-      setProfile(response.data);
-      if (response.data.user) {
-        fetchReviews(response.data.user);
-      }
-    } catch (error) {
-      console.error("Error fetching public freelancer profile:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchReviews = async (userId) => {
-    try {
-      const response = await api.get(`reviews/?reviewee_id=${userId}`);
-      setReviews(response.data.results || response.data);
-    } catch (error) {
-      console.error("Error fetching reviews:", error);
-    }
-  };
 
   const averageRating =
     reviews.length > 0
@@ -205,7 +215,7 @@ const PublicFreelancerProfile = () => {
               {profile.work_experiences?.length > 0 ? (
                 profile.work_experiences.map((exp, idx) => (
                   <div key={idx} className="relative">
-                    <div className="absolute -left-[41px] top-0 w-4 h-4 bg-teal-600 rounded-full border-4 border-white shadow-sm"></div>
+                    <div className="absolute -left-10.25 top-0 w-4 h-4 bg-teal-600 rounded-full border-4 border-white shadow-sm"></div>
                     <div className="space-y-2">
                       <div className="flex justify-between items-start">
                         <h3 className="text-xl font-bold text-slate-900">
@@ -240,7 +250,7 @@ const PublicFreelancerProfile = () => {
               {profile.educations?.length > 0 ? (
                 profile.educations.map((edu, idx) => (
                   <div key={idx} className="relative">
-                    <div className="absolute -left-[41px] top-0 w-4 h-4 bg-indigo-500 rounded-full border-4 border-white shadow-sm"></div>
+                    <div className="absolute -left-10.25 top-0 w-4 h-4 bg-indigo-500 rounded-full border-4 border-white shadow-sm"></div>
                     <div className="space-y-2">
                       <div className="flex justify-between items-start">
                         <h3 className="text-xl font-bold text-slate-900">
@@ -407,7 +417,7 @@ const PublicFreelancerProfile = () => {
 
         {/* Right Side: CV & Summary */}
         <div className="lg:col-span-4 space-y-8">
-          <section className="bg-gradient-to-br from-teal-900 to-teal-800 rounded-3xl p-10 text-white shadow-xl relative overflow-hidden">
+          <section className="bg-linear-to-br from-teal-900 to-teal-800 rounded-3xl p-10 text-white shadow-xl relative overflow-hidden">
             <div className="absolute top-0 right-0 p-6 opacity-10">
               <span className="material-symbols-outlined text-8xl">
                 auto_awesome

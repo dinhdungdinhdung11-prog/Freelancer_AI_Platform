@@ -119,12 +119,12 @@ function Login() {
             <div className="absolute top-20 left-20 w-32 h-32 border border-emerald-500/10 rounded-3xl rotate-12 animate-bounce opacity-20 hidden md:block"></div>
             <div className="absolute bottom-20 right-20 w-40 h-40 border border-blue-500/10 rounded-full animate-bounce opacity-20 hidden md:block" style={{ animationDelay: '1s' }}></div>
 
-            <main className="w-full max-w-[460px] flex flex-col items-center relative z-10">
+            <main className="w-full max-w-115 flex flex-col items-center relative z-10">
                 <div className="mb-10 text-center animate-fade-in-down">
                     <h1 className="text-5xl font-black tracking-tighter text-white mb-4 drop-shadow-xl">
                         Freelance<span className="text-emerald-400">AI</span>
                     </h1>
-                    <p className="text-slate-400 text-lg max-w-[340px] mx-auto leading-relaxed font-medium">
+                    <p className="text-slate-400 text-lg max-w-85 mx-auto leading-relaxed font-medium">
                         Elevate your career with <span className="text-emerald-400 font-bold">AI-driven</span> matching
                     </p>
                 </div>
@@ -220,7 +220,7 @@ function Login() {
                     </p>
                 </div>
             </main>
-            <div className="fixed bottom-0 left-0 w-full h-1 bg-gradient-to-r from-emerald-500 to-blue-500 opacity-20"></div>
+            <div className="fixed bottom-0 left-0 w-full h-1 bg-linear-to-r from-emerald-500 to-blue-500 opacity-20"></div>
         </div>
     );
 }

@@ -9,18 +9,15 @@ const LandingPage = () => {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const [companies, setCompanies] = useState([]);
-    const [topJobs, setTopJobs] = useState([]);
     const [freelancers, setFreelancers] = useState([]);
-    const [loading, setLoading] = useState(true);
 
     const skillsToTrack = ['Java', 'Python', 'ReactJS', 'AWS', 'Android', 'NodeJS', 'C++', 'Data Eng'];
 
     useEffect(() => {
         const fetchData = async () => {
             try {
-                const [companiesRes, jobsRes, freelancersRes] = await Promise.all([
+                const [companiesRes, freelancersRes] = await Promise.all([
                     axios.get('companies/'),
-                    axios.get('jobs/'),
                     axios.get('freelancers/')
                 ]);
 
@@ -39,10 +36,6 @@ const LandingPage = () => {
 
                 setCompanies(companiesWithJobs.slice(0, 6));
 
-                const allJobs = jobsRes.data.results || jobsRes.data;
-                const sortedJobs = [...allJobs].sort((a, b) => (b.budget || 0) - (a.budget || 0)).slice(0, 6);
-                setTopJobs(sortedJobs);
-
                 let fetchedFreelancers = freelancersRes.data.results || freelancersRes.data;
                 if (!fetchedFreelancers || fetchedFreelancers.length === 0) {
                     fetchedFreelancers = [
@@ -60,8 +53,6 @@ const LandingPage = () => {
                     { id: 'm1', company_name: 'VNG Corporation', logo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBBBs8b6M6l7yAXpwKxMssj0CTFRBrBXn1jWXTe8aEPeE8m8zAkwFoSQsA70B1oGsqrb2Yh-jPK2uoIYzZBit6EUUKq8K4HyI6bWLr6kz4DrU3md8WQLe_O5YtvDHsv8k0Q856NWhk45edC6nX05gBXvL8nvINKis_A3N4cbbXQCi6U_OiN_T954Roc4ByqIq-XbRDmW5MnNB-H76cg2NYe8YSuh0MrwPxbxw4X-MsYB21-2J_UFM5svH8VNsc5WSnEVY3GGlQsWAkq', industries: ['Game', 'Social', 'Tech'], address: 'Ho Chi Minh', jobs: { length: 12 } },
                     { id: 'm2', company_name: 'FPT Software', logo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuB7FHYE7z49mG4jqf60Fr5cCCYX--536tI2yFI_EMDExbH7v_wK2YVwFKEMjQo4DvIirJC_-B3PVD8Js3G_Hes_0swQY16tQdJWTq4E7df59akCwT48ik5Gn9aivZfNKMVyjF_XF-U3F5_xiZimPMI-YFXRrVo5m5FN9bybbfY7M8t0gT7e6PTk9KFdWSpn0JbbNgoRKZJ17zdGtXxsU9MQNQOop4ZaAt5tMT_LiJx1THRUcfEjlNGJDhDmXWqc0KRo9B1mx3-1DBsJ', industries: ['Cloud', 'AI', 'Outsourcing'], address: 'Ho Chi Minh', jobs: { length: 45 } }
                 ]);
-            } finally {
-                setLoading(false);
             }
         };
         fetchData();
@@ -161,7 +152,7 @@ const LandingPage = () => {
             `}</style>
 
             <nav className="fixed top-0 w-full z-50 bg-slate-900/95 glass-effect border-b border-slate-800">
-                <div className="flex justify-between items-center w-full px-10 py-5 max-w-[1440px] mx-auto">
+                <div className="flex justify-between items-center w-full px-10 py-5 max-w-360 mx-auto">
                     <div className="flex items-center space-x-12">
                         <Link to="/" className="text-3xl font-black tracking-tighter text-white">FreelanceAI</Link>
                         <div className="hidden md:flex space-x-10 text-base font-semibold">
@@ -190,7 +181,7 @@ const LandingPage = () => {
                         </div>
 
                         <Link to="/login" className="text-base font-semibold text-slate-300 hover:text-white px-6 py-3">{t('nav.signIn')}</Link>
-                        <Link to="/register" className="bg-[#00bfa5] text-white px-10 py-3.5 rounded-full font-black text-base hover:bg-[#00a891] transition-all transform hover:scale-105">{t('nav.signUp')}</Link>
+                        <Link to="/register" className="bg-primary-container text-white px-10 py-3.5 rounded-full font-black text-base hover:bg-[#00a891] transition-all transform hover:scale-105">{t('nav.signUp')}</Link>
                     </div>
                 </div>
             </nav>
@@ -201,17 +192,17 @@ const LandingPage = () => {
                         {t('hero.title') || 'Tìm việc Freelance IT tốt nhất với AI Matching'}
                     </h1>
                 </div>
-                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-[#00bfa5]/10 rounded-full blur-[120px] pointer-events-none"></div>
+                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-200 h-200 bg-primary-container/10 rounded-full blur-[120px] pointer-events-none"></div>
             </section>
 
             <section className="py-32 bg-white">
-                <div className="max-w-[1440px] mx-auto px-10">
+                <div className="max-w-360 mx-auto px-10">
                     <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-20 gap-6">
                         <div>
                             <h2 className="text-4xl md:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight">{t('topEmployers.title')}</h2>
                             <p className="text-slate-500 mt-6 text-xl lg:text-2xl font-medium">{t('topEmployers.subtitle')}</p>
                         </div>
-                        <Link to="/companies" className="text-[#00bfa5] font-black text-xl flex items-center hover:translate-x-2 transition-transform">
+                        <Link to="/companies" className="text-primary-container font-black text-xl flex items-center hover:translate-x-2 transition-transform">
                             {t('topEmployers.viewAll')} <span className="material-symbols-outlined text-3xl ml-2">arrow_forward</span>
                         </Link>
                     </div>
@@ -222,8 +213,8 @@ const LandingPage = () => {
                                 <div className="card-logo">
                                     <img src={company.logo || 'https://via.placeholder.com/150'} alt="Logo" />
                                 </div>
-                                <div className="pt-16 px-6 pb-6 text-center flex-grow flex flex-col">
-                                    <h3 className="text-lg font-bold text-[#121212] mb-4 group-hover:text-[#00bfa5] transition-colors">{company.company_name}</h3>
+                                <div className="pt-16 px-6 pb-6 text-center grow flex flex-col">
+                                    <h3 className="text-lg font-bold text-[#121212] mb-4 group-hover:text-primary-container transition-colors">{company.company_name}</h3>
                                     <div className="flex flex-wrap justify-center gap-2 mb-auto">
                                         {(company.industries || ['Tech']).slice(0, 3).map((tag, idx) => (
                                             <span key={idx} className="bg-[#f4f4f4] text-[#555555] text-[11px] font-medium px-3 py-1 rounded-full">{tag}</span>
@@ -243,13 +234,13 @@ const LandingPage = () => {
             </section>
 
             <section className="py-32 bg-slate-50">
-                <div className="max-w-[1440px] mx-auto px-10">
+                <div className="max-w-360 mx-auto px-10">
                     <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-20 gap-6">
                         <div>
                             <h2 className="text-4xl md:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight">{t('topFreelancers.title')}</h2>
                             <p className="text-slate-500 mt-6 text-xl lg:text-2xl font-medium">{t('topFreelancers.subtitle')}</p>
                         </div>
-                        <Link to="/login" className="text-[#00bfa5] font-black text-xl flex items-center hover:translate-x-2 transition-transform">
+                        <Link to="/login" className="text-primary-container font-black text-xl flex items-center hover:translate-x-2 transition-transform">
                             {t('topFreelancers.viewAll')} <span className="material-symbols-outlined text-3xl ml-2">arrow_forward</span>
                         </Link>
                     </div>
@@ -260,9 +251,9 @@ const LandingPage = () => {
                                 <div className="card-logo rounded-full overflow-hidden p-0 border-4 border-white shadow-xl">
                                     <img src={fl.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(fl.full_name)}&background=random`} alt="Avatar" className="w-full h-full object-cover" />
                                 </div>
-                                <div className="pt-16 px-6 pb-6 text-center flex-grow flex flex-col">
-                                    <h3 className="text-lg font-bold text-[#121212] mb-1 group-hover:text-[#00bfa5] transition-colors">{fl.full_name}</h3>
-                                    <p className="text-sm font-semibold text-[#00bfa5] mb-4">{fl.professional_title || fl.title || t('common.itProfessional')}</p>
+                                <div className="pt-16 px-6 pb-6 text-center grow flex flex-col">
+                                    <h3 className="text-lg font-bold text-[#121212] mb-1 group-hover:text-primary-container transition-colors">{fl.full_name}</h3>
+                                    <p className="text-sm font-semibold text-primary-container mb-4">{fl.professional_title || fl.title || t('common.itProfessional')}</p>
                                     <div className="flex flex-wrap justify-center gap-2 mb-auto">
                                         {(fl.skill_list || ['Developer']).slice(0, 3).map((skill, idx) => (
                                             <span key={idx} className="bg-emerald-50 text-emerald-700 text-[11px] font-bold px-3 py-1 rounded-full border border-emerald-100">{skill}</span>
@@ -283,16 +274,16 @@ const LandingPage = () => {
             </section>
 
             <section className="py-32 bg-slate-50 border-y border-slate-200">
-                <div className="max-w-[1440px] mx-auto px-10">
+                <div className="max-w-360 mx-auto px-10">
                     <h2 className="text-4xl font-black text-slate-900 mb-16 text-center tracking-tight">{t('skills.title')}</h2>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
                         {skillsToTrack.map((skill) => (
-                            <Link key={skill} to={`/find-jobs?keyword=${skill}`} className="bg-white p-8 rounded-3xl border border-slate-200 hover:border-[#00bfa5] hover:shadow-xl transition-all group flex flex-col justify-between">
+                            <Link key={skill} to={`/find-jobs?keyword=${skill}`} className="bg-white p-8 rounded-3xl border border-slate-200 hover:border-primary-container hover:shadow-xl transition-all group flex flex-col justify-between">
                                 <div className="flex justify-between items-start mb-6">
                                     <span className="text-3xl font-black text-slate-900">{skill}</span>
                                     {['Java', 'ReactJS'].includes(skill) && <span className="bg-red-500 text-white text-xs px-3 py-1 rounded-full font-black tracking-widest">{t('skills.hot')}</span>}
                                 </div>
-                                <div className="text-xl text-slate-400 font-semibold group-hover:text-[#00bfa5] transition-colors flex items-center gap-2">
+                                <div className="text-xl text-slate-400 font-semibold group-hover:text-primary-container transition-colors flex items-center gap-2">
                                     {t('topEmployers.viewAll')} <span className="material-symbols-outlined">trending_up</span>
                                 </div>
                             </Link>
@@ -302,7 +293,7 @@ const LandingPage = () => {
             </section>
 
             <footer className="bg-slate-950 text-slate-400 py-24 px-10">
-                <div className="max-w-[1440px] mx-auto grid grid-cols-1 md:grid-cols-4 gap-20">
+                <div className="max-w-360 mx-auto grid grid-cols-1 md:grid-cols-4 gap-20">
                     <div className="space-y-8">
                         <div className="text-3xl font-black text-white tracking-tighter">FreelanceAI</div>
                         <p className="text-lg leading-relaxed max-w-sm">{t('footer.desc')}</p>
@@ -310,33 +301,33 @@ const LandingPage = () => {
                     <div>
                         <h4 className="font-black text-white mb-8 uppercase text-sm tracking-[0.2em]">{t('footer.platform')}</h4>
                         <ul className="space-y-4 text-lg">
-                            <li><Link className="hover:text-[#00bfa5] transition-colors" to="/about">{t('nav.about')}</Link></li>
-                             <li><Link className="hover:text-[#00bfa5] transition-colors" to="/careers">{t('footer.careers')}</Link></li>
-                             <li><Link className="hover:text-[#00bfa5] transition-colors" to="/press">{t('footer.press')}</Link></li>
+                            <li><Link className="hover:text-primary-container transition-colors" to="/about">{t('nav.about')}</Link></li>
+                             <li><Link className="hover:text-primary-container transition-colors" to="/careers">{t('footer.careers')}</Link></li>
+                             <li><Link className="hover:text-primary-container transition-colors" to="/press">{t('footer.press')}</Link></li>
                         </ul>
                     </div>
                     <div>
                         <h4 className="font-black text-white mb-8 uppercase text-sm tracking-[0.2em]">{t('footer.legal')}</h4>
                         <ul className="space-y-4 text-lg">
-                             <li><Link className="hover:text-[#00bfa5] transition-colors" to="/privacy">{t('footer.privacy')}</Link></li>
-                             <li><Link className="hover:text-[#00bfa5] transition-colors" to="/terms">{t('footer.terms')}</Link></li>
-                             <li><Link className="hover:text-[#00bfa5] transition-colors" to="/cookies">{t('footer.cookies')}</Link></li>
+                             <li><Link className="hover:text-primary-container transition-colors" to="/privacy">{t('footer.privacy')}</Link></li>
+                             <li><Link className="hover:text-primary-container transition-colors" to="/terms">{t('footer.terms')}</Link></li>
+                             <li><Link className="hover:text-primary-container transition-colors" to="/cookies">{t('footer.cookies')}</Link></li>
                         </ul>
                     </div>
                     <div>
                         <h4 className="font-black text-white mb-8 uppercase text-sm tracking-[0.2em]">{t('footer.contact')}</h4>
                         <p className="text-lg mb-6">support@freelanceai.com</p>
                         <div className="flex space-x-6 mt-6">
-                            <div className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center hover:bg-[#00bfa5] hover:text-white transition-all transform hover:scale-110 cursor-pointer">
+                            <div className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center hover:bg-primary-container hover:text-white transition-all transform hover:scale-110 cursor-pointer">
                                 <span className="material-symbols-outlined text-xl">alternate_email</span>
                             </div>
-                            <div className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center hover:bg-[#00bfa5] hover:text-white transition-all transform hover:scale-110 cursor-pointer">
+                            <div className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center hover:bg-primary-container hover:text-white transition-all transform hover:scale-110 cursor-pointer">
                                 <span className="material-symbols-outlined text-xl">language</span>
                             </div>
                         </div>
                     </div>
                 </div>
-                <div className="max-w-[1440px] mx-auto mt-20 pt-12 border-t border-slate-900 text-center text-sm font-medium tracking-widest text-slate-500 uppercase">
+                <div className="max-w-360 mx-auto mt-20 pt-12 border-t border-slate-900 text-center text-sm font-medium tracking-widest text-slate-500 uppercase">
                     {t('footer.rights')}
                 </div>
             </footer>

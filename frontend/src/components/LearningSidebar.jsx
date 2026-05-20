@@ -91,7 +91,7 @@ function LearningSidebar({
                         <span className="material-symbols-outlined text-teal-600 text-sm">radar</span>
                         {t('learning.aiAnalysis')}
                     </h3>
-                    <div className="h-[200px] w-full">
+                    <div className="h-50 w-full">
                         <ResponsiveContainer width="100%" height={200} minWidth={0}>
                             <RadarChart cx="50%" cy="50%" outerRadius="70%" data={radarData}>
                                 <PolarGrid stroke="#e2e8f0" />
@@ -105,7 +105,7 @@ function LearningSidebar({
             )}
 
             {/* PROJECT GENERATOR */}
-            <div className="bg-gradient-to-br from-indigo-900 to-indigo-800 rounded-3xl p-6 text-white shadow-xl shadow-indigo-900/10 relative overflow-hidden">
+            <div className="bg-linear-to-br from-indigo-900 to-indigo-800 rounded-3xl p-6 text-white shadow-xl shadow-indigo-900/10 relative overflow-hidden">
                 <div className="relative z-10">
                     <div className="flex items-center gap-2 mb-2">
                         <span className="material-symbols-outlined text-indigo-300">engineering</span>

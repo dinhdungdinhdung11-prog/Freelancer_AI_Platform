@@ -4,6 +4,30 @@ import api from '../api';
 import ClientSidebar from '../components/ClientSidebar';
 import { useTranslation } from 'react-i18next';
 
+const fetchMyJobsData = async (userId) => {
+    const [companyRes, jobsRes, skillsRes] = await Promise.all([
+        api.get('companies/'),
+        api.get('jobs/'),
+        api.get('skills/')
+    ]);
+
+    const allCompanies = companyRes.data.results || companyRes.data;
+    const currentCompany = allCompanies.find(c => String(c.user) === String(userId));
+    const allJobs = jobsRes.data.results || jobsRes.data;
+    const clientJobs = currentCompany
+        ? allJobs.filter(job => {
+            const jobClientId = typeof job.client === 'object' ? job.client?.id : job.client;
+            return String(jobClientId) === String(currentCompany.id);
+        })
+        : [];
+
+    return {
+        skills: skillsRes.data.results || skillsRes.data,
+        company: currentCompany || null,
+        jobs: clientJobs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+    };
+};
+
 function MyJobs() {
     const { t } = useTranslation();
     const navigate = useNavigate();
@@ -12,7 +36,7 @@ function MyJobs() {
     const [company, setCompany] = useState(null);
     const [myJobs, setMyJobs] = useState([]);
     const [availableSkills, setAvailableSkills] = useState([]); // THÊM STATE LƯU DANH SÁCH SKILL
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(() => !!userId);
 
     // STATE CHO CHẾ ĐỘ CHỈNH SỬA
     const [editingJobId, setEditingJobId] = useState(null);
@@ -27,42 +51,31 @@ function MyJobs() {
         }
     };
 
-    // LẤY DỮ LIỆU TỪ DJANGO (Thêm fetch Skills)
-    const fetchData = async () => {
-        try {
-            // Gọi thêm api.get('skills/')
-            const [companyRes, jobsRes, skillsRes] = await Promise.all([
-                api.get('companies/'),
-                api.get('jobs/'),
-                api.get('skills/') // Đảm bảo bạn có endpoint này ở backend
-            ]);
-
-            // 1. Lưu danh sách Skill
-            setAvailableSkills(skillsRes.data.results || skillsRes.data);
-
-            // 2. Tìm Company và Jobs
-            const allCompanies = companyRes.data.results || companyRes.data;
-            const currentCompany = allCompanies.find(c => String(c.user) === String(userId));
-
-            if (currentCompany) {
-                setCompany(currentCompany);
-                const allJobs = jobsRes.data.results || jobsRes.data;
-                const clientJobs = allJobs.filter(job => {
-                    const jobClientId = typeof job.client === 'object' ? job.client?.id : job.client;
-                    return String(jobClientId) === String(currentCompany.id);
-                });
-                const sortedJobs = clientJobs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-                setMyJobs(sortedJobs);
-            }
-        } catch (error) {
-            console.error("Lỗi khi tải dữ liệu:", error);
-        } finally {
-            setLoading(false);
-        }
-    };
-
     useEffect(() => {
-        if (userId) fetchData();
+        if (!userId) return;
+
+        let isActive = true;
+
+        fetchMyJobsData(userId)
+            .then(({ skills, company: currentCompany, jobs }) => {
+                if (!isActive) return;
+
+                setAvailableSkills(skills);
+                setCompany(currentCompany);
+                setMyJobs(jobs);
+            })
+            .catch((error) => {
+                console.error("Lỗi khi tải dữ liệu:", error);
+            })
+            .finally(() => {
+                if (isActive) {
+                    setLoading(false);
+                }
+            });
+
+        return () => {
+            isActive = false;
+        };
     }, [userId]);
 
     // --- CÁC HÀM XỬ LÝ CHỈNH SỬA ---
@@ -301,7 +314,7 @@ function MyJobs() {
                                     {/* CỘT PHẢI */}
                                     <aside className="lg:col-span-4 space-y-4">
                                         {!isEditing && (
-                                            <div className="bg-gradient-to-br from-primary to-teal-700 p-6 rounded-2xl text-black shadow-lg shadow-teal-900/20 text-center">
+                                            <div className="bg-linear-to-br from-primary to-teal-700 p-6 rounded-2xl text-black shadow-lg shadow-teal-900/20 text-center">
                                                 <h3 className="text-sm font-bold opacity-80 uppercase tracking-widest mb-4">{t('myJobs.applicants')}</h3>
                                                 <div className="text-5xl font-black mb-6">{job.application_count || 0}</div>
                                                 <button

@@ -2,7 +2,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import i18n from '../i18n';
 
-function FreelancerSidebar({ profile, username, handleLogout }) {
+function FreelancerSidebar({ handleLogout }) {
     const { t } = useTranslation();
     const location = useLocation();
 
@@ -18,7 +18,7 @@ function FreelancerSidebar({ profile, username, handleLogout }) {
     ];
 
     return (
-        <aside className="h-screen w-64 fixed left-0 top-0 overflow-y-auto bg-slate-50 flex flex-col pt-20 pb-6 z-40 hidden md:flex border-r border-slate-200/50 font-['Inter']">
+        <aside className="h-screen w-64 fixed left-0 top-0 overflow-y-auto bg-slate-50 flex flex-col pt-20 pb-6 z-40 md:flex border-r border-slate-200/50 font-['Inter']">
             <div className="px-6 mb-8">
                 <div className="flex items-center gap-3">
                     <div className="w-10 h-10 bg-primary-container rounded-xl flex items-center justify-center">

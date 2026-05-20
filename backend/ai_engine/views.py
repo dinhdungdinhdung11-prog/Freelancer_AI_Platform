@@ -209,7 +209,7 @@ class ReviewInterviewAnswerView(APIView):
             except Exception as e:
                 print("Failed to save practice history:", e)
                 
-            return Response(result["review"], status=status.HTTP_200_OK)
+            return Response({"review": result["review"]}, status=status.HTTP_200_OK)
         else:
             return Response({"error": result["message"]}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 

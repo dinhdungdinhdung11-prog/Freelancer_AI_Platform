@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import api from '../api';
 import ClientSidebar from '../components/ClientSidebar';
@@ -13,9 +13,9 @@ const JobApplicants = () => {
 
     useEffect(() => {
         fetchJobAndApplicants();
-    }, [jobId]);
+    }, [jobId, fetchJobAndApplicants]);
 
-    const fetchJobAndApplicants = async () => {
+    const fetchJobAndApplicants = useCallback(async () => {
         try {
             const userId = sessionStorage.getItem('user_id');
             const [jobRes, appsRes, companyRes] = await Promise.all([
@@ -41,7 +41,7 @@ const JobApplicants = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [jobId]);
 
     const handleLogout = () => {
         if (window.confirm("Bạn có chắc muốn đăng xuất?")) {
@@ -100,7 +100,7 @@ const JobApplicants = () => {
 
             <ClientSidebar companyName={company?.company_name} handleLogout={handleLogout} />
 
-            <main className="md:ml-64 pt-24 pb-20 px-4 md:px-10 max-w-[1400px] mx-auto">
+            <main className="md:ml-64 pt-24 pb-20 px-4 md:px-10 max-w-350 mx-auto">
                 <div className="mb-10 flex flex-col md:flex-row justify-between items-start md:items-end gap-6 border-b border-slate-200 pb-8">
                     <div>
                         <div className="flex items-center gap-2 text-xs font-black text-teal-600 uppercase tracking-widest mb-2">
@@ -145,7 +145,7 @@ const JobApplicants = () => {
                                         <span className="material-symbols-outlined text-[14px]">location_on</span>
                                         {app.freelancer_info?.location || 'Remote'}
                                     </div>
-                                    <p className="text-slate-500 text-sm line-clamp-2 leading-relaxed min-h-[40px]">
+                                    <p className="text-slate-500 text-sm line-clamp-2 leading-relaxed min-h-10">
                                         {app.freelancer_info?.bio || 'Hồ sơ chưa có mô tả chi tiết.'}
                                     </p>
                                     <div className="flex flex-wrap justify-center gap-2 pt-2">

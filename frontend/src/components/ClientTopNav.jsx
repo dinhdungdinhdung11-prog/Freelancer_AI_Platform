@@ -32,7 +32,7 @@ function ClientTopNav({ company, username, notifications = [] }) {
     const companyLogo = company?.logo || `https://ui-avatars.com/api/?name=${companyDisplayName}&background=006B5C&color=fff`;
 
     return (
-        <nav className="fixed top-0 left-0 right-0 z-[100] bg-white/80 backdrop-blur-md border-b border-slate-200/50 shadow-xl shadow-teal-950/5 flex justify-between items-center px-6 py-3 font-['Inter'] antialiased">
+        <nav className="fixed top-0 left-0 right-0 z-100 bg-white/80 backdrop-blur-md border-b border-slate-200/50 shadow-xl shadow-teal-950/5 flex justify-between items-center px-6 py-3 font-['Inter'] antialiased">
             {/* Left: Branding */}
             <div className="flex items-center gap-4">
                 <span 
@@ -65,11 +65,11 @@ function ClientTopNav({ company, username, notifications = [] }) {
                 </button>
 
                 {/* Divider */}
-                <div className="h-8 w-[1px] bg-slate-200 mx-2"></div>
+                <div className="h-8 w-px bg-slate-200 mx-2"></div>
 
                 {/* User Dropdown Profile */}
                 <div className="relative flex items-center gap-4 cursor-pointer group" ref={menuRef} onClick={() => setIsMenuOpen(!isMenuOpen)}>
-                    <div className="flex flex-col items-end hidden sm:flex">
+                    <div className="flex flex-col items-end sm:flex">
                         <span className="text-sm font-bold tracking-tight text-slate-900 leading-none group-hover:text-teal-700 transition-colors">
                             {companyDisplayName}
                         </span>
@@ -86,7 +86,7 @@ function ClientTopNav({ company, username, notifications = [] }) {
 
                     {/* Dropdown Menu */}
                     {isMenuOpen && (
-                        <div className="absolute right-0 top-full mt-2 w-56 bg-white rounded-2xl border border-slate-100 shadow-2xl py-2 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 z-[110]">
+                        <div className="absolute right-0 top-full mt-2 w-56 bg-white rounded-2xl border border-slate-100 shadow-2xl py-2 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 z-110">
                             <div className="px-4 py-3 border-b border-slate-50 mb-1">
                                 <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">{t('common.account') || 'Tài khoản'}</p>
                                 <p className="text-sm font-bold text-slate-800 truncate">{companyDisplayName}</p>
@@ -107,7 +107,7 @@ function ClientTopNav({ company, username, notifications = [] }) {
                                 <span className="text-sm font-bold">{t('clientDashboard.postNewJob') || 'Đăng tin mới'}</span>
                             </button>
                             
-                            <div className="h-[1px] bg-slate-50 my-1"></div>
+                            <div className="h-px bg-slate-50 my-1"></div>
                             
                             <button 
                                 onClick={handleLogout}

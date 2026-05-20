@@ -94,11 +94,11 @@ const Settings = () => {
                     <FreelancerTopNav profile={profile} username={sessionStorage.getItem('username')} notifications={[]} />
                 )}
                 
-                <main className="flex-grow flex items-center justify-center p-6 bg-slate-50">
-                    <div className="w-full max-w-[420px]">
+                <main className="grow flex items-center justify-center p-6 bg-slate-50">
+                    <div className="w-full max-w-105">
                         {/* Success/Error Toast */}
                         {message.text && (
-                            <div className="fixed top-24 left-1/2 -translate-x-1/2 z-[100] w-full max-w-md px-4">
+                            <div className="fixed top-24 left-1/2 -translate-x-1/2 z-100 w-full max-w-md px-4">
                                 <div className={`${message.type === 'success' ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : 'bg-rose-50 text-rose-700 border-rose-100'} px-6 py-4 rounded-2xl flex items-center justify-between shadow-xl border animate-in slide-in-from-top-10 duration-300`}>
                                     <div className="flex items-center gap-3">
                                         <span className="material-symbols-outlined text-xl">

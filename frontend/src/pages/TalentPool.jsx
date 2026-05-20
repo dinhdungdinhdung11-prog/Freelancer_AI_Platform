@@ -5,17 +5,32 @@ import api from '../api';
 import ClientSidebar from '../components/ClientSidebar';
 import ClientTopNav from '../components/ClientTopNav';
 
+const fetchTalentPoolData = async (userId) => {
+    const compRes = await api.get('companies/');
+    const allCompanies = compRes.data.results || compRes.data;
+    const company = allCompanies.find(c => String(c.user) === String(userId));
+
+    const jobsRes = await api.get('jobs/');
+    const allJobs = jobsRes.data.results || jobsRes.data;
+    const jobs = allJobs.filter(j => j.client === company?.id);
+
+    const freeRes = await api.get('freelancers/');
+    const freelancers = freeRes.data.results || freeRes.data;
+
+    return { company, jobs, freelancers };
+};
+
 const TalentPool = () => {
     const { t } = useTranslation();
     const navigate = useNavigate();
+    const userId = sessionStorage.getItem('user_id');
     const [freelancers, setFreelancers] = useState([]);
     const [myJobs, setMyJobs] = useState([]);
     const [selectedJobId, setSelectedJobId] = useState('');
     const [matchScores, setMatchScores] = useState({});
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(() => !!userId);
     const [loadingMatches, setLoadingMatches] = useState(false);
     const [company, setCompany] = useState(null);
-    const userId = sessionStorage.getItem('user_id');
 
     // Filter states
     const [searchQuery, setSearchQuery] = useState('');
@@ -28,8 +43,31 @@ const TalentPool = () => {
     const [activeTab, setActiveTab] = useState('all'); // 'all', 'shortlist'
 
     useEffect(() => {
-        fetchData();
-    }, []);
+        if (!userId) return;
+
+        let isActive = true;
+
+        fetchTalentPoolData(userId)
+            .then(({ company: nextCompany, jobs, freelancers: nextFreelancers }) => {
+                if (!isActive) return;
+
+                setCompany(nextCompany);
+                setMyJobs(jobs);
+                setFreelancers(nextFreelancers);
+            })
+            .catch((error) => {
+                console.error("Error fetching talent pool:", error);
+            })
+            .finally(() => {
+                if (isActive) {
+                    setLoading(false);
+                }
+            });
+
+        return () => {
+            isActive = false;
+        };
+    }, [userId]);
 
     useEffect(() => {
         localStorage.setItem('client_shortlist', JSON.stringify(shortlist));
@@ -41,31 +79,9 @@ const TalentPool = () => {
             setSortBy('match_score');
         } else {
             setMatchScores({});
-            if (sortBy === 'match_score') setSortBy('ai_score');
+            setSortBy(prev => prev === 'match_score' ? 'ai_score' : prev);
         }
     }, [selectedJobId]);
-
-    const fetchData = async () => {
-        try {
-            setLoading(true);
-            const compRes = await api.get('companies/');
-            const allCompanies = compRes.data.results || compRes.data;
-            const myCompany = allCompanies.find(c => String(c.user) === String(userId));
-            setCompany(myCompany);
-
-            const jobsRes = await api.get('jobs/');
-            const allJobs = jobsRes.data.results || jobsRes.data;
-            const clientJobs = allJobs.filter(j => j.client === myCompany?.id);
-            setMyJobs(clientJobs);
-
-            const freeRes = await api.get('freelancers/');
-            setFreelancers(freeRes.data.results || freeRes.data);
-        } catch (error) {
-            console.error("Error fetching talent pool:", error);
-        } finally {
-            setLoading(false);
-        }
-    };
 
     const fetchMatchScores = async (jobId) => {
         try {
@@ -209,7 +225,7 @@ const TalentPool = () => {
                         </div>
                     </div>
 
-                    <div className="bg-white p-8 rounded-[3rem] shadow-2xl shadow-slate-200/50 border border-slate-100 mb-12">
+                    <div className="bg-white p-8 rounded-xl shadow-2xl shadow-slate-200/50 border border-slate-100 mb-12">
                         <div className="flex flex-col xl:flex-row items-center gap-8">
                             <div className="flex-1 w-full relative group">
                                 <span className="absolute left-6 top-1/2 -translate-y-1/2 material-symbols-outlined text-slate-400 group-focus-within:text-teal-600 transition-colors text-2xl">search</span>
@@ -299,7 +315,7 @@ const TalentPool = () => {
                                 const colors = getScoreColor(score);
                                 
                                 return (
-                                    <div key={talent.id} className="group bg-white rounded-[3rem] border border-slate-100 p-8 hover:shadow-[0_40px_80px_-20px_rgba(0,0,0,0.12)] transition-all duration-700 hover:-translate-y-3 relative overflow-hidden flex flex-col">
+                                    <div key={talent.id} className="group bg-white rounded-xl border border-slate-100 p-8 hover:shadow-[0_40px_80px_-20px_rgba(0,0,0,0.12)] transition-all duration-700 hover:-translate-y-3 relative overflow-hidden flex flex-col">
                                         <div className="flex justify-between items-start mb-8 relative z-10">
                                             <div className={`px-5 py-2 rounded-2xl flex items-center gap-2 shadow-sm border transition-colors duration-500 ${colors.bg} ${colors.text} ${colors.border}`}>
                                                 <span className="material-symbols-outlined text-sm font-bold">{colors.icon}</span>
@@ -349,7 +365,7 @@ const TalentPool = () => {
                                             "{talent.bio || 'Chuyên gia giàu kinh nghiệm trong việc xây dựng các giải pháp phần mềm hiện đại và tối ưu.'}"
                                         </p>
                                         
-                                        <div className="flex flex-wrap gap-2 mb-8 flex-grow">
+                                        <div className="flex flex-wrap gap-2 mb-8 grow">
                                             {(talent.skill_list || ['React', 'Node.js', 'Python']).slice(0, 5).map((skill, i) => (
                                                 <span key={i} className="text-[10px] font-black px-4 py-2 bg-slate-50 text-slate-500 rounded-xl border border-slate-100 group-hover:bg-teal-50 group-hover:text-teal-700 group-hover:border-teal-100 transition-all duration-300">
                                                     {skill}

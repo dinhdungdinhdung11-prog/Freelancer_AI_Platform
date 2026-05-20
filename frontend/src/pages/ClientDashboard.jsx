@@ -7,10 +7,9 @@ import ReviewModal from '../components/ReviewModal';
 import api from '../api';
 
 function ClientDashboard() {
-    const { t, i18n } = useTranslation();
+    const { t } = useTranslation();
     const [company, setCompany] = useState(null);
     const [jobs, setJobs] = useState([]);
-    const [freelancers, setFreelancers] = useState([]);
     const [applications, setApplications] = useState([]); 
     const [loading, setLoading] = useState(true);
 
@@ -36,10 +35,9 @@ function ClientDashboard() {
     useEffect(() => {
         const fetchClientData = async () => {
             try {
-                const [companyRes, jobsRes, freelancersRes, appsRes] = await Promise.all([
+                const [companyRes, jobsRes, appsRes] = await Promise.all([
                     api.get('companies/'),
                     api.get('jobs/'),
-                    api.get('freelancers/'),
                     api.get('applications/')
                 ]);
 
@@ -59,7 +57,6 @@ function ClientDashboard() {
                     setJobs([]);
                 }
 
-                setFreelancers(freelancersRes.data.results || freelancersRes.data);
                 setApplications(appsRes.data.results || appsRes.data);
             } catch (error) {
                 console.error("Lỗi tải dữ liệu Client:", error);
@@ -142,7 +139,7 @@ function ClientDashboard() {
                                                      <span className="bg-surface-container-high text-on-surface-variant px-3 py-1 rounded-full text-xs font-medium">{job.category || 'IT'}</span>
                                                  </div>
                                              </div>
-                                              <div className="bg-primary/5 p-3 rounded-xl text-center min-w-[80px]">
+                                              <div className="bg-primary/5 p-3 rounded-xl text-center min-w-20">
                                                  <p className="text-[10px] font-bold text-primary uppercase">{t('clientDashboard.avgMatch') || "Match TB"}</p>
                                                  <p className="text-xl font-black text-primary">85%</p>
                                              </div>
@@ -228,7 +225,7 @@ function ClientDashboard() {
                 </div>
             </main>
 
-            <button onClick={() => navigate('/post-job')} className="md:hidden fixed bottom-6 right-6 w-14 h-14 bg-gradient-to-br from-primary to-primary-container text-white rounded-full shadow-lg flex items-center justify-center active:scale-90 transition-transform z-50">
+            <button onClick={() => navigate('/post-job')} className="md:hidden fixed bottom-6 right-6 w-14 h-14 bg-linear-to-br from-primary to-primary-container text-white rounded-full shadow-lg flex items-center justify-center active:scale-90 transition-transform z-50">
                 <span className="material-symbols-outlined">add</span>
             </button>
             <ReviewModal

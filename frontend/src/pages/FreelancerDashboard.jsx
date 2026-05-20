@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import ReviewModal from '../components/ReviewModal';
@@ -9,7 +9,7 @@ import api from '../api';
 function FreelancerDashboard() {
 
     // Hooks phải được khai báo ở đầu component
-    const { t, i18n } = useTranslation();
+    const { t } = useTranslation();
     const navigate = useNavigate();
 
     // Hàm Đăng xuất
@@ -29,7 +29,6 @@ function FreelancerDashboard() {
     const [notifications, setNotifications] = useState([]);
     const [companies, setCompanies] = useState([]); // THÊM STATE
     const [wallet, setWallet] = useState(null); // THÊM STATE WALLET
-    const [loading, setLoading] = useState(true);
 
     const [reviewModal, setReviewModal] = useState({
         isOpen: false,
@@ -39,9 +38,33 @@ function FreelancerDashboard() {
     });
 
     const username = sessionStorage.getItem('username') || 'Freelancer';
-    const userId = sessionStorage.getItem('user_id');
+    const currentUserId = sessionStorage.getItem('user_id');
 
-    const fetchDashboardData = async () => {
+    const applyDashboardData = useCallback((dashboardData) => {
+        const {
+            myProfile,
+            activeJobs,
+            nextApplications,
+            nextNotifications,
+            nextCompanies,
+            nextWallet
+        } = dashboardData;
+
+        if (myProfile) {
+            setProfile(myProfile);
+        }
+
+        setJobs(activeJobs);
+        setApplications(nextApplications);
+        setNotifications(nextNotifications);
+        setCompanies(nextCompanies);
+
+        if (nextWallet) {
+            setWallet(nextWallet);
+        }
+    }, []);
+
+    const fetchDashboardData = useCallback(async () => {
         try {
             const [profileRes, jobsRes, appsRes, notifRes, companiesRes, walletRes] = await Promise.all([
                 api.get('freelancers/'),
@@ -53,32 +76,38 @@ function FreelancerDashboard() {
             ]);
 
             const allProfiles = profileRes.data.results || profileRes.data;
-            const myProfile = allProfiles.find(p => String(p.user) === String(userId));
+            const myProfile = allProfiles.find(p => String(p.user) === String(currentUserId));
 
-            if (myProfile) {
-                setProfile(myProfile);
-            }
-
-            setJobs((jobsRes.data.results || jobsRes.data).filter(job => job.is_active));
-            setApplications(appsRes.data.results || appsRes.data || []);
-            setNotifications(notifRes.data.results || notifRes.data || []);
-            setCompanies(companiesRes.data.results || companiesRes.data || []);
-
-            if (walletRes && walletRes.data) {
-                setWallet(walletRes.data);
-            }
+            return {
+                myProfile,
+                activeJobs: (jobsRes.data.results || jobsRes.data).filter(job => job.is_active),
+                nextApplications: appsRes.data.results || appsRes.data || [],
+                nextNotifications: notifRes.data.results || notifRes.data || [],
+                nextCompanies: companiesRes.data.results || companiesRes.data || [],
+                nextWallet: walletRes?.data
+            };
         } catch (error) {
             console.error("❌ Lỗi khi tải dữ liệu Dashboard:", error);
-        } finally {
-            setLoading(false);
+            return null;
         }
-    };
+    }, [currentUserId]);
 
     // 2. GỌI API LẤY DỮ LIỆU THẬT
     useEffect(() => {
-        if (userId) fetchDashboardData();
-        else setLoading(false);
-    }, [userId]);
+        if (!currentUserId) return;
+
+        let isActive = true;
+
+        fetchDashboardData().then((dashboardData) => {
+            if (isActive && dashboardData) {
+                applyDashboardData(dashboardData);
+            }
+        });
+
+        return () => {
+            isActive = false;
+        };
+    }, [currentUserId, fetchDashboardData, applyDashboardData]);
 
     // 3. XỬ LÝ CÁC BIẾN ĐỂ HIỂN THỊ
     // Dynamic computations for UI
@@ -94,10 +123,6 @@ function FreelancerDashboard() {
 
     const skillsImproved = (profile?.work_experiences?.length || 0) + (profile?.educations?.length || 0) + (profile?.skill_list?.length || 0);
 
-    const getLevelValue = (levelStr) => {
-        const levels = { 'intern': 1, 'fresher': 2, 'junior': 3, 'senior': 4, 'leader': 5, 'manager': 6 };
-        return levels[levelStr?.toLowerCase()] || 2;
-    };
 
     const handleApply = async (jobId) => {
         try {
@@ -108,7 +133,10 @@ function FreelancerDashboard() {
             }
             const res = await api.post(`jobs/${jobId}/calculate_match/`, { freelancer_id: profileId });
             alert(res.data.message || "Ứng tuyển thành công!");
-            fetchDashboardData(); // Tải lại dữ liệu để cập nhật danh sách và stats
+            const dashboardData = await fetchDashboardData();
+            if (dashboardData) {
+                applyDashboardData(dashboardData);
+            }
         } catch (error) {
             console.error("Error applying:", error);
             alert(error.response?.data?.error || "Có lỗi khi ứng tuyển.");
@@ -133,7 +161,7 @@ function FreelancerDashboard() {
 
             {/* Main Content Canvas */}
             <main className="md:ml-64 pt-24 px-8 pb-12">
-                <div className="max-w-[1600px] mx-auto">
+                <div className="max-w-400 mx-auto">
                     {/* Header Section */}
                     <header className="mb-12">
                         <p className="label-sm text-primary font-bold tracking-widest uppercase mb-2">{t('common.welcomeBack')}</p>
@@ -185,7 +213,7 @@ function FreelancerDashboard() {
                                 </div>
 
                                 {/* Wallet Card */}
-                                <div className="bg-gradient-to-br from-teal-600 to-emerald-600 p-6 rounded-2xl shadow-lg cursor-pointer hover:scale-[1.02] transition-transform" onClick={() => navigate('/wallet')}>
+                                <div className="bg-linear-to-br from-teal-600 to-emerald-600 p-6 rounded-2xl shadow-lg cursor-pointer hover:scale-[1.02] transition-transform" onClick={() => navigate('/wallet')}>
                                     <div className="flex justify-between items-start mb-4">
                                         <p className="text-[10px] font-black text-black/70 uppercase tracking-widest">{t('dashboard.myWallet')}</p>
                                         <span className="material-symbols-outlined text-black text-sm">account_balance_wallet</span>
@@ -208,7 +236,7 @@ function FreelancerDashboard() {
                                 </div>
 
                                 {/* Pseudo-Radar Chart Visualization */}
-                                <div className="flex-1 flex items-center justify-center relative min-h-[300px]">
+                                <div className="flex-1 flex items-center justify-center relative min-h-75">
                                     <div className="absolute inset-0 flex items-center justify-center">
                                         <div className="w-64 h-64 border-2 border-primary/20 rounded-full"></div>
                                         <div className="absolute w-48 h-48 border-2 border-primary/30 rounded-full"></div>
@@ -240,7 +268,7 @@ function FreelancerDashboard() {
                                                 <span className="text-primary">65%</span>
                                             </div>
                                             <div className="h-1.5 w-full bg-surface-container-highest rounded-full overflow-hidden">
-                                                <div className="h-full bg-gradient-to-r from-primary to-primary-container w-[65%]"></div>
+                                                <div className="h-full bg-linear-to-r from-primary to-primary-container w-[65%]"></div>
                                             </div>
                                         </div>
                                         <div>
@@ -249,7 +277,7 @@ function FreelancerDashboard() {
                                                 <span className="text-primary">78%</span>
                                             </div>
                                             <div className="h-1.5 w-full bg-surface-container-highest rounded-full overflow-hidden">
-                                                <div className="h-full bg-gradient-to-r from-primary to-primary-container w-[78%]"></div>
+                                                <div className="h-full bg-linear-to-r from-primary to-primary-container w-[78%]"></div>
                                             </div>
                                         </div>
                                     </div>
@@ -299,7 +327,7 @@ function FreelancerDashboard() {
                                             <div className="flex items-center gap-3">
                                                 <button
                                                     onClick={() => handleApply(job.id)}
-                                                    className="flex-1 py-3 bg-gradient-to-r from-primary to-primary-container text-white font-bold text-sm rounded-full active:scale-95 transition-transform"
+                                                    className="flex-1 py-3 bg-linear-to-r from-primary to-primary-container text-white font-bold text-sm rounded-full active:scale-95 transition-transform"
                                                 >
                                                     Apply Now
                                                 </button>

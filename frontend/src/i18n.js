@@ -134,8 +134,6 @@ i18n
             maxBudget: "Max Budget",
             expLevel: "Experience Level",
             noJobsTitle: "No jobs found",
-            noJobs: "Try adjusting your filters or search terms.",
-            viewDetail: "View Detail",
             applying: "Applying...",
             quickApply: "Quick Apply",
             cancelApply: "Cancel Application",

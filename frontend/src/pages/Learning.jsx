@@ -1,6 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api from '../api';
 import FreelancerSidebar from '../components/FreelancerSidebar';
 import LearningHero from '../components/LearningHero';
 import LearningRoadmapTab from '../components/LearningRoadmapTab';
@@ -15,7 +14,7 @@ import { useProjectGenerator } from '../hooks/learning/useProjectGenerator';
 import { useQuiz } from '../hooks/learning/useQuiz';
 
 function Learning() {
-    const { t, i18n } = useTranslation();
+    const { t } = useTranslation();
     const navigate = useNavigate();
     const userId = sessionStorage.getItem('user_id');
     
@@ -28,7 +27,7 @@ function Learning() {
     const reviewAnswerMutation = useReviewInterviewAnswer();
     const generateQuizMutation = useQuiz();
     const generateProjectMutation = useProjectGenerator();
-    const { data: practiceHistoryData = [], isLoading: historyLoading } = usePracticeHistory({ enabled: !!userId });
+    const { data: practiceHistoryData = [] } = usePracticeHistory({ enabled: !!userId });
 
     const myProfile = profiles ? (Array.isArray(profiles.results) ? profiles.results.find(p => String(p.user) === String(userId)) : (Array.isArray(profiles) ? profiles.find(p => String(p.user) === String(userId)) : profiles)) : null;
 
@@ -37,7 +36,7 @@ function Learning() {
     const xp = myProfile?.xp || 0;
     const level = myProfile?.level || 1;
     const analysis = myProfile?.learning_roadmap || null;
-    const completedTasks = myProfile?.completed_tasks || {};
+    const completedTasks = useMemo(() => myProfile?.completed_tasks || {}, [myProfile?.completed_tasks]);
     const savedProjects = myProfile?.saved_projects || [];
     const interviewData = myProfile?.interview_prep_data || null;
 
@@ -154,7 +153,7 @@ function Learning() {
         }
         setError(null);
         generateRoadmapMutation.mutate(careerGoal, {
-            onSuccess: (data) => {
+            onSuccess: () => {
                 setExpandedMilestones({0: true});
                 updateProfileData({ completed_tasks: {} });
             },
@@ -225,11 +224,11 @@ function Learning() {
             },
             {
                 onSuccess: (resData) => {
-                    setReviewResult(resData.review);
+                    setReviewResult(resData.review || resData);
                 },
                 onError: (err) => {
                     console.error("Lỗi chấm điểm:", err);
-                    alert("Có lỗi xảy ra khi chấm điểm.");
+                    alert(err.response?.data?.error || "Có lỗi xảy ra khi chấm điểm.");
                 }
             }
         );
@@ -358,7 +357,7 @@ function Learning() {
                     <button className="p-2 text-slate-500 hover:bg-teal-50/50 rounded-full transition-colors active:scale-95 duration-200">
                         <span className="material-symbols-outlined">dark_mode</span>
                     </button>
-                    <div className="h-8 w-[1px] bg-outline-variant/30 mx-2"></div>
+                    <div className="h-8 w-px bg-outline-variant/30 mx-2"></div>
                     <span className="text-sm font-medium tracking-tight text-teal-600">
                         {sessionStorage.getItem('username') || 'User'}
                     </span>
@@ -474,7 +473,7 @@ function Learning() {
                                 </div>
                             ) : quizResult ? (
                                 <div className="py-8" id="quiz-result-view">
-                                    <div className={`max-w-4xl mx-auto p-8 rounded-[2rem] border shadow-2xl mb-8 ${quizResult.success ? 'bg-gradient-to-b from-teal-50 to-white border-teal-200' : 'bg-gradient-to-b from-rose-50 to-white border-rose-200'}`}>
+                                    <div className={`max-w-4xl mx-auto p-8 rounded-[2rem] border shadow-2xl mb-8 ${quizResult.success ? 'bg-linear-to-b from-teal-50 to-white border-teal-200' : 'bg-linear-to-b from-rose-50 to-white border-rose-200'}`}>
                                         <div className="text-center">
                                             <span className={`material-symbols-outlined text-7xl mb-4 ${quizResult.success ? 'text-teal-500' : 'text-rose-500'}`}>
                                                 {quizResult.success ? 'verified' : 'cancel'}
@@ -641,7 +640,7 @@ function Learning() {
                                                     ))}
                                                 </div>
                                             </div>
-                                            <div className="bg-gradient-to-br from-amber-50 to-orange-50 p-5 rounded-2xl border border-amber-100 shadow-sm">
+                                            <div className="bg-linear-to-br from-amber-50 to-orange-50 p-5 rounded-2xl border border-amber-100 shadow-sm">
                                                 <h4 className="font-bold text-amber-900 text-sm mb-3 flex items-center gap-2">
                                                     <span className="material-symbols-outlined text-amber-600 bg-white p-1.5 rounded-lg shadow-sm">emoji_events</span>
                                                     Key Outcomes

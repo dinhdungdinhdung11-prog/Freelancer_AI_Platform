@@ -2,7 +2,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import i18n from '../i18n';
 
-function ClientSidebar({ companyName, handleLogout }) {
+function ClientSidebar({ handleLogout }) {
     const { t } = useTranslation();
     const location = useLocation();
 
@@ -19,7 +19,7 @@ function ClientSidebar({ companyName, handleLogout }) {
     ];
 
     return (
-        <aside className="h-screen w-64 fixed left-0 top-0 pt-20 bg-slate-50 flex flex-col border-r border-slate-200/50 font-['Inter'] text-sm font-medium hidden md:flex z-40">
+        <aside className="h-screen w-64 fixed left-0 top-0 pt-20 bg-slate-50 flex flex-col border-r border-slate-200/50 font-['Inter'] text-sm font-medium md:flex z-40">
             <div className="px-6 py-4 flex flex-col gap-1">
                 {menuItems.map((item) => {
                     const isActive = location.pathname === item.path;

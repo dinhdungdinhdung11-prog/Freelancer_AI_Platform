@@ -1,10 +1,10 @@
 import json
 import random
 import time
-from tenacity import retry, wait_exponential, stop_after_attempt, retry_if_exception_type
+from tenacity import RetryError, retry, wait_exponential, stop_after_attempt, retry_if_exception
 from google import genai
 from google.genai import types
-from google.genai.errors import APIError
+from google.genai.errors import APIError, ClientError, ServerError
 from django.conf import settings
 from django.db import transaction
 from accounts.models import FreelancerProfile
@@ -29,18 +29,64 @@ class GeminiManager:
             self.client = self._create_client()
             print(f"[GeminiManager] Rotated to key index {self.current_index}")
 
+    def safe_generate_content(self, *args, **kwargs):
+        return self.client.models.generate_content(*args, **kwargs)
+
+    def safe_embed_content(self, *args, **kwargs):
+        return self.client.models.embed_content(*args, **kwargs)
+
+    def safe_upload_file(self, *args, **kwargs):
+        return self.client.files.upload(*args, **kwargs)
+
+    def safe_delete_file(self, *args, **kwargs):
+        return self.client.files.delete(*args, **kwargs)
+
 gemini_manager = GeminiManager(getattr(settings, "GEMINI_API_KEYS", []))
+
+def has_gemini_key():
+    return bool(getattr(settings, "GEMINI_API_KEY", "") or getattr(settings, "GEMINI_API_KEYS", []))
+
+def is_retryable_gemini_error(error):
+    code = getattr(error, "code", None) or getattr(error, "status_code", None)
+    try:
+        code = int(code) if code is not None else None
+    except (TypeError, ValueError):
+        code = None
+
+    if isinstance(error, ServerError):
+        return True
+    if isinstance(error, ClientError):
+        return code == 429
+    if code is not None:
+        return code == 429 or code >= 500
+    return True
+
+def get_ai_error_detail(error):
+    original_error = error
+    if isinstance(error, RetryError):
+        try:
+            original_error = error.last_attempt.exception()
+        except Exception:
+            original_error = error
+
+    code = getattr(original_error, "code", None) or getattr(original_error, "status_code", None)
+    message = getattr(original_error, "message", None) or str(original_error)
+    return f"{type(original_error).__name__}{f' code={code}' if code else ''}: {message}"
+
+def log_ai_error(context, error):
+    print(f"{context}: {get_ai_error_detail(error)}")
 
 @retry(
     wait=wait_exponential(multiplier=1, min=2, max=10),
     stop=stop_after_attempt(3),
-    retry=retry_if_exception_type(Exception)
+    retry=retry_if_exception(is_retryable_gemini_error),
+    reraise=True
 )
 def safe_generate_content(*args, **kwargs):
     try:
         return gemini_manager.safe_generate_content(*args, **kwargs)
     except APIError as e:
-        if e.code == 429:
+        if getattr(e, "code", None) == 429:
             print("[GeminiManager] 429 Too Many Requests caught. Rotating key and retrying...")
             gemini_manager.rotate_key()
         raise e
@@ -48,13 +94,14 @@ def safe_generate_content(*args, **kwargs):
 @retry(
     wait=wait_exponential(multiplier=1, min=2, max=10),
     stop=stop_after_attempt(3),
-    retry=retry_if_exception_type(Exception)
+    retry=retry_if_exception(is_retryable_gemini_error),
+    reraise=True
 )
 def safe_embed_content(*args, **kwargs):
     try:
         return gemini_manager.safe_embed_content(*args, **kwargs)
     except APIError as e:
-        if e.code == 429:
+        if getattr(e, "code", None) == 429:
             print("[GeminiManager] 429 Too Many Requests caught. Rotating key and retrying...")
             gemini_manager.rotate_key()
         raise e
@@ -62,13 +109,14 @@ def safe_embed_content(*args, **kwargs):
 @retry(
     wait=wait_exponential(multiplier=1, min=2, max=10),
     stop=stop_after_attempt(3),
-    retry=retry_if_exception_type(Exception)
+    retry=retry_if_exception(is_retryable_gemini_error),
+    reraise=True
 )
 def safe_upload_file(*args, **kwargs):
     try:
         return gemini_manager.safe_upload_file(*args, **kwargs)
     except APIError as e:
-        if e.code == 429:
+        if getattr(e, "code", None) == 429:
             print("[GeminiManager] 429 Too Many Requests caught. Rotating key and retrying...")
             gemini_manager.rotate_key()
         raise e
@@ -183,7 +231,7 @@ def process_cv_with_ai(freelancer_profile_id, cv_absolute_path):
         )
         
         # 3. Parse JSON từ AI trả về
-        ai_data = json.loads(response.text)
+        ai_data = json.loads(response.text, strict=False)
         
         # Lấy profile từ DB
         profile = FreelancerProfile.objects.get(id=freelancer_profile_id)
@@ -285,7 +333,7 @@ def extract_full_cv_for_autofill(cv_absolute_path):
         if raw_text.endswith("```"):
             raw_text = raw_text[:-3]
             
-        ai_data = json.loads(raw_text.strip())
+        ai_data = json.loads(raw_text.strip(), strict=False)
         
         return {"status": "success", "extracted_data": ai_data}
         
@@ -398,7 +446,7 @@ def generate_micro_quiz(task_title, career_goal):
                 )
             )
             
-            ai_generated_questions = json.loads(response.text)
+            ai_generated_questions = json.loads(response.text, strict=False)
             
             # Lưu lại vào Database để dùng cho lần sau (lấy keyword đầu tiên làm topic)
             topic_to_save = keywords[0] if keywords else task_title[:50]
@@ -459,11 +507,40 @@ def generate_mini_project(profile, topic_interest):
             )
         )
         
-        project_data = json.loads(response.text)
+        project_data = json.loads(response.text, strict=False)
         return {"status": "success", "project": project_data}
     except Exception as e:
         return {"status": "error", "message": f"Lỗi sinh Project: {str(e)}"}
             
+def build_fallback_ai_chat_response(user_message):
+    lower_message = user_message.lower()
+
+    if any(keyword in lower_message for keyword in ["cv", "resume", "hồ sơ"]):
+        return (
+            "AI đang tạm thời không khả dụng, nhưng bạn vẫn có thể cải thiện CV theo checklist này:\n\n"
+            "- Làm rõ chức danh mục tiêu và số năm kinh nghiệm.\n"
+            "- Đưa kỹ năng chính lên đầu CV.\n"
+            "- Mỗi dự án nên có công nghệ dùng, vai trò của bạn và kết quả đo được.\n"
+            "- Ưu tiên số liệu cụ thể như tốc độ, doanh thu, số user, tỉ lệ lỗi giảm."
+        )
+
+    if any(keyword in lower_message for keyword in ["jd", "job description", "tuyển dụng"]):
+        return (
+            "AI đang tạm thời không khả dụng. Với JD, bạn nên đảm bảo có đủ: mô tả vai trò, nhiệm vụ chính, "
+            "kỹ năng bắt buộc, kỹ năng ưu tiên, mức kinh nghiệm, ngân sách/lương, thời gian làm việc và tiêu chí đánh giá ứng viên."
+        )
+
+    if any(keyword in lower_message for keyword in ["lương", "salary", "rate", "budget"]):
+        return (
+            "AI đang tạm thời không khả dụng. Để phân tích lương/rate, hãy so sánh theo cấp độ, kỹ năng chính, "
+            "độ phức tạp dự án, thời hạn, hình thức remote/on-site và mặt bằng thị trường hiện tại."
+        )
+
+    return (
+        "AI đang tạm thời không khả dụng, nên hệ thống dùng phản hồi dự phòng. "
+        "Bạn có thể thử lại sau, hoặc mô tả rõ hơn mục tiêu IT/freelance của bạn để tôi hỗ trợ theo checklist cơ bản."
+    )
+
 # Hàm lấy dữ liệu ai chat response
 def get_ai_chat_response(user, user_message, session_id=None):
     """
@@ -478,32 +555,35 @@ def get_ai_chat_response(user, user_message, session_id=None):
     3. Luôn giữ thái độ chuyên nghiệp, hữu ích và tập trung vào chuyên môn IT.
     """
 
-    try:
-        # 1. Gọi Gemini 2.5 Flash với chỉ dẫn hệ thống
-        response = safe_generate_content(
-            model="gemini-2.5-flash",
-            contents=user_message,
-            config=types.GenerateContentConfig(
-                system_instruction=system_instruction
-            )
-        )
-        ai_reply = response.text
+    ai_reply = None
 
-        # 2. Lưu vào lịch sử (Notification App)
+    if has_gemini_key():
+        try:
+            response = safe_generate_content(
+                model="gemini-2.5-flash",
+                contents=user_message,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_instruction
+                )
+            )
+            ai_reply = response.text.strip()
+        except Exception as e:
+            log_ai_error("AI Chat Gemini Error", e)
+            ai_reply = build_fallback_ai_chat_response(user_message)
+    else:
+        ai_reply = build_fallback_ai_chat_response(user_message)
+
+    try:
         AIChatHistory.objects.create(
             user=user,
             user_message=user_message,
             ai_response=ai_reply,
             session_id=session_id
         )
-
-        return {"status": "success", "ai_response": ai_reply}
-        
     except Exception as e:
-        print("====== AI GEMINI ERROR DETAIL: ======")
-        print(str(e))
-        print("=========================================")
-        return {"status": "error", "message": str(e)}
+        print("Failed to save AI chat history:", e)
+
+    return {"status": "success", "ai_response": ai_reply}
 
 # Hàm thực hiện generate bio with ai
 def generate_bio_with_ai(profile):
@@ -539,14 +619,49 @@ def generate_bio_with_ai(profile):
         return {"status": "error", "message": str(e)}
 
 # Hàm thực hiện suggest skills with ai
-def suggest_skills_with_ai(profile):
-    try:
-        ext_info = getattr(profile, 'ext_info', None)
-        title = ext_info.professional_title if (ext_info and ext_info.professional_title) else ""
-        bio = profile.bio if profile.bio else ""
+def build_fallback_skill_suggestions(title, bio):
+    profile_text = f"{title} {bio}".lower()
+    suggestions = []
 
+    keyword_skills = [
+        (["frontend", "react", "ui", "web"], ["React", "JavaScript", "HTML", "CSS", "UI Design"]),
+        (["backend", "api", "django", "python"], ["Python", "Django", "REST API", "PostgreSQL", "Docker"]),
+        (["fullstack", "full-stack"], ["React", "Node.js", "REST API", "Database Design", "Git"]),
+        (["mobile", "android", "ios", "flutter"], ["Flutter", "React Native", "Mobile UI", "API Integration", "Firebase"]),
+        (["data", "ai", "machine learning", "ml"], ["Python", "Machine Learning", "SQL", "Pandas", "Data Analysis"]),
+        (["design", "figma", "ux"], ["Figma", "UI Design", "UX Research", "Prototyping", "Design System"]),
+        (["marketing", "seo", "content"], ["SEO", "Content Marketing", "Analytics", "Copywriting", "Social Media"]),
+    ]
+
+    for keywords, skills in keyword_skills:
+        if any(keyword in profile_text for keyword in keywords):
+            suggestions.extend(skills)
+
+    if not suggestions:
+        suggestions = ["Communication", "Problem Solving", "Project Management", "Git", "English"]
+
+    unique_suggestions = []
+    for skill in suggestions:
+        if skill not in unique_suggestions:
+            unique_suggestions.append(skill)
+
+    return unique_suggestions[:5]
+
+def suggest_skills_with_ai(profile):
+    ext_info = getattr(profile, 'ext_info', None)
+    title = ext_info.professional_title if (ext_info and ext_info.professional_title) else ""
+    bio = profile.bio if profile.bio else ""
+
+    try:
         if not title and not bio:
-            return {"status": "success", "skills": ["Javascript", "Figma", "Marketing"]} # fallback mặc định nếu hồ sơ trắng
+            return {"status": "success", "skills": build_fallback_skill_suggestions(title, bio)} # fallback mặc định nếu hồ sơ trắng
+
+        if not has_gemini_key():
+            return {
+                "status": "success",
+                "skills": build_fallback_skill_suggestions(title, bio),
+                "message": "Chưa cấu hình GEMINI_API_KEY, đã dùng fallback."
+            }
 
         prompt = f"""
         Dựa vào Vị trí: "{title}" và Giới thiệu: "{bio}".
@@ -563,13 +678,18 @@ def suggest_skills_with_ai(profile):
             )
         )
         
-        skills = json.loads(response.text)
+        skills = json.loads(response.text, strict=False)
         if not isinstance(skills, list):
             skills = []
             
         return {"status": "success", "skills": skills[:5]}
     except Exception as e:
-        return {"status": "error", "message": str(e)}
+        log_ai_error("AI Suggest Skills Error", e)
+        return {
+            "status": "success",
+            "skills": build_fallback_skill_suggestions(title, bio),
+            "message": f"AI gợi ý kỹ năng đang tạm thời không khả dụng, đã dùng fallback: {get_ai_error_detail(e)}"
+        }
 
 # Hàm thực hiện analyze cv strengths weaknesses
 def analyze_cv_strengths_weaknesses(freelancer_profile_id, cv_absolute_path, career_goal=None):
@@ -649,7 +769,7 @@ def analyze_cv_strengths_weaknesses(freelancer_profile_id, cv_absolute_path, car
                 import re
                 raw_text = re.sub(r"```json\n?|```", "", raw_text).strip()
             
-            analysis_data = json.loads(raw_text)
+            analysis_data = json.loads(raw_text, strict=False)
             
             # Ensure it's a dict and has 'roadmap'
             if isinstance(analysis_data, list):
@@ -668,12 +788,56 @@ def analyze_cv_strengths_weaknesses(freelancer_profile_id, cv_absolute_path, car
         traceback.print_exc()
         return {"status": "error", "message": f"Lỗi AI: {str(e)}"}
 
+def build_fallback_interview_review(question_text, question_type, user_answer):
+    answer_words = [word for word in user_answer.split() if word.strip()]
+    answer_length = len(answer_words)
+    score = 35
+
+    if answer_length >= 40:
+        score += 20
+    elif answer_length >= 20:
+        score += 10
+
+    if question_type == "Behavioral" and any(marker in user_answer.lower() for marker in ["situation", "task", "action", "result", "kết quả", "hành động"]):
+        score += 15
+    if any(marker in user_answer.lower() for marker in ["because", "therefore", "ví dụ", "example", "impact", "improve", "tối ưu"]):
+        score += 10
+
+    score = min(score, 75)
+
+    return {
+        "score": score,
+        "feedback": "AI đang tạm thời không khả dụng, nên hệ thống dùng đánh giá cơ bản dựa trên độ đầy đủ, cấu trúc và mức độ cụ thể của câu trả lời.",
+        "strengths": [
+            "Bạn đã cung cấp câu trả lời để hệ thống có thể đánh giá.",
+            "Câu trả lời có thể được cải thiện thêm bằng ví dụ, số liệu hoặc kết quả cụ thể."
+        ],
+        "weaknesses": [
+            "Nên bổ sung cấu trúc rõ hơn, ví dụ theo STAR với câu hỏi hành vi.",
+            "Nên liên hệ trực tiếp hơn tới yêu cầu trong câu hỏi phỏng vấn."
+        ],
+        "better_version": (
+            f"Với câu hỏi '{question_text}', bạn nên trả lời theo cấu trúc: "
+            "bối cảnh ngắn gọn, hành động cụ thể bạn đã làm, lý do chọn cách đó, "
+            "và kết quả đo được. Hãy thêm ví dụ thực tế, công cụ/kỹ thuật liên quan, "
+            "và bài học rút ra để câu trả lời thuyết phục hơn."
+        ),
+        "fallback": True
+    }
+
 def review_interview_answer_with_ai(question_text, question_type, user_answer):
     """
     Sử dụng Gemini để đánh giá câu trả lời phỏng vấn của người dùng.
     """
     import json
     
+    if not has_gemini_key():
+        return {
+            "status": "success",
+            "review": build_fallback_interview_review(question_text, question_type, user_answer),
+            "message": "Chưa cấu hình GEMINI_API_KEY, đã dùng fallback."
+        }
+
     system_instruction = f"""
     Bạn là một Senior Technical Recruiter chuyên nghiệp.
     Hãy đánh giá câu trả lời của ứng viên cho câu hỏi phỏng vấn sau:
@@ -715,11 +879,15 @@ def review_interview_answer_with_ai(question_text, question_type, user_answer):
         if raw_text.endswith("```"):
             raw_text = raw_text[:-3]
             
-        data = json.loads(raw_text.strip())
+        data = json.loads(raw_text.strip(), strict=False)
         return {"status": "success", "review": data}
     except Exception as e:
-        print("AI Review Error:", e)
-        return {"status": "error", "message": f"Lỗi AI khi đánh giá: {str(e)}"}
+        log_ai_error("AI Review Error", e)
+        return {
+            "status": "success",
+            "review": build_fallback_interview_review(question_text, question_type, user_answer),
+            "message": f"Lỗi AI khi đánh giá, đã dùng fallback: {get_ai_error_detail(e)}"
+        }
 
 def generate_interview_prep(career_goal, user=None, current_roadmap_context=None, force_ai=False, company_type="All"):
     from .models import InterviewQuestion
@@ -855,7 +1023,7 @@ def generate_interview_prep(career_goal, user=None, current_roadmap_context=None
         if raw_text.endswith("```"):
             raw_text = raw_text[:-3]
             
-        data = json.loads(raw_text.strip())
+        data = json.loads(raw_text.strip(), strict=False)
         
         # Auto-save new questions to DB
         for i, q in enumerate(data.get("question_bank", [])):

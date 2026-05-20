@@ -21,8 +21,8 @@ const AICreditStore = ({ onPurchase }) => {
   };
 
   return (
-    <section className="mt-12 bg-gradient-to-br from-slate-900 to-slate-950 p-1 rounded-[2.5rem] shadow-2xl relative overflow-hidden group">
-        <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/10 to-blue-500/10 opacity-50 group-hover:opacity-100 transition-opacity duration-700"></div>
+    <section className="mt-12 bg-linear-to-br from-slate-900 to-slate-950 p-1 rounded-[2.5rem] shadow-2xl relative overflow-hidden group">
+        <div className="absolute inset-0 bg-linear-to-br from-emerald-500/10 to-blue-500/10 opacity-50 group-hover:opacity-100 transition-opacity duration-700"></div>
         
         <div className="relative bg-[#0a1110]/90 backdrop-blur-xl rounded-[2.4rem] p-10 flex flex-col md:flex-row items-center justify-between gap-8">
             <div className="flex-1 text-center md:text-left">
@@ -47,7 +47,7 @@ const AICreditStore = ({ onPurchase }) => {
                     disabled={loading}
                     className="group relative px-10 py-4 bg-white text-slate-950 font-black rounded-2xl overflow-hidden transition-all hover:scale-105 active:scale-95 disabled:opacity-50"
                 >
-                    <div className="absolute inset-0 bg-gradient-to-r from-blue-400 to-emerald-400 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                    <div className="absolute inset-0 bg-linear-to-r from-blue-400 to-emerald-400 opacity-0 group-hover:opacity-100 transition-opacity"></div>
                     <span className="relative z-10 group-hover:text-white transition-colors">
                         {loading ? 'Processing...' : 'Buy 10 Credits Now'}
                     </span>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import api from '../api';
@@ -16,7 +16,7 @@ function AIChat() {
 
     const [company, setCompany] = useState(null);
     const [profile, setProfile] = useState(null);
-    const [role, setRole] = useState(sessionStorage.getItem('user_role') || 'client');
+    const role = sessionStorage.getItem('user_role') || 'client';
     const [loading, setLoading] = useState(true);
 
     // STATE QUẢN LÝ CHAT
@@ -34,20 +34,20 @@ function AIChat() {
         return sid;
     });
 
-    const welcomeMessage = {
+    const welcomeMessage = useMemo(() => ({
         id: 'welcome',
         sender: 'ai',
         text: t('aiChat.welcome') || 'Xin chào! Tôi là AI Assistant của FreelanceAI. Tôi có thể giúp bạn tối ưu JD, phân tích thị trường lương, hoặc đánh giá ứng viên. Bạn muốn bắt đầu từ đâu?'
-    };
+    }), [t]);
 
     // Cuộn xuống cuối mỗi khi có tin nhắn mới
-    const scrollToBottom = () => {
+    const scrollToBottom = useCallback(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-    };
+    }, []);
 
     useEffect(() => {
         scrollToBottom();
-    }, [messages, isTyping]);
+    }, [messages, isTyping, scrollToBottom]);
 
     // XỬ LÝ ĐĂNG XUẤT
     const handleLogout = (e) => {
@@ -85,7 +85,7 @@ function AIChat() {
     }, [userId, role]);
 
     // HÀM TẢI DANH SÁCH LỊCH SỬ ĐỂ HIỂN THỊ Ở SIDEBAR
-    const fetchChatHistoryList = async () => {
+    const fetchChatHistoryList = useCallback(async () => {
         try {
             const response = await api.get('chat-history/');
             const historyData = response.data.results || response.data;
@@ -116,11 +116,11 @@ function AIChat() {
         } catch (error) {
             console.error("Lỗi khi tải danh sách lịch sử:", error);
         }
-    };
+    }, []);
 
     useEffect(() => {
         if (userId) fetchChatHistoryList();
-    }, [userId]);
+    }, [userId, fetchChatHistoryList]);
 
     // HÀM CHỌN MỘT TIN NHẮN CŨ ĐỂ XEM
     const handleSelectHistory = (session) => {
@@ -149,7 +149,7 @@ function AIChat() {
     // Khởi tạo tin nhắn chào mừng
     useEffect(() => {
         if (messages.length === 0) setMessages([welcomeMessage]);
-    }, []);
+    }, [messages.length, welcomeMessage]);
 
     // HÀM GỬI TIN NHẮN
     const handleSendMessage = async (textToSend) => {
@@ -305,7 +305,7 @@ function AIChat() {
             </aside>
 
             {/* MAIN CONTENT AREA */}
-            <main className="md:ml-[544px] lg:mr-80 pt-24 h-screen flex flex-col relative transition-all">
+            <main className="md:ml-136 lg:mr-80 pt-24 h-screen flex flex-col relative transition-all">
 
                 {/* Header Info */}
                 <div className="px-8 py-4 flex items-center justify-between bg-surface/90 backdrop-blur-sm sticky top-0 z-10 border-b border-outline-variant/10">
@@ -329,7 +329,7 @@ function AIChat() {
                         >
                             {/* Avatar */}
                             {msg.sender === 'ai' ? (
-                                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-primary-container flex items-center justify-center shrink-0 shadow-sm">
+                                <div className="w-10 h-10 rounded-full bg-linear-to-br from-primary to-primary-container flex items-center justify-center shrink-0 shadow-sm">
                                     <span className="material-symbols-outlined text-white text-lg">smart_toy</span>
                                 </div>
                             ) : (
@@ -358,7 +358,7 @@ function AIChat() {
                     {/* Typing Indicator */}
                     {isTyping && (
                         <div className="flex items-start gap-4">
-                            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-primary-container flex items-center justify-center shrink-0 shadow-sm">
+                            <div className="w-10 h-10 rounded-full bg-linear-to-br from-primary to-primary-container flex items-center justify-center shrink-0 shadow-sm">
                                 <span className="material-symbols-outlined text-white text-lg">smart_toy</span>
                             </div>
                             <div className="bg-white p-4 rounded-2xl rounded-tl-none border border-outline-variant/20 flex gap-1 items-center h-12">
@@ -372,7 +372,7 @@ function AIChat() {
                 </div>
 
                 {/* Input Section */}
-                <div className="absolute bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-surface via-surface to-transparent">
+                <div className="absolute bottom-0 left-0 right-0 p-6 bg-linear-to-t from-surface via-surface to-transparent">
                     <div className="max-w-4xl mx-auto flex items-end gap-3 bg-white p-2 pl-4 rounded-3xl shadow-xl shadow-teal-900/5 border border-outline-variant/20 focus-within:border-primary/50 transition-colors">
                         <button className="p-3 hover:bg-slate-50 rounded-full transition-colors text-slate-400 hover:text-primary">
                             <span className="material-symbols-outlined">attach_file</span>
@@ -381,7 +381,7 @@ function AIChat() {
                             value={inputValue}
                             onChange={(e) => setInputValue(e.target.value)}
                             onKeyDown={handleKeyDown}
-                            className="flex-1 bg-transparent border-none focus:ring-0 py-4 text-on-surface resize-none max-h-32 min-h-[56px] text-sm"
+                            className="flex-1 bg-transparent border-none focus:ring-0 py-4 text-on-surface resize-none max-h-32 min-h-14 text-sm"
                             placeholder={t('aiChat.placeholder') || "Nhập câu hỏi tại đây..."}
                             rows="1"
                         ></textarea>
@@ -440,7 +440,7 @@ function AIChat() {
                 </div>
 
                 <div className="mt-8">
-                    <div className="bg-gradient-to-br from-slate-800 to-slate-900 p-6 rounded-3xl border border-slate-700 text-white shadow-lg">
+                    <div className="bg-linear-to-br from-slate-800 to-slate-900 p-6 rounded-3xl border border-slate-700 text-white shadow-lg">
                         <h4 className="font-bold text-sm mb-2 text-teal-400">AI Power Insight</h4>
                         <p className="text-xs text-slate-300 leading-relaxed mb-4">Mức độ tương tác của tin tuyển dụng của bạn đang cao hơn 45% so với tuần trước.</p>
                         <button className="text-xs font-bold text-teal-400 flex items-center gap-1 hover:gap-2 transition-all">

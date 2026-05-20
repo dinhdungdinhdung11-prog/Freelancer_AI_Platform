@@ -112,8 +112,6 @@ function Notifications() {
 
     const unreadCount = notifications.filter(n => !n.is_read).length;
 
-    const profileData = role === 'client' ? company : freelancer;
-
     return (
         <div className="bg-[#f8fafc] font-body text-slate-900 min-h-screen flex">
             {role === 'client' ? (
@@ -169,7 +167,7 @@ function Notifications() {
                                                 <div className="absolute top-6 right-6 w-2.5 h-2.5 bg-emerald-500 rounded-full animate-pulse"></div>
                                             )}
 
-                                            <div className={`w-12 h-12 flex-shrink-0 rounded-full flex items-center justify-center ${style.colorClass}`}>
+                                            <div className={`w-12 h-12 shrink-0 rounded-full flex items-center justify-center ${style.colorClass}`}>
                                                 <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>{style.icon}</span>
                                             </div>
 

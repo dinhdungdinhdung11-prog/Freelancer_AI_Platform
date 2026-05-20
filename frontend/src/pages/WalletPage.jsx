@@ -8,10 +8,29 @@ import FreelancerTopNav from '../components/FreelancerTopNav';
 import ClientSidebar from '../components/ClientSidebar';
 import ClientTopNav from '../components/ClientTopNav';
 
+const fetchWalletData = () => axios.get('/payments/wallet/');
+
+const fetchWalletProfile = async (userId, userRole) => {
+  if (userRole === 'client') {
+    const res = await axios.get('companies/');
+    const allCompanies = res.data.results || res.data;
+    return {
+      company: allCompanies.find(c => String(c.user) === String(userId)),
+      profile: null
+    };
+  }
+
+  const res = await axios.get('freelancers/');
+  const allProfiles = res.data.results || res.data;
+  return {
+    company: null,
+    profile: allProfiles.find(p => String(p.user) === String(userId))
+  };
+};
+
 const WalletPage = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedPackage, setSelectedPackage] = useState('pro');
   const [isMoMoModalOpen, setIsMoMoModalOpen] = useState(false);
@@ -50,35 +69,6 @@ const WalletPage = () => {
     }
   };
 
-  const fetchData = async () => {
-    try {
-        const { data } = await axios.get('/payments/wallet/');
-        setData(data);
-    } catch (err) {
-        console.error('Failed to fetch wallet data', err);
-    } finally {
-        setLoading(false);
-    }
-  };
-
-  const fetchProfile = async () => {
-    try {
-      if (userRole === 'client') {
-        const res = await axios.get('companies/');
-        const allCompanies = res.data.results || res.data;
-        const myCompany = allCompanies.find(c => String(c.user) === String(userId));
-        setCompany(myCompany);
-      } else {
-        const res = await axios.get('freelancers/');
-        const allProfiles = res.data.results || res.data;
-        const myProfile = allProfiles.find(p => String(p.user) === String(userId));
-        setProfile(myProfile);
-      }
-    } catch (err) {
-      console.error('Failed to fetch profile', err);
-    }
-  };
-
   const handleLogout = (e) => {
     if (e) e.preventDefault();
     if (window.confirm(t('common.logoutConfirm') || "Bạn có chắc chắn muốn đăng xuất không?")) {
@@ -89,9 +79,35 @@ const WalletPage = () => {
   };
 
   useEffect(() => {
-    fetchData();
-    if (userId) fetchProfile();
-  }, [userId]);
+    let isActive = true;
+
+    fetchWalletData()
+      .catch((err) => {
+        console.error('Failed to fetch wallet data', err);
+      })
+      .finally(() => {
+        if (isActive) {
+          setLoading(false);
+        }
+      });
+
+    if (userId) {
+      fetchWalletProfile(userId, userRole)
+        .then(({ company: nextCompany, profile: nextProfile }) => {
+          if (!isActive) return;
+
+          setCompany(nextCompany);
+          setProfile(nextProfile);
+        })
+        .catch((err) => {
+          console.error('Failed to fetch profile', err);
+        });
+    }
+
+    return () => {
+      isActive = false;
+    };
+  }, [userId, userRole]);
 
   if (loading) return (
     <div className="min-h-screen bg-[#f8fafb] flex items-center justify-center">
@@ -146,7 +162,7 @@ const WalletPage = () => {
                                     </div>
                                     <span className="text-slate-400 font-bold text-sm">{t('wallet.free') || 'Miễn phí'}</span>
                                 </div>
-                                <div className="h-[1px] bg-slate-50 mb-6"></div>
+                                <div className="h-px bg-slate-50 mb-6"></div>
                                 <ul className="space-y-4 mb-8">
                                     {packages.free.features.map((f, i) => (
                                         <li key={i} className="flex items-center gap-3 text-sm font-medium text-slate-600">
@@ -175,7 +191,7 @@ const WalletPage = () => {
                                         <span className="text-slate-400 text-[10px] block font-bold uppercase">/ {t('wallet.month') || 'tháng'}</span>
                                     </div>
                                 </div>
-                                <div className="h-[1px] bg-white/10 mb-6 relative z-10"></div>
+                                <div className="h-px bg-white/10 mb-6 relative z-10"></div>
                                 <ul className="space-y-4 mb-8 relative z-10">
                                     {packages.pro.features.map((f, i) => (
                                         <li key={i} className="flex items-center gap-3 text-sm font-medium text-slate-300">
@@ -262,7 +278,7 @@ const WalletPage = () => {
                             </div>
                         </div>
                         
-                        <div className="h-[1px] bg-slate-100 my-8"></div>
+                        <div className="h-px bg-slate-100 my-8"></div>
 
                         <button 
                             onClick={() => setIsMoMoModalOpen(true)}
@@ -281,11 +297,13 @@ const WalletPage = () => {
                 amount={packages[selectedPackage].price}
                 orderInfo={packages[selectedPackage].desc}
                 onClose={() => setIsMoMoModalOpen(false)}
-                onSuccess={() => {
-                    alert(t('wallet.successMessage') || 'Nâng cấp thành công!');
-                    setIsMoMoModalOpen(false);
-                    fetchData();
-                }}
+	                onSuccess={() => {
+	                    alert(t('wallet.successMessage') || 'Nâng cấp thành công!');
+	                    setIsMoMoModalOpen(false);
+	                    fetchWalletData().catch((err) => {
+	                        console.error('Failed to fetch wallet data', err);
+	                    });
+	                }}
             />
         )}
       </div>

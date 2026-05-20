@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../api';
@@ -16,13 +16,7 @@ const JobDetail = () => {
     const [applications, setApplications] = useState([]);
     const [appsLoaded, setAppsLoaded] = useState(false);
 
-    useEffect(() => {
-        fetchJobDetail();
-        fetchProfile();
-        fetchApplications();
-    }, [id]);
-
-    const fetchApplications = async () => {
+    const fetchApplications = useCallback(async () => {
         try {
             const res = await api.get('applications/');
             setApplications(res.data.results || res.data);
@@ -31,9 +25,9 @@ const JobDetail = () => {
             console.error("Lỗi khi tải đơn ứng tuyển", err);
             setAppsLoaded(true);
         }
-    };
+    }, []);
 
-    const fetchProfile = async () => {
+    const fetchProfile = useCallback(async () => {
         try {
             const userId = sessionStorage.getItem('user_id');
             const response = await api.get('freelancers/');
@@ -43,9 +37,9 @@ const JobDetail = () => {
         } catch (error) {
             console.error('Error fetching profile:', error);
         }
-    };
+    }, []);
 
-    const fetchJobDetail = async () => {
+    const fetchJobDetail = useCallback(async () => {
         try {
             const response = await api.get(`jobs/${id}/`);
             setJob(response.data);
@@ -54,7 +48,13 @@ const JobDetail = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [id]);
+
+    useEffect(() => {
+        fetchJobDetail();
+        fetchProfile();
+        fetchApplications();
+    }, [fetchJobDetail, fetchProfile, fetchApplications]);
 
     const handleLogout = (e) => {
         if (e) e.preventDefault();
@@ -153,17 +153,17 @@ const JobDetail = () => {
             <div className="flex-1 flex flex-col min-h-screen md:pl-64">
                 <FreelancerTopNav profile={freelancerProfile} username={sessionStorage.getItem('username')} notifications={[]} />
 
-                <div className="pt-24 px-8 max-w-[1400px] mx-auto w-full">
+                <div className="pt-24 px-8 max-w-350 mx-auto w-full">
                     <nav className="flex items-center gap-2 text-xs font-medium text-slate-500 mb-6">
                         <Link to="/find-jobs" className="hover:text-emerald-600 transition-colors">{t('findJobs.title') || 'Việc làm'}</Link>
                         <span className="material-symbols-outlined text-[14px]">chevron_right</span>
                         <span className="text-slate-400">{job.project_type || t('jobDetail.projectDetail')}</span>
                         <span className="material-symbols-outlined text-[14px]">chevron_right</span>
-                        <span className="text-emerald-600 font-bold truncate max-w-[200px] md:max-w-none">{job.title}</span>
+                        <span className="text-emerald-600 font-bold truncate max-w-50 md:max-w-none">{job.title}</span>
                     </nav>
                 </div>
 
-                <main className="pb-20 px-4 md:px-8 max-w-[1400px] mx-auto flex flex-col lg:flex-row gap-8 w-full">
+                <main className="pb-20 px-4 md:px-8 max-w-350 mx-auto flex flex-col lg:flex-row gap-8 w-full">
                     <div className="flex-1 space-y-6">
                         <article className="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 relative overflow-hidden">
                             <div className={`absolute top-0 right-0 px-6 py-2 rounded-bl-3xl font-bold flex items-center gap-2 transition-all shadow-md text-white ${matchScore >= 61 ? 'bg-emerald-500 shadow-emerald-500/20' :
@@ -206,7 +206,7 @@ const JobDetail = () => {
                                 <div className="w-full md:w-auto flex flex-col gap-3">
                                     {(() => {
                                         if (!appsLoaded) {
-                                            return <div className="w-full h-[60px] bg-slate-100 rounded-xl animate-pulse"></div>;
+                                            return <div className="w-full h-15 bg-slate-100 rounded-xl animate-pulse"></div>;
                                         }
 
                                         const application = applications.find(app => String(app.job) === String(id) && String(app.status).toLowerCase() !== 'rejected');
@@ -255,7 +255,7 @@ const JobDetail = () => {
                                 </div>
                             </div>
 
-                            <div className={`mt-10 p-5 bg-gradient-to-br ${analysis.color} rounded-2xl ${analysis.textColor} relative overflow-hidden transition-all duration-500 border ${analysis.borderColor}/20`}>
+                            <div className={`mt-10 p-5 bg-linear-to-br ${analysis.color} rounded-2xl ${analysis.textColor} relative overflow-hidden transition-all duration-500 border ${analysis.borderColor}/20`}>
                                 <div className="absolute top-0 right-0 p-4 opacity-10">
                                     <span className="material-symbols-outlined text-8xl">auto_awesome</span>
                                 </div>
@@ -272,7 +272,7 @@ const JobDetail = () => {
                                     <div className="ml-auto flex items-center gap-4">
                                         <div className={`w-20 h-20 rounded-full border-4 ${analysis.borderColor}/30 flex items-center justify-center relative shadow-inner`}>
                                             <span className={`text-2xl font-black italic ${analysis.textColor}`}>{matchScore}%</span>
-                                            <div className={`absolute inset-[-4px] border-4 ${analysis.borderColor} rounded-full border-t-transparent animate-spin-slow`}></div>
+                                            <div className={`absolute -inset-1 border-4 ${analysis.borderColor} rounded-full border-t-transparent animate-spin-slow`}></div>
                                         </div>
                                         <div className={`text-sm font-black uppercase tracking-widest ${analysis.accentColor} drop-shadow-sm`}>{analysis.label}</div>
                                     </div>
@@ -344,7 +344,7 @@ const JobDetail = () => {
 
                     <aside className="w-full lg:w-96 space-y-6">
                         <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden sticky top-24">
-                            <div className="h-24 bg-gradient-to-r from-emerald-100 to-teal-100 p-6 flex justify-end">
+                            <div className="h-24 bg-linear-to-r from-emerald-100 to-teal-100 p-6 flex justify-end">
                                 <span className="material-symbols-outlined text-emerald-400 text-4xl opacity-30">business</span>
                             </div>
                             <div className="px-8 pb-8 -mt-10">

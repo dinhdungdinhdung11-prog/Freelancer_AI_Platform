@@ -103,7 +103,7 @@ const MyAISkills = () => {
                 <div className="absolute bottom-0 left-0 -ml-16 -mb-16 w-64 h-64 bg-orange-50 rounded-full blur-3xl opacity-50"></div>
 
                 <div className="relative z-10">
-                  <div className="w-24 h-24 bg-gradient-to-br from-teal-50 to-white rounded-[2rem] shadow-inner flex items-center justify-center mx-auto mb-8 border border-teal-100/50 transform group-hover:scale-110 transition-transform duration-500">
+                  <div className="w-24 h-24 bg-linear-to-br from-teal-50 to-white rounded-[2rem] shadow-inner flex items-center justify-center mx-auto mb-8 border border-teal-100/50 transform group-hover:scale-110 transition-transform duration-500">
                     <span className="material-symbols-outlined text-5xl text-teal-600 font-light">
                       temp_preferences_custom
                     </span>
@@ -158,11 +158,11 @@ const MyAISkills = () => {
                   {analysis && (
                     <div className="mt-12 space-y-8 animate-in fade-in slide-in-from-bottom-10 duration-700 mx-auto max-w-4xl text-left">
                       <div className="flex items-center gap-4 mb-6">
-                        <div className="h-[1px] flex-1 bg-slate-200"></div>
+                        <div className="h-px flex-1 bg-slate-200"></div>
                         <h3 className="text-xs font-black text-slate-400 uppercase tracking-[0.3em]">
                           {t('aiChat.cvAnalysisTitle') || 'KẾT QUẢ PHÂN TÍCH CHI TIẾT'}
                         </h3>
-                        <div className="h-[1px] flex-1 bg-slate-200"></div>
+                        <div className="h-px flex-1 bg-slate-200"></div>
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -233,7 +233,7 @@ const MyAISkills = () => {
                               </p>
                             </div>
                           </div>
-                          <div className="space-y-12 relative before:absolute before:left-[17px] before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
+                          <div className="space-y-12 relative before:absolute before:left-4.25 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
                 {analysis && (analysis.roadmap || (Array.isArray(analysis) ? analysis : [])).map((milestone, mIdx) => (
                   <div key={mIdx} className="relative pl-12 group">
                     {/* Timeline Dot */}
@@ -256,7 +256,7 @@ const MyAISkills = () => {
                           </div>
                         </div>
                         {milestone.milestone_badge && (
-                          <div className="shrink-0 w-16 h-16 bg-gradient-to-br from-amber-100 to-orange-100 rounded-2xl flex items-center justify-center text-amber-600 shadow-inner">
+                          <div className="shrink-0 w-16 h-16 bg-linear-to-br from-amber-100 to-orange-100 rounded-2xl flex items-center justify-center text-amber-600 shadow-inner">
                             <span className="material-symbols-outlined text-3xl">workspace_premium</span>
                           </div>
                         )}
@@ -315,8 +315,8 @@ const MyAISkills = () => {
                           </h4>
                           <div className="space-y-3">
                             {milestone.suggested_projects.map((project, pIdx) => (
-                              <div key={pIdx} className="p-5 rounded-2xl bg-gradient-to-r from-slate-900 to-slate-800 text-white shadow-lg relative overflow-hidden group/project">
-                                <div className="absolute right-[-20px] top-[-20px] opacity-10 group-hover/project:scale-110 transition-transform">
+                              <div key={pIdx} className="p-5 rounded-2xl bg-linear-to-r from-slate-900 to-slate-800 text-white shadow-lg relative overflow-hidden group/project">
+                                <div className="absolute -right-5 -top-5 opacity-10 group-hover/project:scale-110 transition-transform">
                                   <span className="material-symbols-outlined text-8xl">code</span>
                                 </div>
                                 <div className="relative z-10">

@@ -28,7 +28,7 @@ const ReviewModal = ({ isOpen, onClose, job, revieweeId, revieweeName, onSuccess
     };
 
     return (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-100 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
             <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-fade-in-up">
                 <div className="p-8">
                     <div className="flex justify-between items-start mb-6">
@@ -69,7 +69,7 @@ const ReviewModal = ({ isOpen, onClose, job, revieweeId, revieweeName, onSuccess
                             <textarea
                                 value={comment}
                                 onChange={(e) => setComment(e.target.value)}
-                                className="w-full bg-slate-50 border-none rounded-2xl p-4 text-sm focus:ring-2 focus:ring-emerald-500 transition-all min-h-[120px]"
+                                className="w-full bg-slate-50 border-none rounded-2xl p-4 text-sm focus:ring-2 focus:ring-emerald-500 transition-all min-h-30"
                                 placeholder="Hãy chia sẻ trải nghiệm của bạn khi làm việc cùng đối tác này..."
                             ></textarea>
                         </div>
@@ -85,7 +85,7 @@ const ReviewModal = ({ isOpen, onClose, job, revieweeId, revieweeName, onSuccess
                             <button 
                                 onClick={handleSubmit}
                                 disabled={loading}
-                                className="flex-[2] py-4 bg-emerald-600 text-white font-black rounded-2xl shadow-lg shadow-emerald-600/20 hover:bg-emerald-700 hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50"
+                                className="flex-2 py-4 bg-emerald-600 text-white font-black rounded-2xl shadow-lg shadow-emerald-600/20 hover:bg-emerald-700 hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50"
                             >
                                 {loading ? 'Đang gửi...' : 'Gửi đánh giá'}
                             </button>

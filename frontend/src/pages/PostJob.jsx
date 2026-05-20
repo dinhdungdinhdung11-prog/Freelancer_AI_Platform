@@ -6,7 +6,7 @@ import ClientSidebar from '../components/ClientSidebar';
 import ClientTopNav from '../components/ClientTopNav';
 import { Navigate } from 'react-router-dom';
 function PostJob() {
-    const { t, i18n } = useTranslation();
+    const { t } = useTranslation();
     const navigate = useNavigate();
     const userId = sessionStorage.getItem('user_id');
 
@@ -72,12 +72,12 @@ function PostJob() {
         if (userId) fetchCompany();
     }, [userId, navigate]);
 
-    // Đặt nội dung ban đầu cho trình soạn thảo (chỉ chạy 1 lần khi mount)
+    // Đặt nội dung ban đầu cho trình soạn thảo khi description có sẵn
     useEffect(() => {
         if (editorRef.current && formData.description && !editorRef.current.innerHTML) {
             editorRef.current.innerHTML = formData.description;
         }
-    }, []);
+    }, [formData.description]);
 
     // --- 3. CÁC HÀM XỬ LÝ ---
     const handleLogout = (e) => {
@@ -209,13 +209,6 @@ function PostJob() {
         }
     };
 
-    const formatCurrency = (amount) => {
-        return new Intl.NumberFormat(t('common.locale'), {
-            style: 'currency',
-            currency: t('common.currency')
-        }).format(amount);
-    };
-
     // --- 4. LOGIC AI MÔ PHỎNG ---
     const budgetThreshold = Number(t('common.budgetThreshold'));
     const potentialCandidates = Math.max(3, 22 - (skills.length * 1) + (formData.budget > budgetThreshold ? 5 : 0));
@@ -260,7 +253,7 @@ function PostJob() {
                             {/* Section 2: Job Description */}
                             <section className="bg-surface-container-lowest p-8 rounded-lg shadow-sm border border-slate-100">
                                 <label className="block text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-4">{t('postJob.jobDesc')}</label>
-                                <div className="min-h-[400px] border border-outline-variant/30 rounded-xl flex flex-col focus-within:ring-2 ring-primary/20 transition-shadow overflow-hidden bg-white">
+                                <div className="min-h-100 border border-outline-variant/30 rounded-xl flex flex-col focus-within:ring-2 ring-primary/20 transition-shadow overflow-hidden bg-white">
                                     {/* Toolbar */}
                                     <div className="flex flex-wrap items-center gap-1 p-3 bg-slate-50 border-b border-outline-variant/10">
                                         <button 
@@ -327,7 +320,7 @@ function PostJob() {
                                             const html = e.currentTarget.innerHTML;
                                             setFormData(prev => ({ ...prev, description: html }));
                                         }}
-                                        className="flex-1 p-6 outline-none text-on-surface leading-relaxed min-h-[300px] prose prose-slate max-w-none focus:bg-white"
+                                        className="flex-1 p-6 outline-none text-on-surface leading-relaxed min-h-75 prose prose-slate max-w-none focus:bg-white"
                                         placeholder={t('postJob.jobDescPlaceholder')}
                                         suppressContentEditableWarning={true}
                                     ></div>
@@ -349,7 +342,7 @@ function PostJob() {
                                         value={skillInput}
                                         onChange={(e) => setSkillInput(e.target.value)}
                                         onKeyDown={handleAddSkill}
-                                        className="bg-transparent border-none focus:ring-0 text-sm flex-1 min-w-[150px]"
+                                        className="bg-transparent border-none focus:ring-0 text-sm flex-1 min-w-37.5"
                                         placeholder={t('postJob.skillPlaceholder')}
                                         type="text"
                                     />
@@ -554,7 +547,7 @@ function PostJob() {
 
             {/* SUCCESS MODAL */}
             {showModal && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-on-surface/40 backdrop-blur-sm">
+                <div className="fixed inset-0 z-100 flex items-center justify-center bg-on-surface/40 backdrop-blur-sm">
                     <div className="bg-white rounded-lg p-10 max-w-sm text-center shadow-2xl animate-fade-in-up">
                         <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-6">
                             <span className="material-symbols-outlined text-4xl text-primary" style={{ fontVariationSettings: "'FILL' 1" }}>check_circle</span>

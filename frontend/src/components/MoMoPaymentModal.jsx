@@ -79,7 +79,7 @@ const MoMoPaymentModal = ({ amount, orderInfo, onClose, onSuccess }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+    <div className="fixed inset-0 z-100 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
       <div className="bg-white w-full max-w-2xl rounded-lg shadow-2xl overflow-hidden animate-scale-up">
         {/* Header */}
         <div className="px-6 py-4 border-b flex justify-between items-center bg-slate-50">
@@ -109,7 +109,7 @@ const MoMoPaymentModal = ({ amount, orderInfo, onClose, onSuccess }) => {
                     <img 
                         src={`https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(qrCodeUrl)}`} 
                         alt="MoMo QR Code"
-                        className="w-[200px] h-[200px]"
+                        className="w-50 h-50"
                     />
                 </div>
                 <div className="text-center">

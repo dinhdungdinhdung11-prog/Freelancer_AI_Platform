@@ -113,7 +113,7 @@ function Applications() {
                 <FreelancerTopNav profile={profile} username={username} notifications={[]} />
 
                 <main className="pt-24 px-4 md:px-10 pb-12 min-h-screen">
-                    <div className="max-w-[1400px] mx-auto">
+                    <div className="max-w-350 mx-auto">
                         {/* Header */}
                         <header className="mb-10 flex flex-col md:flex-row justify-between items-start md:items-end border-b border-slate-200 pb-8">
                             <div>
@@ -152,7 +152,7 @@ function Applications() {
                             </div>
                         ) : (
                             <div className="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-x-auto">
-                                <div className="min-w-[1000px]">
+                                <div className="min-w-250">
                                     <table className="w-full text-left border-collapse table-auto">
                                         <thead>
                                             <tr className="bg-slate-50/80 border-b border-slate-100">
@@ -223,7 +223,7 @@ function Applications() {
                                                                                 try {
                                                                                     await api.delete(`applications/${app.id}/`);
                                                                                     setApplications(prev => prev.filter(a => a.id !== app.id));
-                                                                                } catch (err) {
+                                                                                } catch {
                                                                                     alert(t('applications.deleteError') || "Không thể hủy ứng tuyển.");
                                                                                 }
                                                                             }

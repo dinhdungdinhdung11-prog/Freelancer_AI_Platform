@@ -39,12 +39,12 @@ const CheckoutForm = ({ amount, onSuccess, onClose }) => {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-8 animate-fade-in">
-      <div className="bg-white/[0.03] p-8 rounded-[2rem] border border-white/5 flex justify-between items-center mb-8">
+      <div className="bg-white/3 p-8 rounded-[2rem] border border-white/5 flex justify-between items-center mb-8">
         <span className="text-slate-400 font-bold uppercase tracking-widest text-[10px]">Deposit Amount</span>
         <span className="text-3xl font-black text-white">${parseFloat(amount).toFixed(2)}</span>
       </div>
 
-      <div className="stripe-element-container p-6 bg-white/[0.02] rounded-2xl border border-white/10">
+      <div className="stripe-element-container p-6 bg-white/2 rounded-2xl border border-white/10">
         <PaymentElement 
             options={{
                 layout: 'tabs',
@@ -105,11 +105,11 @@ const PaymentModal = ({ amount, onClose, onSuccess }) => {
   }, [amount]);
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#050808]/95 backdrop-blur-md animate-fade-in">
-      <div className="bg-[#0a1110] w-full max-w-xl rounded-[3rem] p-10 md:p-14 border border-white/10 shadow-[0_0_100px_rgba(16,185,129,0.1)] animate-scale-up relative overflow-hidden">
+    <div className="fixed inset-0 z-100 flex items-center justify-center p-4 bg-[#050808]/95 backdrop-blur-md animate-fade-in">
+      <div className="bg-[#0a1110] w-full max-w-xl rounded-xl p-10 md:p-14 border border-white/10 shadow-[0_0_100px_rgba(16,185,129,0.1)] animate-scale-up relative overflow-hidden">
         
         {/* Decor */}
-        <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-emerald-500 to-transparent"></div>
+        <div className="absolute top-0 left-0 w-full h-1 bg-linear-to-r from-transparent via-emerald-500 to-transparent"></div>
         
         {!clientSecret ? (
           <div className="py-20 flex flex-col items-center gap-6">
