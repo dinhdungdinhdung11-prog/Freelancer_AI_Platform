@@ -97,11 +97,24 @@ const ChatPage = () => {
         }
     }, [selectedUser]);
 
+    const prevUserIdRef = useRef(null);
+
     useEffect(() => {
         if (scrollRef.current) {
-            scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+            const { scrollTop, scrollHeight, clientHeight } = scrollRef.current;
+            // Check if user is near the bottom
+            const isNearBottom = scrollHeight - scrollTop - clientHeight < 150;
+            // Check if this is a new conversation loading
+            const isNewUser = prevUserIdRef.current !== selectedUser?.id;
+            
+            if (isNearBottom || isNewUser) {
+                scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+                if (messages.length > 0) {
+                    prevUserIdRef.current = selectedUser?.id;
+                }
+            }
         }
-    }, [messages]);
+    }, [messages, selectedUser]);
 
     const fetchConversations = async () => {
         try {
@@ -164,6 +177,13 @@ const ChatPage = () => {
             setSelectedFile(null);
             if (fileInputRef.current) fileInputRef.current.value = '';
             fetchConversations();
+            
+            // Cuộn xuống cuối ngay khi vừa gửi tin nhắn
+            setTimeout(() => {
+                if (scrollRef.current) {
+                    scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+                }
+            }, 50);
         } catch (error) {
             console.error("Error sending message:", error);
         } finally {
@@ -278,6 +298,17 @@ const ChatPage = () => {
                                                 <span className="material-symbols-outlined">more_vert</span>
                                             </button>
                                         </div>
+                                    </div>
+
+                                    {/* Safety Advisory Banner */}
+                                    <div className="bg-amber-50/80 border-b border-amber-200/60 px-6 py-3 flex items-start gap-3 shrink-0">
+                                        <span className="material-symbols-outlined text-amber-500 text-xl mt-0.5">security</span>
+                                        <p className="text-xs text-amber-900 leading-relaxed">
+                                            <strong className="font-bold uppercase tracking-wide mr-1">
+                                                {t('chat.safetyNotice', 'Lưu ý an toàn:')}
+                                            </strong> 
+                                            {t('chat.safetyDesc', 'Vui lòng trao đổi rõ ràng mọi thông tin quan trọng (Ngân sách, Deadline, Khối lượng công việc) tại đây. Nội dung chat sẽ được dùng làm bằng chứng để bảo vệ quyền lợi của bạn trong trường hợp có tranh chấp hoặc đánh giá sai lệch.')}
+                                        </p>
                                     </div>
 
                                     <div 

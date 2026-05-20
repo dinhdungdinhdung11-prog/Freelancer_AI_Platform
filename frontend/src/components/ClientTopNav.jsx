@@ -28,8 +28,14 @@ function ClientTopNav({ company, username, notifications = [] }) {
         }
     };
 
-    const companyDisplayName = company?.company_name || username;
-    const companyLogo = company?.logo || `https://ui-avatars.com/api/?name=${companyDisplayName}&background=006B5C&color=fff`;
+    const companyDisplayName = company?.company_name 
+        || (company?.user_info?.last_name || company?.user_info?.first_name 
+            ? `${company.user_info.last_name || ''} ${company.user_info.first_name || ''}`.trim() 
+            : null)
+        || company?.full_name 
+        || username;
+
+    const companyLogo = company?.logo || `https://ui-avatars.com/api/?name=${encodeURIComponent(companyDisplayName)}&background=006B5C&color=fff`;
 
     return (
         <nav className="fixed top-0 left-0 right-0 z-[100] bg-white/80 backdrop-blur-md border-b border-slate-200/50 shadow-xl shadow-teal-950/5 flex justify-between items-center px-6 py-3 font-['Inter'] antialiased">

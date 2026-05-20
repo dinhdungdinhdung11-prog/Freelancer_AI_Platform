@@ -18,7 +18,6 @@ class FreelancerSkill(models.Model):
     level = models.IntegerField(default=1, help_text="Scale 1-5")
     is_ai_extracted = models.BooleanField(default=False)
 
-from pgvector.django import VectorField
 
 # Class định nghĩa dữ liệu (Model/Entity) cho Job
 class Job(models.Model):
@@ -36,7 +35,7 @@ class Job(models.Model):
     deadline = models.DateField(blank=True, null=True)
     duration = models.CharField(max_length=50, blank=True, null=True)
     location = models.CharField(max_length=255, blank=True, null=True)
-    embedding = VectorField(dimensions=3072, null=True, blank=True)
+    embedding = models.JSONField(null=True, blank=True)
     
     required_skills = models.ManyToManyField(Skill, through='JobRequirement')
 

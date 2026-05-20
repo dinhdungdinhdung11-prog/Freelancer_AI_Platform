@@ -4,30 +4,108 @@ import api from '../api';
 import FreelancerSidebar from '../components/FreelancerSidebar';
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from 'recharts';
 import { useTranslation } from 'react-i18next';
+import confetti from 'canvas-confetti';
+
+// Synth sound effects using Web Audio API (Bulletproof, no static file paths needed)
+const playSound = (type, muted) => {
+    if (muted) return;
+    try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return;
+        const ctx = new AudioContext();
+        
+        if (type === 'quiz-complete') {
+            // Delightful arpeggio
+            const notes = [261.63, 329.63, 392.00, 523.25]; // C4, E4, G4, C5
+            notes.forEach((freq, idx) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.1);
+                gain.gain.setValueAtTime(0.06, ctx.currentTime + idx * 0.1);
+                gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + idx * 0.1 + 0.4);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(ctx.currentTime + idx * 0.1);
+                osc.stop(ctx.currentTime + idx * 0.1 + 0.5);
+            });
+        } else if (type === 'level-up') {
+            // Rising brassy triumphant tone
+            const now = ctx.currentTime;
+            const osc1 = ctx.createOscillator();
+            const osc2 = ctx.createOscillator();
+            const gainNode = ctx.createGain();
+            
+            osc1.type = 'sawtooth';
+            osc1.frequency.setValueAtTime(220, now); // A3
+            osc1.frequency.exponentialRampToValueAtTime(880, now + 0.8); // A5
+            
+            osc2.type = 'triangle';
+            osc2.frequency.setValueAtTime(277.18, now); // C#4
+            osc2.frequency.exponentialRampToValueAtTime(1108.73, now + 0.8); // C#6
+            
+            gainNode.gain.setValueAtTime(0.1, now);
+            gainNode.gain.exponentialRampToValueAtTime(0.0001, now + 1.0);
+            
+            osc1.connect(gainNode);
+            osc2.connect(gainNode);
+            gainNode.connect(ctx.destination);
+            
+            osc1.start(now);
+            osc2.start(now);
+            osc1.stop(now + 1.2);
+            osc2.stop(now + 1.2);
+        }
+    } catch (e) {
+        console.error("Audio synthesis error:", e);
+    }
+};
+
+const SPECIALTY_PRESETS = [
+    { id: 'Frontend', name: 'Frontend Engineer', icon: 'developer_mode', desc: 'React, Vue, Tailwind CSS' },
+    { id: 'Backend', name: 'Backend Engineer', icon: 'dns', desc: 'Django, Node.js, PostgreSQL' },
+    { id: 'Fullstack', name: 'Fullstack Developer', icon: 'layers', desc: 'SaaS Web Apps end-to-end' },
+    { id: 'AI/Data', name: 'AI & Data Specialist', icon: 'neurology', desc: 'Gemini AI, Python, ML models' },
+    { id: 'UI/UX', name: 'UI/UX Designer', icon: 'palette', desc: 'Figma prototypes, design systems' }
+];
 
 function Learning() {
     const { t, i18n } = useTranslation();
     const navigate = useNavigate();
     const userId = sessionStorage.getItem('user_id');
+
+    // XỬ LÝ ĐĂNG XUẤT
+    const handleLogout = (e) => {
+        if (e) e.preventDefault();
+        if (window.confirm(t('common.logoutConfirm'))) {
+            sessionStorage.clear();
+            navigate('/');
+        }
+    };
+
     const [profile, setProfile] = useState(null);
     const [loading, setLoading] = useState(true);
     
-    // STATES FOR PERSONALIZATION
+    // CAREER & ONBOARDING STATES
     const [careerGoal, setCareerGoal] = useState("");
+    const [goalPreference, setGoalPreference] = useState("both"); // "task" | "project" | "both"
+    const [monthlyTarget, setMonthlyTarget] = useState(() => {
+        const saved = localStorage.getItem("monthly_target");
+        return saved ? parseInt(saved) : 800;
+    });
+    const [weeklyHours, setWeeklyHours] = useState(() => {
+        const saved = localStorage.getItem("weekly_hours");
+        return saved ? parseInt(saved) : 15;
+    });
 
-    // Safely map milestone_badge to valid Material Icons
-    const getMilestoneIcon = (badgeStr) => {
-        if (!badgeStr) return 'flag';
-        const lower = badgeStr.toLowerCase();
-        if (lower.includes('junior') || lower.includes('beginner') || lower.includes('1')) return 'school';
-        if (lower.includes('mid') || lower.includes('intermediate') || lower.includes('2')) return 'military_tech';
-        if (lower.includes('senior') || lower.includes('advanced') || lower.includes('3')) return 'workspace_premium';
-        if (lower.includes('expert') || lower.includes('master')) return 'diamond';
-        // Check if it's a known valid material icon name (simple heuristic)
-        if (!badgeStr.includes('_level') && badgeStr.length < 20 && /^[a-z_]+$/.test(badgeStr)) return badgeStr;
-        return 'flag';
-    };
+    useEffect(() => {
+        localStorage.setItem("monthly_target", monthlyTarget);
+    }, [monthlyTarget]);
 
+    useEffect(() => {
+        localStorage.setItem("weekly_hours", weeklyHours);
+    }, [weeklyHours]);
+    
     const [analyzing, setAnalyzing] = useState(false);
     const [analysis, setAnalysis] = useState(null);
     const [completedTasks, setCompletedTasks] = useState({}); // { "mIdx-tIdx": true }
@@ -35,24 +113,23 @@ function Learning() {
     const [xp, setXp] = useState(0);
     const [level, setLevel] = useState(1);
     const [error, setError] = useState(null);
+    
+    // AUDIO SETTINGS
+    const [isMuted, setIsMuted] = useState(false);
 
-    // STATES FOR AI QUIZ (AUTO-VERIFICATION)
+    // DYNAMIC MATCHING OPPORTUNITIES STATE
+    const [opportunities, setOpportunities] = useState([]);
+    const [oppLoading, setOppLoading] = useState(false);
+    const [activeMilestoneSkills, setActiveMilestoneSkills] = useState("");
+    const [selectedMilestoneIndex, setSelectedMilestoneIndex] = useState(0);
+
+    // STATES FOR SECURE AI QUIZ
     const [quizModalOpen, setQuizModalOpen] = useState(false);
     const [quizLoading, setQuizLoading] = useState(false);
     const [currentQuiz, setCurrentQuiz] = useState([]);
     const [activeTaskKey, setActiveTaskKey] = useState(null); // "mIdx-tIdx"
     const [quizAnswers, setQuizAnswers] = useState({}); // { questionIndex: selectedOptionIndex }
     const [quizResult, setQuizResult] = useState(null);
-
-    // Scroll to result when quiz ends
-    useEffect(() => {
-        if (quizResult) {
-            setTimeout(() => {
-                const element = document.getElementById('quiz-result-view');
-                if (element) element.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }, 100);
-        }
-    }, [quizResult]);
 
     // STATES FOR MINI PROJECT GENERATOR
     const [projectModalOpen, setProjectModalOpen] = useState(false);
@@ -85,16 +162,33 @@ function Learning() {
     const [reviewLoading, setReviewLoading] = useState(false);
     const [reviewResult, setReviewResult] = useState(null);
 
-    // XỬ LÝ ĐĂNG XUẤT
-    const handleLogout = (e) => {
-        if (e) e.preventDefault();
-        if (window.confirm(t('common.logoutConfirm'))) {
-            sessionStorage.clear();
-            navigate('/');
+    // Safely map milestone_badge to valid Material Icons
+    const getMilestoneIcon = (badgeStr) => {
+        if (!badgeStr) return 'flag';
+        const lower = badgeStr.toLowerCase();
+        if (lower.includes('junior') || lower.includes('beginner') || lower.includes('1')) return 'school';
+        if (lower.includes('mid') || lower.includes('intermediate') || lower.includes('2')) return 'military_tech';
+        if (lower.includes('senior') || lower.includes('advanced') || lower.includes('3')) return 'workspace_premium';
+        if (lower.includes('expert') || lower.includes('master')) return 'diamond';
+        if (!badgeStr.includes('_level') && badgeStr.length < 20 && /^[a-z_]+$/.test(badgeStr)) return badgeStr;
+        return 'flag';
+    };
+
+    // FETCH REAL-TIME OPPORTUNITIES FROM DJANGO BACKEND
+    const fetchOpportunities = async (skillsList = "", preference = "both") => {
+        setOppLoading(true);
+        try {
+            const skillsParam = skillsList || (analysis?.skills_gap || []).join(',');
+            const res = await api.get(`ai-engine/recommended-opportunities/?skills=${encodeURIComponent(skillsParam)}&goal_preference=${preference}`);
+            setOpportunities(res.data.opportunities || []);
+        } catch (err) {
+            console.error("Lỗi khi tải việc làm đề xuất:", err);
+        } finally {
+            setOppLoading(false);
         }
     };
 
-    // LẤY THÔNG TIN USER TỪ BACKEND
+    // FETCH DATA
     const fetchUserData = async () => {
         try {
             const response = await api.get('freelancers/');
@@ -106,10 +200,16 @@ function Learning() {
                 setXp(myProfile.xp || 0);
                 setLevel(myProfile.level || 1);
                 
-                // Lấy lộ trình và task đã hoàn thành từ DB
                 if (myProfile.learning_roadmap) {
                     setAnalysis(myProfile.learning_roadmap);
-                    generateMockRadarData(myProfile.learning_roadmap, myProfile.completed_tasks || {});
+                    generateRadarData(myProfile.learning_roadmap, myProfile.completed_tasks || {});
+                    
+                    // Set active skills of current milestone
+                    const currentMilestone = myProfile.learning_roadmap.roadmap?.[selectedMilestoneIndex];
+                    if (currentMilestone) {
+                        const extractedSkills = currentMilestone.key_outcomes || [];
+                        setActiveMilestoneSkills(extractedSkills.join(','));
+                    }
                 }
                 if (myProfile.completed_tasks) {
                     setCompletedTasks(myProfile.completed_tasks);
@@ -119,6 +219,9 @@ function Learning() {
                 }
                 if (myProfile.interview_prep_data) {
                     setInterviewData(myProfile.interview_prep_data);
+                }
+                if (myProfile.saved_interview_question_ids) {
+                    setSavedQuestionIds(myProfile.saved_interview_question_ids);
                 }
                 fetchPracticeHistory();
             }
@@ -134,7 +237,26 @@ function Learning() {
         else setLoading(false);
     }, [userId]);
 
-    // LƯU CẬP NHẬT PROFILE VÀO BACKEND
+    // FETCH OPPORTUNITIES WHEN ACTIVE MILESTONE OR PREFERENCE CHANGES
+    useEffect(() => {
+        if (analysis) {
+            fetchOpportunities(activeMilestoneSkills, goalPreference);
+        }
+    }, [activeMilestoneSkills, goalPreference, analysis]);
+
+    // ANTI-CHEAT FRONTEND: WARN USER WHEN SWITCHING TABS DURING ACTIVE QUIZ
+    useEffect(() => {
+        const handleVisibilityChange = () => {
+            if (document.hidden && quizModalOpen && !quizResult) {
+                alert("CẢNH BÁO CHỐNG GIAN LẬN (Anti-Cheat Active): Vui lòng không chuyển tab hoặc rời màn hình khi đang làm bài test để đảm bảo kết quả trung thực!");
+            }
+        };
+        document.addEventListener("visibilitychange", handleVisibilityChange);
+        return () => {
+            document.removeEventListener("visibilitychange", handleVisibilityChange);
+        };
+    }, [quizModalOpen, quizResult]);
+
     const updateProfileData = async (updateData) => {
         if (!profile) return;
         try {
@@ -144,34 +266,60 @@ function Learning() {
         }
     };
 
-    // GENERATE RADAR DATA (Mock base on roadmap)
-    const generateMockRadarData = (roadmapData, completed) => {
-        if (!roadmapData || !roadmapData.roadmap) return;
-        // Gom nhóm kỹ năng từ Milestone title
-        const skills = {};
-        roadmapData.roadmap.forEach((m, mIdx) => {
-            const skillName = m.milestone.split(':')[0].substring(0, 15); // Lấy chữ đầu làm tên kỹ năng
-            if (!skills[skillName]) skills[skillName] = { total: 0, done: 0 };
-            m.tasks.forEach((t, tIdx) => {
-                skills[skillName].total++;
-                if (completed[`${mIdx}-${tIdx}`]) skills[skillName].done++;
+    // GENERATE CORE SKILLS RADAR DATA BASED ON REAL SKILL GAPS/JD SKILLS
+    const generateRadarData = (roadmapData, completed) => {
+        if (!roadmapData) return;
+        
+        // Extract 6-8 core technical skills from the roadmap analysis
+        const jdSkills = roadmapData.jd_skills || [];
+        const gapSkills = roadmapData.skills_gap || [];
+        const uniqueSkills = [...new Set([...jdSkills, ...gapSkills])].slice(0, 6);
+
+        if (uniqueSkills.length === 0) {
+            // Fallback to milestone name extraction
+            const fallbackSkills = {};
+            roadmapData.roadmap?.forEach((m, mIdx) => {
+                const skillName = m.milestone.split(':')[0].substring(0, 15);
+                if (!fallbackSkills[skillName]) fallbackSkills[skillName] = { total: 0, done: 0 };
+                m.tasks?.forEach((task, tIdx) => {
+                    fallbackSkills[skillName].total++;
+                    if (completed[`${mIdx}-${tIdx}`]) fallbackSkills[skillName].done++;
+                });
             });
+
+            const data = Object.keys(fallbackSkills).map(key => ({
+                subject: key,
+                A: fallbackSkills[key].total === 0 ? 0 : Math.round((fallbackSkills[key].done / fallbackSkills[key].total) * 100),
+                fullMark: 100,
+            }));
+            
+            while (data.length < 3) data.push({ subject: 'Core Tech', A: 40, fullMark: 100 });
+            setRadarData(data.slice(0, 6));
+            return;
+        }
+
+        // Map real skills to levels calculated by completed tasks
+        const totalRoadmapTasks = roadmapData.roadmap?.reduce((acc, m) => acc + (m.tasks?.length || 0), 0) || 1;
+        const totalCompleted = Object.keys(completed).length;
+        const completionRate = Math.round((totalCompleted / totalRoadmapTasks) * 100);
+
+        const data = uniqueSkills.map((skill, index) => {
+            // Assign varying baseline progress values based on completion rate + skill gaps
+            const isMissing = gapSkills.includes(skill);
+            const baselineProgress = isMissing ? 30 : 65;
+            const computedProgress = Math.min(100, baselineProgress + Math.round(completionRate * 0.4));
+            return {
+                subject: skill.substring(0, 12),
+                A: computedProgress,
+                fullMark: 100
+            };
         });
 
-        const data = Object.keys(skills).map(key => ({
-            subject: key,
-            A: skills[key].total === 0 ? 0 : Math.round((skills[key].done / skills[key].total) * 100),
-            fullMark: 100,
-        }));
-        
-        // Cần ít nhất 3 đỉnh cho Radar
-        while(data.length < 3) {
-            data.push({ subject: 'Soft Skills', A: 20, fullMark: 100 });
-        }
-        setRadarData(data.slice(0, 6)); // Giới hạn 6 đỉnh cho đẹp
+        while (data.length < 3) data.push({ subject: 'Soft Skills', A: 70, fullMark: 100 });
+        setRadarData(data);
     };
 
-    // HÀM GỌI AI PHÂN TÍCH LỘ TRÌNH HỌC TẬP MỚI
+    // GENERATE AI ROADMAP
     const handleGenerateRoadmap = async () => {
         if (!profile?.cv_url) {
             setError(t('profile.noCV'));
@@ -185,10 +333,16 @@ function Learning() {
             const response = await api.post('ai-analyze-cv/', { career_goal: careerGoal });
             const data = response.data.analysis;
             setAnalysis(data);
-            setCompletedTasks({}); // Reset
-            setInterviewData(null); // Clear stale interview data UI
-            generateMockRadarData(data, {});
+            setCompletedTasks({}); 
+            setInterviewData(null); 
+            generateRadarData(data, {});
             setExpandedMilestones({0: true});
+            setSelectedMilestoneIndex(0);
+            
+            // Set active skills of milestone 0
+            if (data.roadmap?.[0]) {
+                setActiveMilestoneSkills((data.roadmap[0].key_outcomes || []).join(','));
+            }
             
             updateProfileData({ completed_tasks: {} });
         } catch (error) {
@@ -199,7 +353,24 @@ function Learning() {
         }
     };
 
-    // HÀM TẠO BỘ CÂU HỎI PHỎNG VẤN
+    // RESET ROADMAP VIA BACKEND API (Anti-Cheat / Clean state)
+    const handleResetRoadmap = async () => {
+        if (!window.confirm(t('learning.confirmChangeGoal'))) return;
+        try {
+            await api.post('ai-engine/regenerate-roadmap/');
+            setAnalysis(null);
+            setInterviewData(null);
+            setCompletedTasks({});
+            setOpportunities([]);
+            setRadarData([]);
+            setSelectedMilestoneIndex(0);
+            setActiveMilestoneSkills("");
+        } catch (err) {
+            console.error("Lỗi reset lộ trình:", err);
+        }
+    };
+
+    // INTERVIEW KIT CREATION
     const handleGenerateInterview = async (forceAi = false) => {
         setGeneratingInterview(true);
         setError("");
@@ -218,7 +389,6 @@ function Learning() {
         }
     };
 
-    // HÀM LƯU BỘ CÂU HỎI VÀO MY PRACTICE
     const fetchPracticeHistory = async () => {
         try {
             const res = await api.get('ai-engine/practice-history/');
@@ -243,17 +413,7 @@ function Learning() {
         }
     };
 
-    // SCROLL TO TOP WHEN FILTER CHANGES
-    useEffect(() => {
-        const listContainer = document.querySelector('.interview-list-container');
-        if (listContainer) {
-            listContainer.scrollTo({ top: 0, behavior: 'smooth' });
-        } else {
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
-    }, [interviewFilterCat, interviewFilterDiff, interviewFilterCompany]);
-
-    // HÀM LUYỆN TẬP PHỎNG VẤN
+    // PRACTICE CLICK
     const handlePracticeClick = (question) => {
         setSelectedQuestion(question);
         setPracticeModalOpen(true);
@@ -261,6 +421,7 @@ function Learning() {
         setReviewResult(null);
     };
 
+    // SUBMIT MOCK INTERVIEW RESPONSE
     const handleSubmitAnswer = async () => {
         if (!userAnswer.trim()) return;
         setReviewLoading(true);
@@ -271,12 +432,24 @@ function Learning() {
                 user_answer: userAnswer
             });
             setReviewResult(response.data);
-            fetchPracticeHistory(); // Refresh history
             
-            // Re-fetch profile to get updated readiness score if necessary
-            const profRes = await api.get('freelancers/me/');
-            if (profRes.data.interview_prep_data) {
-                setInterviewData(profRes.data.interview_prep_data);
+            // Confetti if score >= 80%
+            if (response.data.score >= 80) {
+                playSound('quiz-complete', isMuted);
+                confetti({
+                    particleCount: 80,
+                    spread: 60,
+                    origin: { y: 0.8 }
+                });
+            }
+            
+            fetchPracticeHistory();
+            
+            const profRes = await api.get('freelancers/');
+            const allProfiles = profRes.data.results || profRes.data;
+            const myProfile = allProfiles.find(p => String(p.user) === String(userId));
+            if (myProfile && myProfile.interview_prep_data) {
+                setInterviewData(myProfile.interview_prep_data);
             }
         } catch (error) {
             console.error("Lỗi đánh giá câu trả lời:", error);
@@ -286,16 +459,13 @@ function Learning() {
         }
     };
 
-    // HÀM IN PDF
     const handlePrintPDF = () => {
         window.print();
     };
 
-    // HÀM CLICK VÀO TASK (LÀM QUIZ)
+    // CLICKING A TASK (Triggers AI quiz request with task_key)
     const handleTaskClick = async (mIdx, tIdx, taskTitle) => {
         const key = `${mIdx}-${tIdx}`;
-        if (completedTasks[key]) return; // Đã xong rồi thì bỏ qua
-
         setActiveTaskKey(key);
         setQuizModalOpen(true);
         setQuizLoading(true);
@@ -306,7 +476,8 @@ function Learning() {
         try {
             const response = await api.post('ai-engine/generate-quiz/', {
                 task_title: taskTitle,
-                career_goal: careerGoal
+                career_goal: careerGoal,
+                task_key: key
             });
             setCurrentQuiz(response.data.quiz);
         } catch (err) {
@@ -317,37 +488,64 @@ function Learning() {
         }
     };
 
-    // CHẤM ĐIỂM QUIZ (Cần 80% đúng, tức 8/10)
-    const handleSubmitQuiz = () => {
-        let score = 0;
-        currentQuiz.forEach((q, idx) => {
-            if (quizAnswers[idx] === q.correct_answer_index) score++;
-        });
-
-        const passingScore = Math.ceil(currentQuiz.length * 0.8);
-
-        if (score >= passingScore) {
-            setQuizResult({ success: true, score: score, total: currentQuiz.length });
+    // SECURE BACKEND GRADED SUBMISSION
+    const handleSubmitQuiz = async () => {
+        if (Object.keys(quizAnswers).length < currentQuiz.length) return;
+        setQuizLoading(true);
+        setQuizResult(null);
+        try {
+            const response = await api.post('ai-engine/verify-quiz-submission/', {
+                task_key: activeTaskKey,
+                selected_answers: quizAnswers
+            });
             
-            const newTasks = { ...completedTasks, [activeTaskKey]: true };
-            setCompletedTasks(newTasks);
-            
-            const newXp = xp + 100; // Tăng XP lên 100 cho 10 câu
-            const newLevel = Math.floor(newXp / 500) + 1;
-            setXp(newXp);
-            setLevel(newLevel);
+            const data = response.data;
+            setQuizResult({
+                success: data.success,
+                score: data.score,
+                total: data.total,
+                details: data.details,
+                message: data.success ? "" : t('learning.quiz.passingScore', { count: Math.ceil(data.total * 0.8) }) + " " + t('learning.quiz.tryAgain')
+            });
 
-            updateProfileData({ completed_tasks: newTasks, xp: newXp, level: newLevel });
-            generateMockRadarData(analysis, newTasks); // Cập nhật lại Radar
-            
-            // let user read explanations if they want
-            // setTimeout(() => setQuizModalOpen(false), 3000);
-        } else {
-            setQuizResult({ success: false, score: score, total: currentQuiz.length, message: t('learning.quiz.passingScore', { count: passingScore }) + " " + t('learning.quiz.tryAgain') });
+            if (data.success) {
+                playSound('quiz-complete', isMuted);
+                confetti({
+                    particleCount: 150,
+                    spread: 80,
+                    origin: { y: 0.6 }
+                });
+
+                const newTasks = { ...completedTasks, [activeTaskKey]: true };
+                setCompletedTasks(newTasks);
+                
+                // Audio level-up chime if level upgraded
+                if (data.new_level > level) {
+                    setTimeout(() => {
+                        playSound('level-up', isMuted);
+                        confetti({
+                            particleCount: 200,
+                            spread: 120,
+                            colors: ['#ffd700', '#ff4500', '#10b981']
+                        });
+                    }, 600);
+                }
+                
+                setXp(data.new_xp);
+                setLevel(data.new_level);
+                
+                generateRadarData(analysis, newTasks);
+                fetchOpportunities(activeMilestoneSkills, goalPreference);
+            }
+        } catch (err) {
+            console.error("Lỗi chấm điểm quiz", err);
+            setQuizResult({ success: false, message: t('learning.quiz.failed') });
+        } finally {
+            setQuizLoading(false);
         }
     };
 
-    // HÀM SINH DỰ ÁN MINI
+    // MINI PROJECT GENERATION
     const handleGenerateProject = async () => {
         setProjectLoading(true);
         setGeneratedProject(null);
@@ -363,7 +561,6 @@ function Learning() {
         }
     };
 
-    // LƯU DỰ ÁN VÀO PORTFOLIO
     const handleSaveProject = async () => {
         if (!generatedProject) return;
         setSavingProject(true);
@@ -375,13 +572,12 @@ function Learning() {
         alert(t('learning.project.saved'));
     };
 
-    // TÍNH TOÁN TIẾN ĐỘ
     const calculateProgress = () => {
         if (!analysis || !analysis.roadmap) return 0;
         let total = 0;
         let completed = 0;
         analysis.roadmap.forEach((m, mIdx) => {
-            m.tasks.forEach((t, tIdx) => {
+            m.tasks?.forEach((t, tIdx) => {
                 total++;
                 if (completedTasks[`${mIdx}-${tIdx}`]) completed++;
             });
@@ -391,127 +587,188 @@ function Learning() {
 
     const progress = calculateProgress();
 
-    if (loading) return <div className="flex justify-center items-center min-h-screen text-teal-600 font-bold">{t('common.loading')}</div>;
+    // MILESTONE COMPLETION STATE DETECTOR
+    const isMilestoneCompleted = (mIdx) => {
+        if (!analysis?.roadmap?.[mIdx]) return false;
+        const tasks = analysis.roadmap[mIdx].tasks || [];
+        if (tasks.length === 0) return false;
+        return tasks.every((_, tIdx) => completedTasks[`${mIdx}-${tIdx}`]);
+    };
+
+    const isMilestoneInProgress = (mIdx) => {
+        if (!analysis?.roadmap?.[mIdx]) return false;
+        if (isMilestoneCompleted(mIdx)) return false;
+        const tasks = analysis.roadmap[mIdx].tasks || [];
+        return tasks.some((_, tIdx) => completedTasks[`${mIdx}-${tIdx}`]) || mIdx === selectedMilestoneIndex;
+    };
+
+    if (loading) {
+        return (
+            <div className="flex flex-col justify-center items-center min-h-screen bg-white text-teal-650 font-bold">
+                <span className="material-symbols-outlined animate-spin text-5xl mb-4">sync</span>
+                <p className="text-sm tracking-wider uppercase">{t('common.loading')}</p>
+            </div>
+        );
+    }
+
+    const userDisplayName = profile?.user_info?.last_name || profile?.user_info?.first_name
+        ? `${profile.user_info.last_name || ''} ${profile.user_info.first_name || ''}`.trim()
+        : profile?.full_name || sessionStorage.getItem('username') || 'User';
 
     return (
-        <div className="bg-slate-50 min-h-screen font-['Inter'] relative">
-            <nav className="fixed top-0 w-full z-50 glass-nav flex justify-between items-center px-6 py-3 shadow-xl shadow-teal-950/5">
+        <div className="bg-slate-50 min-h-screen text-slate-900 font-['Inter'] relative antialiased selection:bg-teal-500 selection:text-slate-950">
+            {/* Header/Nav Glassmorphism */}
+            <nav className="fixed top-0 w-full z-50 bg-white/80 backdrop-blur-xl flex justify-between items-center px-6 py-4 border-b border-slate-200/60 shadow-md">
                 <div className="flex items-center gap-4">
-                    <span className="text-xl font-bold tracking-tighter text-teal-700">FreelanceAI</span>
-                    <div className="hidden md:flex ml-8 gap-6"></div>
+                    <span className="text-2xl font-black tracking-tight bg-gradient-to-r from-teal-600 to-indigo-600 bg-clip-text text-transparent cursor-pointer" onClick={() => navigate('/dashboard')}>FreelanceAI</span>
                 </div>
                 <div className="flex items-center gap-4">
-                    <div className="hidden sm:flex items-center gap-2 px-3 py-1 bg-teal-50 rounded-full border border-teal-100 shadow-sm cursor-help" title={`Next level in ${500 - (xp % 500)} XP`}>
-                        <span className="material-symbols-outlined text-teal-600 text-sm">stars</span>
-                        <span className="text-xs font-bold text-teal-700">{xp} XP</span>
-                        <span className="text-[10px] bg-teal-600 text-white px-1.5 py-0.5 rounded-md ml-1">LV {level}</span>
-                    </div>
+                    {/* Audio Toggle */}
                     <button 
-                        onClick={() => navigate('/notifications')}
-                        className="p-2 text-slate-500 hover:bg-teal-50/50 rounded-full transition-colors active:scale-95 duration-200 relative"
+                        onClick={() => setIsMuted(!isMuted)}
+                        className={`p-2 rounded-xl transition-all duration-200 border ${isMuted ? 'text-slate-455 border-slate-200 bg-slate-100/20' : 'text-teal-600 border-teal-500/20 bg-teal-50'}`}
+                        title={isMuted ? "Unmute sounds" : "Mute sounds"}
                     >
-                        <span className="material-symbols-outlined">notifications</span>
+                        <span className="material-symbols-outlined text-base">{isMuted ? 'volume_off' : 'volume_up'}</span>
                     </button>
-                    <button className="p-2 text-slate-500 hover:bg-teal-50/50 rounded-full transition-colors active:scale-95 duration-200">
-                        <span className="material-symbols-outlined">dark_mode</span>
-                    </button>
-                    <div className="h-8 w-[1px] bg-outline-variant/30 mx-2"></div>
-                    <span className="text-sm font-medium tracking-tight text-teal-600">
-                        {sessionStorage.getItem('username') || 'User'}
+
+                    <div className="hidden sm:flex items-center gap-2.5 px-3 py-1.5 bg-indigo-50 rounded-xl border border-indigo-100 shadow-inner cursor-help" title={`Next level in ${500 - (xp % 500)} XP`}>
+                        <span className="material-symbols-outlined text-teal-600 text-sm animate-pulse">stars</span>
+                        <span className="text-xs font-black text-indigo-700">{xp} XP</span>
+                        <span className="text-[10px] bg-indigo-600 text-white font-extrabold px-2 py-0.5 rounded-lg ml-1">LV {level}</span>
+                    </div>
+
+                    <div className="h-8 w-[1px] bg-slate-200 mx-2"></div>
+                    <span className="text-sm font-semibold tracking-tight text-slate-700">
+                        {userDisplayName}
                     </span>
-                    <div className="h-10 w-10 rounded-full overflow-hidden border-2 border-teal-100 bg-slate-100">
-                        <img alt="User" className="w-full h-full object-cover" src={profile?.avatar || `https://ui-avatars.com/api/?name=${sessionStorage.getItem('username') || 'User'}`} />
+                    <div className="h-10 w-10 rounded-full overflow-hidden border border-slate-200 bg-slate-100 shrink-0">
+                        <img alt="User avatar" className="w-full h-full object-cover" src={profile?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(userDisplayName)}&background=00bfa5&color=fff`} />
                     </div>
                 </div>
             </nav>
 
             <FreelancerSidebar profile={profile} username={sessionStorage.getItem('username')} handleLogout={handleLogout} />
 
-            <main className="md:ml-64 pt-24 pb-12 px-8">
-                <div className="max-w-6xl mx-auto">
+            <main className="md:ml-64 pt-28 pb-20 px-4 md:px-8">
+                <div className="max-w-7xl mx-auto">
                     
-                    {/* Hero Section */}
-                    <div className="mb-10 bg-white rounded-[2.5rem] p-8 shadow-sm border border-slate-200/60 relative overflow-hidden">
-                        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
-                            <div>
-                                <div className="inline-flex items-center gap-2 bg-rose-50 text-rose-600 px-3 py-1 rounded-full text-xs font-bold mb-4 border border-rose-100">
+                    {/* Immersive Hero Onboarding */}
+                    <div className="mb-10 bg-gradient-to-br from-white via-indigo-50/20 to-slate-50 rounded-[2.5rem] p-8 border border-indigo-100 shadow-md relative overflow-hidden">
+                        <div className="absolute top-0 right-0 w-96 h-96 bg-indigo-400/5 rounded-full blur-[100px] pointer-events-none" />
+                        <div className="absolute -bottom-20 -left-20 w-80 h-80 bg-teal-500/5 rounded-full blur-[80px] pointer-events-none" />
+                        
+                        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                            <div className="lg:col-span-8">
+                                <div className="inline-flex items-center gap-2 bg-teal-50 text-teal-600 px-3 py-1 rounded-full text-xs font-bold mb-4 border border-teal-100">
                                     <span className="material-symbols-outlined text-sm">local_fire_department</span>
-                                    {t('learning.xpStreak')}
+                                    AI-POWERED GROWTH HUB
                                 </div>
-                                <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight mb-4">{t('learning.targetTitle')}</h1>
-                                <p className="text-slate-500 mb-6 leading-relaxed">{t('learning.targetSubtitle')}</p>
+                                <h1 className="text-3xl md:text-4xl font-black text-slate-900 tracking-tight mb-4">
+                                    Lộ Trình Học Tập & <span className="bg-gradient-to-r from-teal-600 to-cyan-600 bg-clip-text text-transparent">Chinh Phục Thu Nhập</span>
+                                </h1>
+                                <p className="text-slate-655 text-sm md:text-base mb-8 max-w-2xl leading-relaxed">
+                                    Chuyển đổi kỹ năng của bạn thành nguồn tài chính bền vững. AI phân tích CV của bạn để đề xuất lộ trình tối ưu và kết nối trực tiếp với các dự án thực tế trên sàn.
+                                </p>
                                 
                                 {!analysis ? (
-                                    <div className="flex gap-3 max-w-md">
-                                        <input 
-                                            type="text" 
-                                            value={careerGoal}
-                                            onChange={(e) => setCareerGoal(e.target.value)}
-                                            placeholder={t('learning.goalPlaceholder')}
-                                            className="flex-1 bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-sm focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none transition-all"
-                                        />
-                                        <button 
-                                            onClick={handleGenerateRoadmap}
-                                            disabled={analyzing}
-                                            className="bg-teal-600 text-white px-6 py-3 rounded-2xl font-bold hover:bg-teal-700 transition-all shadow-lg shadow-teal-900/10 disabled:bg-slate-200 disabled:text-slate-400 flex items-center justify-center min-w-[120px]"
-                                        >
-                                            {analyzing ? <span className="material-symbols-outlined animate-spin">sync</span> : t('learning.createRoadmap')}
-                                        </button>
+                                    <div className="space-y-6 max-w-4xl">
+                                        <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest">Bước 1: Chọn Kỹ Năng / Định Hướng Nghề Nghiệp</label>
+                                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                                            {SPECIALTY_PRESETS.map((preset) => (
+                                                <button
+                                                    key={preset.id}
+                                                    onClick={() => setCareerGoal(preset.name)}
+                                                    className={`p-4 rounded-2xl border text-center transition-all flex flex-col items-center justify-center gap-2 group ${careerGoal === preset.name ? 'border-teal-555 bg-teal-50 text-teal-650 shadow-[0_0_15px_rgba(0,191,165,0.1)]' : 'border-slate-200 bg-white hover:border-slate-350 hover:bg-slate-50'}`}
+                                                >
+                                                    <span className={`material-symbols-outlined text-2xl ${careerGoal === preset.name ? 'text-teal-650' : 'text-slate-400 group-hover:text-slate-600'}`}>{preset.icon}</span>
+                                                    <div>
+                                                        <div className="text-xs font-black leading-snug text-slate-800">{preset.id}</div>
+                                                        <div className="text-[9px] text-slate-500 mt-1 line-clamp-1">{preset.desc}</div>
+                                                    </div>
+                                                </button>
+                                            ))}
+                                        </div>
+
+                                        <div className="flex flex-col sm:flex-row gap-4 items-center pt-2">
+                                            <div className="w-full sm:flex-1">
+                                                <input 
+                                                    type="text" 
+                                                    value={careerGoal}
+                                                    onChange={(e) => setCareerGoal(e.target.value)}
+                                                    placeholder="Hoặc tự gõ mục tiêu nghề nghiệp của bạn..."
+                                                    className="w-full bg-white border border-slate-200 rounded-2xl px-5 py-4 text-sm focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none transition-all text-slate-900 shadow-sm"
+                                                />
+                                            </div>
+                                            <button 
+                                                onClick={handleGenerateRoadmap}
+                                                disabled={analyzing || !careerGoal.trim()}
+                                                className="w-full sm:w-auto bg-gradient-to-r from-teal-500 to-cyan-500 text-slate-950 px-8 py-4 rounded-2xl font-black hover:brightness-110 active:scale-95 transition-all shadow-md disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none flex items-center justify-center min-w-[180px] shrink-0"
+                                            >
+                                                {analyzing ? <span className="material-symbols-outlined animate-spin">sync</span> : 'Bắt Đầu Phân Tích'}
+                                            </button>
+                                        </div>
                                     </div>
                                 ) : (
-                                    <div className="flex items-center gap-4">
-                                        <div className="bg-slate-100 px-4 py-2 rounded-xl border border-slate-200 flex items-center gap-2">
-                                            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">{t('learning.currentGoal')}</span>
-                                            <span className="font-bold text-slate-800">{careerGoal || profile?.career_goal || "Unknown"}</span>
+                                    <div className="flex flex-wrap items-center gap-4">
+                                        <div className="bg-white px-4 py-3 rounded-2xl border border-slate-200 flex items-center gap-3 shadow-sm">
+                                            <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">MỤC TIÊU HIỆN TẠI</span>
+                                            <span className="font-extrabold text-teal-650 text-sm">{careerGoal || profile?.career_goal || "Unknown"}</span>
                                         </div>
                                         <button 
-                                            onClick={() => {
-                                                if (window.confirm(t('learning.confirmChangeGoal'))) {
-                                                    setAnalysis(null);
-                                                    setInterviewData(null); // Clear old interview data
-                                                }
-                                            }}
-                                            className="text-teal-600 text-sm font-bold hover:underline flex items-center gap-1"
+                                            onClick={handleResetRoadmap}
+                                            className="px-5 py-3 rounded-2xl border border-slate-200 bg-white text-slate-650 hover:text-rose-600 hover:border-rose-350 transition-all font-bold text-xs flex items-center gap-1.5 shadow-sm"
                                         >
                                             <span className="material-symbols-outlined text-sm">refresh</span>
-                                            {t('learning.changeGoal')}
+                                            Thay đổi mục tiêu
                                         </button>
                                     </div>
                                 )}
                             </div>
-                            <div className="hidden lg:flex justify-end gap-4">
-                                <div className="bg-teal-50 rounded-3xl p-6 border border-teal-100 w-full max-w-[200px] flex flex-col justify-center">
-                                    <div className="flex items-center justify-between mb-4">
-                                        <span className="text-xs font-bold text-teal-600 uppercase">{t('learning.overallProgress')}</span>
-                                        <span className="text-xl font-black text-teal-700">{progress}%</span>
+                            
+                            <div className="lg:col-span-4 flex justify-end">
+                                {analysis ? (
+                                    <div className="bg-white rounded-3xl p-6 border border-slate-200 w-full max-w-[280px] shadow-sm">
+                                        <div className="flex items-center justify-between mb-4">
+                                            <span className="text-xs font-black text-indigo-650 uppercase tracking-wider">Tiến độ tổng quan</span>
+                                            <span className="text-xl font-black text-teal-650">{progress}%</span>
+                                        </div>
+                                        <div className="w-full bg-slate-100 h-2.5 rounded-full mb-3 overflow-hidden">
+                                            <div className="bg-gradient-to-r from-teal-500 to-cyan-400 h-full transition-all duration-1000" style={{ width: `${progress}%` }}></div>
+                                        </div>
+                                        <p className="text-[10px] text-slate-500 font-bold">
+                                            Đã hoàn thành {Object.keys(completedTasks).length} nhiệm vụ
+                                        </p>
                                     </div>
-                                    <div className="w-full bg-teal-200/40 h-3 rounded-full mb-2 overflow-hidden">
-                                        <div className="bg-teal-600 h-full transition-all duration-1000" style={{ width: `${progress}%` }}></div>
+                                ) : (
+                                    <div className="bg-white border border-dashed border-slate-200 rounded-3xl p-6 text-center w-full max-w-[280px] shadow-sm">
+                                        <span className="material-symbols-outlined text-slate-400 text-4xl mb-2">timeline</span>
+                                        <p className="text-[11px] text-slate-500 leading-normal">Điền mục tiêu nghề nghiệp để kích hoạt phân tích năng lực.</p>
                                     </div>
-                                    <p className="text-[9px] text-teal-600/70 font-medium">Completed {Object.keys(completedTasks).length} {t('learning.tasksCompleted')}</p>
-                                </div>
+                                )}
                             </div>
                         </div>
                     </div>
 
                     {error && (
-                        <div className="mb-8 p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl flex items-center gap-3">
-                            <span className="material-symbols-outlined">error</span>
+                        <div className="mb-8 p-4 bg-rose-500/10 border border-rose-500/20 text-rose-300 rounded-2xl flex items-center gap-3">
+                            <span className="material-symbols-outlined text-rose-400">error</span>
                             <p className="text-sm font-semibold">{error}</p>
                         </div>
                     )}
 
-                    {/* TABS */}
-                    <div className="flex border-b border-slate-200 mb-8 mt-2">
+                    {/* Navigation Tabs */}
+                    <div className="flex items-center gap-2 bg-slate-100 border border-slate-200 p-1.5 rounded-2xl mb-8 mt-2 max-w-fit shadow-inner">
                         <button 
                             onClick={() => setActiveTab("roadmap")}
-                            className={`px-6 py-3 font-bold text-sm border-b-2 transition-colors ${activeTab === "roadmap" ? "border-teal-600 text-teal-700" : "border-transparent text-slate-500 hover:text-slate-800"}`}
+                            className={`px-6 py-2.5 font-black text-sm rounded-xl transition-all duration-300 shrink-0 flex items-center gap-2 ${activeTab === "roadmap" ? "bg-teal-500 text-slate-950 shadow-md font-black" : "text-slate-500 hover:text-slate-700 hover:bg-slate-200/50"}`}
                         >
+                            <span className="material-symbols-outlined text-sm">route</span>
                             {t('learning.roadmapTab')}
                         </button>
                         <button 
                             onClick={() => setActiveTab("interview")}
-                            className={`px-6 py-3 font-bold text-sm border-b-2 transition-colors flex items-center gap-2 ${activeTab === "interview" ? "border-indigo-600 text-indigo-700" : "border-transparent text-slate-500 hover:text-slate-800"}`}
+                            className={`px-6 py-2.5 font-black text-sm rounded-xl transition-all duration-300 shrink-0 flex items-center gap-2 ${activeTab === "interview" ? "bg-indigo-600 text-white shadow-md font-black" : "text-slate-500 hover:text-slate-700 hover:bg-slate-200/50"}`}
                         >
                             <span className="material-symbols-outlined text-sm">record_voice_over</span>
                             {t('learning.interviewTab')}
@@ -519,289 +776,387 @@ function Learning() {
                     </div>
 
                     {activeTab === "roadmap" ? (
-                    <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
-                        {/* LEFT: Dynamic Roadmap */}
-                        <div className="xl:col-span-2 space-y-6">
+                    <div className="grid grid-cols-1 xl:grid-cols-12 gap-8">
+                        {/* LEFT COLUMN: GLOWING VERTICAL TIMELINE ROADMAP */}
+                        <div className="xl:col-span-8 space-y-6">
                             <div className="flex items-center justify-between px-2">
                                 <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
                                     <span className="material-symbols-outlined text-teal-600">route</span>
-                                    {t('learning.roadmapTab')}
+                                    Lộ Trình Phát Triển Năng Lực
                                 </h2>
-                                <span className="text-xs font-medium text-slate-500 bg-slate-200/50 px-3 py-1 rounded-full border border-slate-200">
-                                    Click task to start AI Quiz
+                                <span className="text-[10px] font-bold text-slate-600 bg-white border border-slate-200 px-3 py-1 rounded-full">
+                                    Click task để làm bài đánh giá
                                 </span>
                             </div>
 
                             {analysis ? (
-                                <div className="space-y-4">
-                                    {analysis.roadmap?.map((milestone, mIdx) => (
-                                        <div key={mIdx} className="bg-white rounded-3xl border border-slate-200/60 shadow-sm overflow-hidden">
+                                <div className="relative pl-4 space-y-2">
+                                    {analysis.roadmap?.map((milestone, mIdx) => {
+                                        const completed = isMilestoneCompleted(mIdx);
+                                        const inProgress = isMilestoneInProgress(mIdx);
+                                        const isSelected = selectedMilestoneIndex === mIdx;
+
+                                        return (
                                             <div 
-                                                onClick={() => setExpandedMilestones(prev => ({...prev, [mIdx]: !prev[mIdx]}))}
-                                                className="p-5 bg-slate-50/50 border-b border-slate-100 flex items-center justify-between cursor-pointer hover:bg-slate-100 transition-colors"
+                                                key={mIdx} 
+                                                className="relative pl-10 pb-8 cursor-pointer"
+                                                onClick={() => {
+                                                    setSelectedMilestoneIndex(mIdx);
+                                                    const extractedSkills = milestone.key_outcomes || [];
+                                                    setActiveMilestoneSkills(extractedSkills.join(','));
+                                                    setExpandedMilestones(prev => ({...prev, [mIdx]: true}));
+                                                }}
                                             >
-                                                <div className="flex items-center gap-3">
-                                                    <div className="w-10 h-10 shrink-0 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center overflow-hidden">
-                                                        <span className="material-symbols-outlined">{getMilestoneIcon(milestone.milestone_badge)}</span>
-                                                    </div>
-                                                    <div>
-                                                        <h3 className="font-bold text-slate-800 text-lg">{milestone.milestone}</h3>
-                                                        {milestone.key_outcomes && milestone.key_outcomes.length > 0 && (
-                                                            <p className="text-xs text-slate-500 mt-1">Goal: {milestone.key_outcomes.join(', ')}</p>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                                <div className="flex items-center gap-3">
-                                                    <span className="text-[10px] bg-white border border-slate-200 px-2 py-1 rounded-lg text-slate-500 font-bold uppercase tracking-wider">
-                                                        {milestone.tasks?.length || 0} {t('learning.tasks')}
+                                                {/* Glowing Timeline Connector line */}
+                                                {mIdx < analysis.roadmap.length - 1 && (
+                                                    <div className={`absolute left-[15px] top-8 bottom-0 w-[2px] transition-all duration-1000 ${
+                                                        completed ? 'bg-gradient-to-b from-teal-500 to-teal-600' :
+                                                        inProgress ? 'bg-gradient-to-b from-teal-600 to-slate-200' : 'bg-slate-200'
+                                                    }`} />
+                                                )}
+
+                                                {/* Connecting Circular Indicator Node */}
+                                                <div className={`absolute left-0 top-1 w-8 h-8 rounded-full border-2 flex items-center justify-center transition-all duration-300 z-10 ${
+                                                    completed ? 'bg-teal-500 border-teal-500 text-white shadow-md' :
+                                                    inProgress ? 'bg-indigo-600 border-indigo-500 text-white animate-pulse shadow-md' :
+                                                    isSelected ? 'bg-white border-slate-400 text-slate-800' : 'bg-slate-100 border-slate-200 text-slate-400'
+                                                }`}>
+                                                    <span className="material-symbols-outlined text-sm font-black">
+                                                        {completed ? 'check' : inProgress ? 'sync' : 'lock'}
                                                     </span>
-                                                    <span className={`material-symbols-outlined text-slate-400 transition-transform ${expandedMilestones[mIdx] ? 'rotate-180' : ''}`}>
-                                                        expand_more
-                                                    </span>
                                                 </div>
-                                            </div>
-                                            
-                                            {expandedMilestones[mIdx] && (
-                                                <div className="p-5 space-y-6">
-                                                    {milestone.suggested_projects && milestone.suggested_projects.length > 0 && (
-                                                        <div className="bg-indigo-50/50 rounded-2xl p-4 border border-indigo-100/50">
-                                                            <h4 className="text-xs font-bold text-indigo-800 uppercase tracking-wider mb-3 flex items-center gap-2">
-                                                                <span className="material-symbols-outlined text-sm">rocket_launch</span>
-                                                                {t('learning.project.title')}
-                                                            </h4>
-                                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                                                {milestone.suggested_projects.map((proj, pIdx) => (
-                                                                    <div key={pIdx} className="bg-white p-3 rounded-xl border border-indigo-100 shadow-sm hover:shadow-md transition-shadow group relative overflow-hidden">
-                                                                        <div className="flex justify-between items-start mb-2">
-                                                                            <h5 className="font-bold text-sm text-slate-800 group-hover:text-indigo-600 transition-colors">{proj.title}</h5>
-                                                                            <span className={`text-[9px] px-2 py-0.5 rounded font-bold uppercase ${proj.difficulty === 'beginner' ? 'bg-green-100 text-green-700' : proj.difficulty === 'advanced' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}`}>
-                                                                                {proj.difficulty || 'Normal'}
-                                                                            </span>
-                                                                        </div>
-                                                                        <p className="text-xs text-slate-500 mb-3 line-clamp-2">{proj.description}</p>
-                                                                        {proj.github_template && (
-                                                                            <a href={proj.github_template} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-1 rounded hover:bg-slate-200 transition-colors">
-                                                                                <span className="material-symbols-outlined text-[12px]">code</span>
-                                                                                Template
-                                                                            </a>
-                                                                        )}
+
+                                                {/* Glassmorphic Milestone Container */}
+                                                <div className={`bg-white rounded-3xl border transition-all duration-300 overflow-hidden ${isSelected ? 'border-teal-500/60 bg-white shadow-md' : 'border-slate-200 hover:border-slate-350 hover:bg-slate-50 shadow-sm'}`}>
+                                                    <div 
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setExpandedMilestones(prev => ({...prev, [mIdx]: !prev[mIdx]}));
+                                                        }}
+                                                        className="p-5 flex items-center justify-between"
+                                                    >
+                                                        <div className="flex items-center gap-4">
+                                                            <div className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center overflow-hidden ${completed ? 'bg-teal-50 text-teal-655' : inProgress ? 'bg-indigo-50 text-indigo-655' : 'bg-slate-100 text-slate-500'}`}>
+                                                                <span className="material-symbols-outlined text-xl">{getMilestoneIcon(milestone.milestone_badge)}</span>
+                                                            </div>
+                                                            <div>
+                                                                <h3 className="font-extrabold text-slate-800 text-base leading-snug">{milestone.milestone}</h3>
+                                                                {milestone.key_outcomes && milestone.key_outcomes.length > 0 && (
+                                                                    <div className="flex flex-wrap gap-1.5 mt-1.5">
+                                                                        {milestone.key_outcomes.map((out, i) => (
+                                                                            <span key={i} className="text-[9px] bg-slate-100 text-slate-655 px-2 py-0.5 rounded font-black uppercase tracking-wider">{out}</span>
+                                                                        ))}
                                                                     </div>
-                                                                ))}
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <div className="flex items-center gap-3">
+                                                            <span className="text-[9px] bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-lg text-slate-600 font-bold uppercase shrink-0">
+                                                                {milestone.tasks?.length || 0} NHIỆM VỤ
+                                                            </span>
+                                                            <span className={`material-symbols-outlined text-slate-600 transition-transform ${expandedMilestones[mIdx] ? 'rotate-180' : ''}`}>
+                                                                expand_more
+                                                            </span>
+                                                        </div>
+                                                    </div>
+
+                                                    {expandedMilestones[mIdx] && (
+                                                        <div className="p-5 border-t border-slate-200 bg-slate-50/30 space-y-5">
+                                                            {/* Custom AI Suggested Project Card */}
+                                                            {milestone.suggested_projects && milestone.suggested_projects.length > 0 && (
+                                                                <div className="bg-indigo-50 rounded-2xl p-4 border border-indigo-100 shadow-sm">
+                                                                    <h4 className="text-[10px] font-black text-indigo-700 uppercase tracking-widest mb-3 flex items-center gap-2">
+                                                                        <span className="material-symbols-outlined text-sm">rocket_launch</span>
+                                                                        Dự án Thực Chiến Đề Xuất
+                                                                    </h4>
+                                                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                                                        {milestone.suggested_projects.map((proj, pIdx) => (
+                                                                            <div key={pIdx} className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm hover:border-indigo-300 transition-all group relative overflow-hidden">
+                                                                                <div className="flex justify-between items-start mb-2">
+                                                                                    <h5 className="font-bold text-xs text-slate-800 group-hover:text-indigo-600 transition-colors leading-snug">{proj.title}</h5>
+                                                                                    <span className={`text-[8px] px-1.5 py-0.5 rounded font-black uppercase ${proj.difficulty === 'beginner' ? 'bg-green-50 text-green-600 border border-green-150' : proj.difficulty === 'advanced' ? 'bg-rose-50 text-rose-600 border border-rose-150' : 'bg-amber-50 text-amber-600 border border-amber-150'}`}>
+                                                                                        {proj.difficulty || 'Normal'}
+                                                                                    </span>
+                                                                                </div>
+                                                                                <p className="text-[11px] text-slate-600 leading-normal line-clamp-2">{proj.description}</p>
+                                                                            </div>
+                                                                        ))}
+                                                                    </div>
+                                                                </div>
+                                                            )}
+
+                                                            {/* Sub-Tasks & Study Cards */}
+                                                            <div className="space-y-2.5">
+                                                                {milestone.tasks?.map((task, tIdx) => {
+                                                                    const isDone = completedTasks[`${mIdx}-${tIdx}`];
+                                                                    return (
+                                                                        <div 
+                                                                            key={tIdx}
+                                                                            onClick={(e) => {
+                                                                                e.stopPropagation();
+                                                                                handleTaskClick(mIdx, tIdx, task.task);
+                                                                            }}
+                                                                            className={`p-4 rounded-2xl transition-all border group/task flex gap-4 ${isDone ? 'bg-teal-50/50 border-teal-200/60 opacity-85 hover:opacity-100' : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50 cursor-pointer active:scale-[0.99] duration-150 shadow-sm'}`}
+                                                                        >
+                                                                            <div className={`w-9 h-9 shrink-0 rounded-xl flex items-center justify-center border transition-all ${isDone ? 'bg-teal-500 border-teal-555 text-white' : 'border-slate-200 bg-slate-100 text-slate-500 group-hover/task:border-teal-500 group-hover/task:text-teal-655'}`}>
+                                                                                {isDone ? <span className="material-symbols-outlined text-base font-bold">check</span> : <span className="material-symbols-outlined text-base">quiz</span>}
+                                                                            </div>
+                                                                            
+                                                                            <div className="flex-1 min-w-0">
+                                                                                <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                                                                                    <span className={`text-[8px] font-black px-2 py-0.5 rounded-md uppercase tracking-wider ${
+                                                                                        task.priority === 'Critical' ? 'bg-rose-50 text-rose-600 border border-rose-100' :
+                                                                                        task.priority === 'Important' ? 'bg-amber-55 text-amber-600 border border-amber-100' : 'bg-slate-100 text-slate-600 border border-slate-200'
+                                                                                    }`}>
+                                                                                        {task.priority || t('learning.recommended')}
+                                                                                    </span>
+                                                                                    {task.difficulty && (
+                                                                                        <span className="text-[8px] font-black px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200 uppercase tracking-wider">
+                                                                                            {task.difficulty}
+                                                                                        </span>
+                                                                                    )}
+                                                                                    {task.estimated_time && (
+                                                                                        <span className="flex items-center gap-1 text-[9px] font-semibold text-slate-600">
+                                                                                            <span className="material-symbols-outlined text-[10px]">schedule</span>
+                                                                                            {task.estimated_time}
+                                                                                        </span>
+                                                                                    )}
+                                                                                </div>
+                                                                                <p className={`text-xs md:text-sm font-medium ${isDone ? 'text-slate-400 line-through' : 'text-slate-800 group-hover/task:text-slate-950'}`}>{task.task}</p>
+                                                                                
+                                                                                {/* Learning Links */}
+                                                                                {!isDone && task.multiple_learning_links && task.multiple_learning_links.length > 0 && (
+                                                                                    <div className="mt-3 flex flex-wrap gap-2" onClick={(e) => e.stopPropagation()}>
+                                                                                        {task.multiple_learning_links.map((link, lIdx) => (
+                                                                                            <a 
+                                                                                                key={lIdx}
+                                                                                                href={link.url}
+                                                                                                target="_blank"
+                                                                                                rel="noreferrer"
+                                                                                                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-[10px] font-bold text-slate-655 hover:text-indigo-600 hover:border-indigo-300 transition-all shadow-sm"
+                                                                                            >
+                                                                                                <span className="material-symbols-outlined text-[12px]">
+                                                                                                    {link.type === 'video' ? 'play_circle' : link.type === 'coding' ? 'code' : 'menu_book'}
+                                                                                                </span>
+                                                                                                {link.title}
+                                                                                            </a>
+                                                                                        ))}
+                                                                                    </div>
+                                                                                )}
+                                                                            </div>
+                                                                        </div>
+                                                                    );
+                                                                })}
                                                             </div>
                                                         </div>
                                                     )}
-
-                                                    <div className="space-y-3">
-                                                        {milestone.tasks?.map((task, tIdx) => {
-                                                            const isDone = completedTasks[`${mIdx}-${tIdx}`];
-                                                            return (
-                                                                <div 
-                                                                    key={tIdx} 
-                                                                    className={`p-4 rounded-2xl transition-all border group ${isDone ? 'bg-teal-50/30 border-teal-100 opacity-70' : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-sm'}`}
-                                                                >
-                                                                    <div className="flex gap-4">
-                                                                        <div 
-                                                                            onClick={() => handleTaskClick(mIdx, tIdx, task.task)}
-                                                                            className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center border-2 transition-all cursor-pointer ${isDone ? 'bg-teal-600 border-teal-600 text-white shadow-md shadow-teal-600/20' : 'border-slate-200 bg-slate-50 text-slate-400 group-hover:border-teal-500 group-hover:text-teal-500 group-hover:bg-teal-50'}`}
-                                                                            title={t('learning.startQuiz')}
-                                                                        >
-                                                                            {isDone ? <span className="material-symbols-outlined text-lg font-bold">check</span> : <span className="material-symbols-outlined text-lg">quiz</span>}
-                                                                        </div>
-                                                                        
-                                                                        <div className="flex-1 min-w-0">
-                                                                            <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                                                                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
-                                                                                    task.priority === 'Critical' ? 'bg-rose-50 text-rose-600 border border-rose-100' :
-                                                                                    task.priority === 'Important' ? 'bg-amber-50 text-amber-600 border border-amber-100' : 'bg-slate-100 text-slate-500 border border-slate-200'
-                                                                                }`}>
-                                                                                    {task.priority || t('learning.recommended')}
-                                                                                </span>
-                                                                                {task.difficulty && (
-                                                                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200 uppercase">
-                                                                                        {task.difficulty}
-                                                                                    </span>
-                                                                                )}
-                                                                                {task.estimated_time && (
-                                                                                    <span className="flex items-center gap-1 text-[10px] font-semibold text-slate-500">
-                                                                                        <span className="material-symbols-outlined text-[12px]">schedule</span>
-                                                                                        {task.estimated_time}
-                                                                                    </span>
-                                                                                )}
-                                                                            </div>
-                                                                            <p className={`text-sm font-medium ${isDone ? 'text-slate-500 line-through' : 'text-slate-800'}`}>{task.task}</p>
-                                                                            
-                                                                            {!isDone && task.multiple_learning_links && task.multiple_learning_links.length > 0 && (
-                                                                                <div className="mt-3 flex flex-wrap gap-2">
-                                                                                    {task.multiple_learning_links.map((link, lIdx) => (
-                                                                                        <a 
-                                                                                            key={lIdx}
-                                                                                            href={link.url}
-                                                                                            target="_blank"
-                                                                                            rel="noreferrer"
-                                                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-600 hover:bg-white hover:text-indigo-600 hover:border-indigo-200 transition-colors"
-                                                                                        >
-                                                                                            <span className="material-symbols-outlined text-[14px]">
-                                                                                                {link.type === 'video' ? 'play_circle' : link.type === 'coding' ? 'code' : 'menu_book'}
-                                                                                            </span>
-                                                                                            {link.title}
-                                                                                        </a>
-                                                                                    ))}
-                                                                                </div>
-                                                                            )}
-                                                                        </div>
-                                                                    </div>
-                                                                </div>
-                                                            );
-                                                        })}
-                                                    </div>
                                                 </div>
-                                            )}
-                                        </div>
-                                    ))}
+                                            </div>
+                                        );
+                                    })}
                                 </div>
                             ) : (
-                                <div className="bg-white rounded-[2rem] p-12 text-center border border-dashed border-slate-300">
-                                    <span className="material-symbols-outlined text-5xl text-slate-200 mb-4">rocket_launch</span>
-                                    <p className="text-slate-400 font-medium">{t('learning.noRoadmap')}</p>
+                                <div className="bg-white rounded-[2rem] p-12 text-center border border-dashed border-slate-200 shadow-md">
+                                    <span className="material-symbols-outlined text-5xl text-slate-400 mb-4">rocket_launch</span>
+                                    <p className="text-slate-600 font-bold">{t('learning.noRoadmap')}</p>
                                 </div>
                             )}
                         </div>
 
-                        {/* RIGHT SIDEBAR */}
-                        <div className="space-y-8">
+                        {/* RIGHT STICKY SIDEBAR: CAREER PLANNER, SKILL RADAR, REAL-TIME JOBS & GAMIFICATION */}
+                        <div className="xl:col-span-4 space-y-8 lg:sticky lg:top-28 self-start">
                             
-                            {/* OVERVIEW METRICS */}
+                            {/* 1. AI Career Goal Planner Card */}
                             {analysis && (
-                                <div className="space-y-6">
-                                    <div className="bg-white rounded-3xl p-6 border border-slate-200/60 shadow-sm flex flex-col items-center">
-                                        <h3 className="font-bold text-slate-800 mb-6 flex items-center gap-2 w-full justify-center">
-                                            <span className="material-symbols-outlined text-indigo-500">speed</span>
-                                            {t('learning.skillScore')}
-                                        </h3>
-                                        <div className="relative w-32 h-32 flex items-center justify-center">
-                                            <svg className="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
-                                                <circle cx="50" cy="50" r="40" fill="transparent" stroke="#f1f5f9" strokeWidth="12" />
-                                                <circle 
-                                                    cx="50" cy="50" r="40" fill="transparent" 
-                                                    stroke={analysis.job_readiness_score >= 80 ? '#10b981' : analysis.job_readiness_score >= 60 ? '#f59e0b' : '#ef4444'} 
-                                                    strokeWidth="12" 
-                                                    strokeDasharray="251.2" 
-                                                    strokeDashoffset={251.2 - (251.2 * (analysis.job_readiness_score || 0)) / 100}
-                                                    strokeLinecap="round"
-                                                    className="transition-all duration-1000 ease-out"
-                                                />
-                                            </svg>
-                                            <div className="absolute inset-0 flex flex-col items-center justify-center">
-                                                <span className="text-3xl font-black text-slate-800">{analysis.job_readiness_score || 0}</span>
-                                                <span className="text-[10px] text-slate-500 font-bold">/100</span>
-                                            </div>
+                                <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-md space-y-6">
+                                    <h3 className="font-extrabold text-sm text-slate-800 uppercase tracking-widest flex items-center gap-2 border-b border-slate-100 pb-4">
+                                        <span className="material-symbols-outlined text-indigo-600">query_stats</span>
+                                        Thiết Lập Mục Tiêu Thu Nhập
+                                    </h3>
+                                    
+                                    {/* Slider */}
+                                    <div className="space-y-2">
+                                        <div className="flex justify-between text-xs font-bold">
+                                            <span className="text-slate-600">Định Hướng Việc Làm</span>
+                                            <span className="text-teal-655 uppercase tracking-wider">{goalPreference === 'task' ? 'Task ngắn hạn' : goalPreference === 'project' ? 'Dự án dài hạn' : 'Đa dạng (Cả hai)'}</span>
                                         </div>
-                                        {analysis.estimated_total_time && (
-                                            <div className="mt-6 px-4 py-2 bg-indigo-50 text-indigo-700 rounded-xl text-sm font-bold flex items-center gap-2 border border-indigo-100 w-full justify-center">
-                                                <span className="material-symbols-outlined text-lg">timelapse</span>
-                                                Est. Time: {analysis.estimated_total_time}
-                                            </div>
-                                        )}
-                                        {analysis.next_milestone_recommendation && (
-                                            <p className="mt-4 text-xs text-slate-500 text-center leading-relaxed">
-                                                <span className="font-bold text-slate-700">Weekly Tip: </span>
-                                                {analysis.next_milestone_recommendation}
-                                            </p>
-                                        )}
+                                        <input
+                                            type="range"
+                                            min="0"
+                                            max="2"
+                                            step="1"
+                                            value={goalPreference === 'task' ? 0 : goalPreference === 'project' ? 1 : 2}
+                                            onChange={(e) => {
+                                                const val = parseInt(e.target.value);
+                                                setGoalPreference(val === 0 ? 'task' : val === 1 ? 'project' : 'both');
+                                            }}
+                                            className="w-full accent-teal-500 cursor-pointer h-1 bg-slate-200 rounded-lg appearance-none"
+                                        />
+                                        <div className="flex justify-between text-[9px] text-slate-500 font-bold">
+                                            <span>TASK NGẮN HẠN</span>
+                                            <span>DỰ ÁN DÀI HẠN</span>
+                                            <span>CẢ HAI</span>
+                                        </div>
                                     </div>
 
-                                    {(analysis.jd_skills?.length > 0 || analysis.skills_gap?.length > 0) && (
-                                        <div className="bg-white rounded-3xl p-6 border border-slate-200/60 shadow-sm">
-                                            <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
-                                                <span className="material-symbols-outlined text-rose-500 text-sm">troubleshoot</span>
-                                                Skills Gap Analysis
-                                            </h3>
-                                            
-                                            {analysis.jd_skills?.length > 0 && (
-                                                <div className="mb-4">
-                                                    <p className="text-xs font-bold text-slate-500 uppercase mb-2">Common in JD</p>
-                                                    <div className="flex flex-wrap gap-1.5">
-                                                        {analysis.jd_skills.map((skill, i) => (
-                                                            <span key={i} className="px-2 py-1 bg-slate-100 text-slate-600 text-[10px] font-bold rounded-md border border-slate-200">{skill}</span>
-                                                        ))}
-                                                    </div>
-                                                </div>
-                                            )}
-
-                                            {analysis.skills_gap?.length > 0 && (
-                                                <div>
-                                                    <p className="text-xs font-bold text-slate-500 uppercase mb-2">Missing Skills</p>
-                                                    <div className="flex flex-wrap gap-1.5">
-                                                        {analysis.skills_gap.map((skill, i) => (
-                                                            <span key={i} className="px-2 py-1 bg-rose-50 text-rose-600 text-[10px] font-bold rounded-md border border-rose-200">{skill}</span>
-                                                        ))}
-                                                    </div>
-                                                </div>
-                                            )}
+                                    {/* Income Estimation Indicator */}
+                                    <div className="grid grid-cols-2 gap-4 pt-2">
+                                        <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200 focus-within:border-teal-400 focus-within:ring-1 focus-within:ring-teal-400 transition-all">
+                                            <label htmlFor="monthly-target-input" className="text-[9px] font-black text-slate-500 uppercase tracking-wider block mb-1">Mục tiêu / Tháng ($)</label>
+                                            <input 
+                                                id="monthly-target-input"
+                                                type="number"
+                                                min="1"
+                                                max="100000"
+                                                step="100"
+                                                value={monthlyTarget}
+                                                onChange={(e) => setMonthlyTarget(Math.max(0, parseInt(e.target.value) || 0))}
+                                                className="w-full bg-transparent border-none p-0 text-lg font-black text-slate-800 focus:ring-0 outline-none focus:outline-none"
+                                            />
                                         </div>
-                                    )}
+                                        <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200 focus-within:border-teal-400 focus-within:ring-1 focus-within:ring-teal-400 transition-all">
+                                            <label htmlFor="weekly-hours-input" className="text-[9px] font-black text-slate-500 uppercase tracking-wider block mb-1">Học tập / Tuần (Giờ)</label>
+                                            <input 
+                                                id="weekly-hours-input"
+                                                type="number"
+                                                min="1"
+                                                max="168"
+                                                value={weeklyHours}
+                                                onChange={(e) => setWeeklyHours(Math.max(0, Math.min(168, parseInt(e.target.value) || 0)))}
+                                                className="w-full bg-transparent border-none p-0 text-lg font-black text-slate-800 focus:ring-0 outline-none focus:outline-none"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    {/* Earnings Potential Gauge */}
+                                    <div className="bg-teal-50/50 p-4 rounded-2xl border border-teal-100 text-center relative overflow-hidden">
+                                        <span className="text-[9px] font-black text-teal-655 uppercase tracking-wider block mb-1">Estimated Earnings Potential</span>
+                                        <div className="text-2xl font-black text-teal-655">${Math.round(monthlyTarget * (progress/100))} <span className="text-xs text-slate-500 font-medium">/ ${monthlyTarget}</span></div>
+                                        <div className="w-full bg-slate-200 h-1.5 rounded-full mt-3 overflow-hidden">
+                                            <div className="bg-gradient-to-r from-teal-500 to-cyan-400 h-full" style={{ width: `${progress}%` }} />
+                                        </div>
+                                    </div>
                                 </div>
                             )}
 
-                            {/* RADAR CHART */}
+                            {/* 2. Core Skills Radar Chart */}
                             {radarData.length > 0 && (
-                                <div className="bg-white rounded-3xl p-6 border border-slate-200/60 shadow-sm">
-                                    <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
-                                        <span className="material-symbols-outlined text-teal-600 text-sm">radar</span>
-                                        {t('learning.aiAnalysis')}
+                                <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-md">
+                                    <h3 className="font-extrabold text-sm text-slate-800 uppercase tracking-widest mb-4 flex items-center gap-2">
+                                        <span className="material-symbols-outlined text-teal-655">radar</span>
+                                        Bản Đồ Năng Lực Cốt Lõi
                                     </h3>
                                     <div className="h-[200px] w-full">
                                         <ResponsiveContainer width="100%" height={200} minWidth={0}>
                                             <RadarChart cx="50%" cy="50%" outerRadius="70%" data={radarData}>
                                                 <PolarGrid stroke="#e2e8f0" />
-                                                <PolarAngleAxis dataKey="subject" tick={{ fill: '#64748b', fontSize: 10, fontWeight: 'bold' }} />
+                                                <PolarAngleAxis dataKey="subject" tick={{ fill: '#475569', fontSize: 9, fontWeight: 'bold' }} />
                                                 <PolarRadiusAxis angle={30} domain={[0, 100]} tick={false} axisLine={false} />
-                                                <Radar name="Tiến độ" dataKey="A" stroke="#0d9488" fill="#14b8a6" fillOpacity={0.5} />
+                                                <Radar name="Tiến độ" dataKey="A" stroke="#0d9488" fill="#0d9488" fillOpacity={0.25} />
                                             </RadarChart>
                                         </ResponsiveContainer>
                                     </div>
                                 </div>
                             )}
 
-                            {/* PROJECT GENERATOR */}
-                            <div className="bg-gradient-to-br from-indigo-900 to-indigo-800 rounded-3xl p-6 text-white shadow-xl shadow-indigo-900/10 relative overflow-hidden">
-                                <div className="relative z-10">
-                                    <div className="flex items-center gap-2 mb-2">
-                                        <span className="material-symbols-outlined text-indigo-300">engineering</span>
-                                        <h3 className="font-bold text-lg">{t('learning.project.title')}</h3>
+                            {/* 3. Real-time Opportunities panel (Active Job Matcher) */}
+                            {analysis && (
+                                <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-md space-y-4">
+                                    <div className="flex justify-between items-center border-b border-slate-100 pb-4">
+                                        <h3 className="font-extrabold text-sm text-slate-800 uppercase tracking-widest flex items-center gap-2">
+                                            <span className="material-symbols-outlined text-teal-655 text-base">work_outline</span>
+                                            Việc Làm Thực Tế Phù Hợp
+                                        </h3>
+                                        <span className="text-[8px] bg-teal-50 text-teal-655 px-2 py-0.5 rounded font-black tracking-widest">LIVE</span>
                                     </div>
-                                    <p className="text-xs text-indigo-200 mb-4 leading-relaxed">
-                                        Learning is not just about points, but real-world products. AI designs personalized projects for your Portfolio.
-                                    </p>
-                                    <button 
-                                        onClick={() => setProjectModalOpen(true)}
-                                        className="w-full py-3 bg-white text-indigo-900 rounded-xl text-sm font-bold hover:bg-indigo-50 transition-colors shadow-lg shadow-black/10 flex items-center justify-center gap-2"
-                                    >
-                                        <span className="material-symbols-outlined text-sm">magic_button</span>
-                                        {t('learning.project.generate')}
-                                    </button>
+
+                                    {oppLoading ? (
+                                        <div className="py-8 text-center space-y-3">
+                                            <span className="material-symbols-outlined animate-spin text-2xl text-slate-400">sync</span>
+                                            <p className="text-[10px] text-slate-400 uppercase tracking-wider animate-pulse">Đang tìm cơ hội phù hợp...</p>
+                                        </div>
+                                    ) : opportunities.length > 0 ? (
+                                        <div className="space-y-3 max-h-[300px] overflow-y-auto pr-1">
+                                            {opportunities.map((opp) => (
+                                                <div 
+                                                    key={opp.id} 
+                                                    onClick={() => navigate(`/jobs/${opp.id}`)}
+                                                    className="bg-slate-50 p-4 rounded-2xl border border-slate-200 hover:border-teal-350 transition-all cursor-pointer group flex flex-col gap-2 relative overflow-hidden"
+                                                >
+                                                    {opp.match_score >= 90 && (
+                                                        <div className="absolute right-0 top-0 w-8 h-8 bg-teal-50 text-teal-655 flex items-center justify-center rounded-bl-xl border-l border-b border-teal-100" title="Rất phù hợp!">
+                                                            <span className="material-symbols-outlined text-[14px]">local_fire_department</span>
+                                                        </div>
+                                                    )}
+                                                    <div className="flex items-center gap-2">
+                                                        <span className={`text-[8px] px-1.5 py-0.5 rounded font-black uppercase tracking-wider ${opp.project_type === 'task' ? 'bg-amber-50 text-amber-600' : 'bg-indigo-50 text-indigo-655'}`}>
+                                                            {opp.project_type === 'task' ? 'Micro Task' : 'Project'}
+                                                        </span>
+                                                        <span className="text-[9px] text-teal-655 font-extrabold">{opp.match_score}% MATCH</span>
+                                                    </div>
+                                                    <h4 className="font-extrabold text-xs text-slate-800 group-hover:text-teal-655 transition-colors leading-tight line-clamp-1 pr-6">{opp.title}</h4>
+                                                    <div className="flex justify-between items-center pt-1 border-t border-slate-200/60 mt-1">
+                                                        <span className="text-[11px] font-black text-slate-700">${opp.budget}</span>
+                                                        <span className="text-[9px] font-bold text-slate-600 flex items-center gap-0.5">
+                                                            <span className="material-symbols-outlined text-[10px]">schedule</span>
+                                                            {opp.duration}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <div className="p-6 text-center bg-slate-50 rounded-2xl border border-slate-200">
+                                            <span className="material-symbols-outlined text-slate-400 text-3xl mb-2">work_off</span>
+                                            <p className="text-[10px] text-slate-500">Chưa có công việc nào tương ứng. Hãy hoàn thành thêm task để khớp việc làm tốt hơn!</p>
+                                        </div>
+                                    )}
                                 </div>
-                                <span className="material-symbols-outlined absolute -right-8 -bottom-8 text-9xl text-white/5 rotate-12 pointer-events-none">code_blocks</span>
-                            </div>
+                            )}
+
+                            {/* 4. Gamification Showcase */}
+                            {analysis && (
+                                <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-md space-y-5">
+                                    <h3 className="font-extrabold text-sm text-slate-800 uppercase tracking-widest flex items-center gap-2">
+                                        <span className="material-symbols-outlined text-indigo-600">emoji_events</span>
+                                        Huy Hiệu Đã Mở Khóa
+                                    </h3>
+                                    
+                                    <div className="grid grid-cols-3 gap-3">
+                                        <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200 text-center flex flex-col items-center justify-center gap-1.5" title="Mở khóa khi bắt đầu lộ trình">
+                                            <span className="material-symbols-outlined text-2xl text-teal-650">school</span>
+                                            <span className="text-[8px] font-black text-slate-600 uppercase tracking-wider">Challenger</span>
+                                        </div>
+                                        <div className={`p-3 rounded-2xl border text-center flex flex-col items-center justify-center gap-1.5 ${progress >= 40 ? 'bg-slate-50 border-slate-200' : 'bg-slate-50 border-slate-200/55 opacity-40'}`} title="Mở khóa khi đạt 40% tiến trình">
+                                            <span className={`material-symbols-outlined text-2xl ${progress >= 40 ? 'text-indigo-600' : 'text-slate-400'}`}>military_tech</span>
+                                            <span className="text-[8px] font-black text-slate-600 uppercase tracking-wider">Specialist</span>
+                                        </div>
+                                        <div className={`p-3 rounded-2xl border text-center flex flex-col items-center justify-center gap-1.5 ${progress >= 80 ? 'bg-slate-50 border-slate-200' : 'bg-slate-50 border-slate-200/55 opacity-40'}`} title="Mở khóa khi đạt 80% tiến trình">
+                                            <span className={`material-symbols-outlined text-2xl ${progress >= 80 ? 'text-amber-500' : 'text-slate-400'}`}>workspace_premium</span>
+                                            <span className="text-[8px] font-black text-slate-600 uppercase tracking-wider">Master</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
 
                         </div>
                     </div>
                     ) : (
                         <div className="space-y-8">
-                            {/* INTERVIEW UI */}
+                            {/* INTERVIEW PRACTICE KIT TAB */}
                             {interviewData ? (
-                                <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
-                                    <div className="xl:col-span-2 space-y-6">
+                                <div className="grid grid-cols-1 xl:grid-cols-12 gap-8">
+                                    <div className="xl:col-span-8 space-y-6">
                                         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 px-2">
                                             <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
                                                 <span className="material-symbols-outlined text-indigo-600">forum</span>
-                                                {t('learning.interview.title')}
+                                                Bộ Câu Hỏi Phỏng Vấn STAR
                                             </h2>
-                                            <div className="flex flex-wrap gap-2 justify-end">
+                                            <div className="flex flex-wrap gap-2 justify-end no-print">
                                                 <select 
                                                     value={interviewFilterCat}
                                                     onChange={(e) => setInterviewFilterCat(e.target.value)}
-                                                    className="bg-white border border-slate-200 text-sm font-medium text-slate-600 px-3 py-1.5 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500/20"
+                                                    className="bg-white border border-slate-200 text-xs font-bold text-slate-700 px-3 py-2 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500/10 shadow-sm"
                                                 >
                                                     <option value="All">{t('findJobs.allCategories')}</option>
                                                     {[...new Set((interviewData.question_bank || []).map(q => q.category))].map((c, i) => (
@@ -811,133 +1166,101 @@ function Learning() {
                                                 <select 
                                                     value={interviewFilterDiff}
                                                     onChange={(e) => setInterviewFilterDiff(e.target.value)}
-                                                    className="bg-white border border-slate-200 text-sm font-medium text-slate-600 px-3 py-1.5 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500/20 print:hidden"
+                                                    className="bg-white border border-slate-200 text-xs font-bold text-slate-700 px-3 py-2 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500/10 shadow-sm"
                                                 >
                                                     <option value="All">{t('findJobs.allLevels')}</option>
-                                                    <option value="Easy">Easy</option>
-                                                    <option value="Medium">Medium</option>
-                                                    <option value="Hard">Hard</option>
+                                                    <option value="Easy">Dễ</option>
+                                                    <option value="Medium">Trung bình</option>
+                                                    <option value="Hard">Khó</option>
                                                 </select>
                                                 <select 
                                                     value={interviewFilterCompany}
                                                     onChange={(e) => setInterviewFilterCompany(e.target.value)}
-                                                    className="bg-white border border-slate-200 text-sm font-medium text-slate-600 px-3 py-1.5 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500/20 print:hidden"
+                                                    className="bg-white border border-slate-200 text-xs font-bold text-slate-700 px-3 py-2 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500/10 shadow-sm"
                                                 >
-                                                    <option value="All">{t('learning.interview.allEnvironments')}</option>
-                                                    <option value="FAANG">{t('learning.interview.faang')}</option>
-                                                    <option value="Startup">{t('learning.interview.startup')}</option>
-                                                    <option value="Product">{t('learning.interview.product')}</option>
-                                                    <option value="Outsource">{t('learning.interview.outsource')}</option>
+                                                    <option value="All">Mọi loại hình công ty</option>
+                                                    <option value="Startup">Startup</option>
+                                                    <option value="Big Tech">Big Tech</option>
+                                                    <option value="Outsourcing">Outsourcing</option>
+                                                    <option value="Product">Product Company</option>
                                                 </select>
                                             </div>
                                         </div>
 
-                                        <div className="space-y-4 printable-area interview-list-container">
+                                        <div className="space-y-4">
                                             {(interviewData.question_bank || []).filter(q => (interviewFilterCat === 'All' || q.category === interviewFilterCat) && (interviewFilterDiff === 'All' || q.difficulty === interviewFilterDiff) && (interviewFilterCompany === 'All' || !q.company_type || q.company_type === interviewFilterCompany)).map((q, qIdx) => (
-                                                <div key={qIdx} className="bg-white rounded-2xl border border-slate-200/60 shadow-sm overflow-hidden">
+                                                <div key={qIdx} className="bg-white rounded-2xl border border-slate-200 overflow-hidden hover:border-slate-350 transition-all shadow-sm">
                                                     <div 
                                                         onClick={() => setExpandedQuestions(prev => ({...prev, [qIdx]: !prev[qIdx]}))}
-                                                        className="p-5 flex items-start gap-4 cursor-pointer hover:bg-slate-50 transition-colors"
+                                                        className="p-5 flex items-start gap-4 cursor-pointer"
                                                     >
                                                         <div className="mt-1">
-                                                            <span className={`material-symbols-outlined ${q.type === 'Behavioral' ? 'text-amber-500' : 'text-indigo-500'}`}>
+                                                            <span className={`material-symbols-outlined ${q.type === 'Behavioral' ? 'text-amber-500' : 'text-indigo-650'}`}>
                                                                 {q.type === 'Behavioral' ? 'psychology' : 'code'}
                                                             </span>
                                                         </div>
                                                         <div className="flex-1">
                                                             <div className="flex items-center gap-2 mb-2">
-                                                                <span className="text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-500 px-2 py-0.5 rounded-md">{q.category}</span>
-                                                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${q.difficulty === 'Easy' ? 'bg-green-50 text-green-600' : q.difficulty === 'Hard' ? 'bg-rose-50 text-rose-600' : 'bg-amber-50 text-amber-600'}`}>{t(`learning.${q.difficulty.toLowerCase()}`)}</span>
-                                                                <span className="text-[10px] font-bold bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-md">{q.type}</span>
-                                                                {q.company_type && <span className="text-[10px] font-bold bg-purple-50 text-purple-600 px-2 py-0.5 rounded-md border border-purple-200">{q.company_type}</span>}
+                                                                <span className="text-[8px] font-black uppercase tracking-wider bg-slate-50 text-slate-600 px-2 py-0.5 rounded-md border border-slate-200">{q.category}</span>
+                                                                <span className={`text-[8px] font-black px-2 py-0.5 rounded-md ${q.difficulty === 'Easy' ? 'bg-green-50 text-green-600 border border-green-150' : q.difficulty === 'Hard' ? 'bg-rose-50 text-rose-600 border border-rose-150' : 'bg-amber-50 text-amber-600 border border-amber-150'}`}>{q.difficulty}</span>
+                                                                <span className="text-[8px] font-black bg-indigo-50 text-indigo-655 px-2 py-0.5 rounded-md border border-indigo-100">{q.type}</span>
                                                             </div>
-                                                            <h3 className="font-bold text-slate-800 text-base leading-relaxed">{q.question}</h3>
+                                                            <h3 className="font-extrabold text-slate-800 text-sm md:text-base leading-relaxed">{q.question}</h3>
                                                         </div>
-                                                        <div className="flex flex-col items-center gap-2 print:hidden">
-                                                            <div className="flex gap-1">
-                                                                <button 
-                                                                    onClick={(e) => {
-                                                                        e.stopPropagation();
-                                                                        handlePracticeClick(q);
-                                                                    }} 
-                                                                    className="px-3 py-1 bg-indigo-50 text-indigo-600 rounded-lg text-[10px] font-bold hover:bg-indigo-100 transition-colors border border-indigo-100"
-                                                                >
-                                                                    {t('learning.practice').toUpperCase()}
-                                                                </button>
-                                                                {q.id && (
-                                                                    <button onClick={(e) => handleSaveQuestion(e, q.id)} className="p-1 hover:bg-slate-200 rounded-full text-slate-400 transition-colors" title={t('learning.saveQuestion')}>
-                                                                        <span className={`material-symbols-outlined ${savedQuestionIds.includes(q.id) ? 'fill-current text-indigo-500' : ''}`} style={savedQuestionIds.includes(q.id) ? {fontVariationSettings: "'FILL' 1"} : {}}>bookmark</span>
-                                                                    </button>
-                                                                )}
-                                                            </div>
-                                                            <span className={`material-symbols-outlined text-slate-400 transition-transform ${expandedQuestions[qIdx] ? 'rotate-180' : ''}`}>expand_more</span>
+                                                        <div className="flex items-center gap-2 shrink-0 no-print">
+                                                            <button 
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    handlePracticeClick(q);
+                                                                }} 
+                                                                className="px-3 py-1.5 bg-indigo-600 text-white rounded-lg text-[9px] font-black hover:brightness-110 active:scale-95 transition-all"
+                                                            >
+                                                                LUYỆN TẬP
+                                                            </button>
+                                                            <button 
+                                                                onClick={(e) => handleSaveQuestion(e, q.id)} 
+                                                                className={`p-1.5 rounded-lg border transition-all ${
+                                                                    savedQuestionIds.includes(q.id) 
+                                                                        ? 'text-amber-500 border-amber-300 bg-amber-50' 
+                                                                        : 'text-slate-400 border-slate-200 hover:text-amber-500 hover:border-amber-300'
+                                                                }`}
+                                                                title={savedQuestionIds.includes(q.id) ? "Bỏ lưu câu hỏi" : "Lưu câu hỏi"}
+                                                            >
+                                                                <span className="material-symbols-outlined text-base">
+                                                                    {savedQuestionIds.includes(q.id) ? 'star' : 'star_outline'}
+                                                                </span>
+                                                            </button>
+                                                            <span className={`material-symbols-outlined text-slate-500 transition-transform ${expandedQuestions[qIdx] ? 'rotate-180' : ''}`}>expand_more</span>
                                                         </div>
                                                     </div>
-                                                    {(expandedQuestions[qIdx] || window.matchMedia("print").matches) && (
-                                                        <div className="p-5 pt-0 border-t border-slate-100 mt-2 bg-slate-50/50">
-                                                            <div className="pt-4">
-                                                                <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1">
-                                                                    <span className="material-symbols-outlined text-sm">lightbulb</span>
-                                                                    Key Concepts / STAR Method
-                                                                </h4>
-                                                                <p className="text-sm text-slate-700 leading-relaxed bg-white p-4 rounded-xl border border-slate-200">{q.key_concepts_or_star}</p>
-                                                            </div>
+                                                    <div className={`p-5 pt-0 border-t border-slate-200 bg-slate-50/20 print-block ${expandedQuestions[qIdx] ? 'block' : 'hidden'}`}>
+                                                        <div className="pt-4">
+                                                            <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2 flex items-center gap-1">
+                                                                <span className="material-symbols-outlined text-sm text-amber-500">lightbulb</span>
+                                                                Khái Niệm Cốt Lõi / Phương Pháp STAR
+                                                            </h4>
+                                                            <p className="text-xs text-slate-655 leading-relaxed bg-white p-4 rounded-xl border border-slate-200 shadow-inner">{q.key_concepts_or_star}</p>
                                                         </div>
-                                                    )}
+                                                    </div>
                                                 </div>
                                             ))}
                                         </div>
-                                        
-                                        {/* LỊCH SỬ LUYỆN TẬP */}
-                                        {practiceHistory?.length > 0 && (
-                                            <div className="mt-12">
-                                                <div className="flex items-center justify-between mb-6">
-                                                    <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
-                                                        <span className="material-symbols-outlined text-indigo-600">history</span>
-                                                        Practice History
-                                                    </h2>
-                                                    <span className="text-xs text-slate-400 font-medium">Showing last 20 attempts</span>
-                                                </div>
-                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                                    {practiceHistory.map((h) => (
-                                                        <div key={h.id} className="bg-white p-5 rounded-2xl border border-slate-200/60 shadow-sm hover:border-indigo-200 transition-all group">
-                                                            <div className="flex items-center justify-between mb-3">
-                                                                <span className="text-[10px] font-bold text-slate-400 uppercase">{new Date(h.created_at).toLocaleDateString('vi-VN')}</span>
-                                                                <div className={`px-2 py-1 rounded-lg text-xs font-black ${h.score >= 80 ? 'bg-green-50 text-green-600' : h.score >= 60 ? 'bg-amber-50 text-amber-600' : 'bg-rose-50 text-rose-600'}`}>
-                                                                    {h.score}/100
-                                                                </div>
-                                                            </div>
-                                                            <h4 className="font-bold text-slate-800 text-sm line-clamp-2 mb-4 h-10">{h.question_text}</h4>
-                                                            <button 
-                                                                onClick={() => {
-                                                                    setSelectedQuestion({ question: h.question_text, type: h.question_type });
-                                                                    setReviewResult(h.ai_feedback);
-                                                                    setPracticeModalOpen(true);
-                                                                }}
-                                                                className="w-full py-2 text-xs font-bold text-indigo-600 bg-indigo-50 rounded-xl hover:bg-indigo-100 transition-colors"
-                                                            >
-                                                                View AI Feedback
-                                                            </button>
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                            </div>
-                                        )}
                                     </div>
 
-                                    <div className="space-y-6">
-                                        <div className="bg-gradient-to-br from-indigo-900 to-indigo-800 rounded-3xl p-6 text-white shadow-xl flex flex-col items-center text-center relative overflow-hidden">
+                                    {/* RIGHT SIDEBAR INTERVIEW READINESS */}
+                                    <div className="xl:col-span-4 space-y-6">
+                                        <div className="bg-white rounded-3xl p-6 border border-slate-200 flex flex-col items-center text-center relative overflow-hidden shadow-md">
                                             <div className="relative z-10 w-full">
-                                                <h3 className="font-bold mb-6 flex items-center justify-center gap-2">
-                                                    <span className="material-symbols-outlined text-indigo-300">target</span>
-                                                    Interview Readiness
+                                                <h3 className="font-black text-sm uppercase tracking-widest mb-6 flex items-center justify-center gap-2 text-indigo-700">
+                                                    <span className="material-symbols-outlined text-indigo-600">target</span>
+                                                    Điểm Sẵn Sàng Phỏng Vấn
                                                 </h3>
                                                 <div className="relative w-32 h-32 mx-auto flex items-center justify-center mb-6">
                                                     <svg className="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
-                                                        <circle cx="50" cy="50" r="40" fill="transparent" stroke="rgba(255,255,255,0.1)" strokeWidth="12" />
+                                                        <circle cx="50" cy="50" r="40" fill="transparent" stroke="#e2e8f0" strokeWidth="12" />
                                                         <circle 
                                                             cx="50" cy="50" r="40" fill="transparent" 
-                                                            stroke={interviewData.interview_readiness_score >= 80 ? '#34d399' : interviewData.interview_readiness_score >= 60 ? '#fbbf24' : '#f87171'} 
+                                                            stroke={interviewData.interview_readiness_score >= 80 ? '#10b981' : interviewData.interview_readiness_score >= 60 ? '#fbbf24' : '#ef4444'} 
                                                             strokeWidth="12" 
                                                             strokeDasharray="251.2" 
                                                             strokeDashoffset={251.2 - (251.2 * (interviewData.interview_readiness_score || 0)) / 100}
@@ -946,56 +1269,90 @@ function Learning() {
                                                         />
                                                     </svg>
                                                     <div className="absolute inset-0 flex flex-col items-center justify-center">
-                                                        <span className="text-4xl font-black">{interviewData.interview_readiness_score || 0}</span>
+                                                        <span className="text-4xl font-black text-slate-800">{interviewData.interview_readiness_score || 0}</span>
                                                     </div>
+                                                </div>
+                                                
+                                                <div className="mb-4 text-left w-full">
+                                                    <label className="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1.5">
+                                                        Chọn loại hình công ty:
+                                                    </label>
+                                                    <select 
+                                                        value={interviewFilterCompany} 
+                                                        onChange={(e) => setInterviewFilterCompany(e.target.value)}
+                                                        className="w-full bg-slate-50 border border-slate-200 text-[11px] font-bold text-slate-700 px-3 py-2 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500/10 shadow-sm"
+                                                    >
+                                                        <option value="All">Tất cả loại hình</option>
+                                                        <option value="Startup">Startup</option>
+                                                        <option value="Big Tech">Big Tech</option>
+                                                        <option value="Outsourcing">Outsourcing</option>
+                                                        <option value="Product">Product Company</option>
+                                                    </select>
                                                 </div>
                                                 
                                                 <button 
                                                     onClick={() => handleGenerateInterview(true)}
                                                     disabled={generatingInterview}
-                                                    className="w-full py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl text-sm font-bold transition-colors border border-white/20 flex items-center justify-center gap-2 mb-3"
+                                                    className="w-full py-3 bg-slate-50 hover:bg-slate-100 text-slate-800 rounded-xl text-xs font-bold transition-all border border-slate-200 flex items-center justify-center gap-2 mb-3 active:scale-95 shadow-sm"
                                                 >
-                                                    {generatingInterview ? <span className="material-symbols-outlined animate-spin">sync</span> : <span className="material-symbols-outlined">refresh</span>}
-                                                    {generatingInterview ? t('common.loading') : 'Generate New Question Set'}
+                                                    {generatingInterview ? <span className="material-symbols-outlined animate-spin text-sm">sync</span> : <span className="material-symbols-outlined text-sm">refresh</span>}
+                                                    {generatingInterview ? 'Đang tạo mới...' : 'Tạo mới bộ câu hỏi'}
                                                 </button>
                                                 <button 
                                                     onClick={handlePrintPDF}
-                                                    className="w-full py-2.5 bg-indigo-900/40 hover:bg-indigo-900/60 text-indigo-100 rounded-xl text-sm font-bold transition-colors border border-indigo-500/30 flex items-center justify-center gap-2"
+                                                    className="w-full py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-755 rounded-xl text-xs font-bold transition-all border border-indigo-100 flex items-center justify-center gap-2 active:scale-95 shadow-sm"
                                                 >
                                                     <span className="material-symbols-outlined text-sm">print</span>
-                                                    Export PDF
+                                                    Xuất File PDF Luyện Tập
                                                 </button>
                                             </div>
-                                            <span className="material-symbols-outlined absolute -right-8 -bottom-8 text-9xl text-white/5 rotate-12 pointer-events-none">model_training</span>
                                         </div>
 
-                                        <div className="bg-white rounded-3xl p-6 border border-slate-200/60 shadow-sm">
-                                            <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
-                                                <span className="material-symbols-outlined text-amber-500 text-sm">tips_and_updates</span>
-                                                Practice Tips
+                                        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-md">
+                                            <h3 className="font-extrabold text-slate-850 text-sm mb-4 flex items-center gap-2 uppercase tracking-wider">
+                                                <span className="material-symbols-outlined text-amber-500 text-base">tips_and_updates</span>
+                                                Gợi ý ôn luyện
                                             </h3>
-                                            <p className="text-sm text-slate-600 leading-relaxed">
+                                            <p className="text-xs text-slate-655 leading-relaxed">
                                                 {interviewData.practice_suggestions}
                                             </p>
                                         </div>
                                     </div>
                                 </div>
                             ) : (
-                                <div className="bg-white rounded-[2rem] p-12 text-center border border-dashed border-slate-300 max-w-2xl mx-auto">
-                                    <div className="w-20 h-20 bg-indigo-50 rounded-full flex items-center justify-center mx-auto mb-6">
-                                        <span className="material-symbols-outlined text-4xl text-indigo-500">record_voice_over</span>
+                                <div className="bg-white rounded-[2.5rem] p-12 text-center border border-dashed border-slate-200 max-w-2xl mx-auto shadow-md">
+                                    <div className="w-20 h-20 bg-indigo-50 rounded-full flex items-center justify-center mx-auto mb-6 border border-indigo-100">
+                                        <span className="material-symbols-outlined text-4xl text-indigo-600">record_voice_over</span>
                                     </div>
-                                    <h3 className="text-xl font-bold text-slate-800 mb-2">No Interview Kit Found</h3>
-                                    <p className="text-slate-500 mb-8">AI Technical Recruiter will create a real-world question set based on your career goals.</p>
+                                    <h3 className="text-xl font-bold text-slate-800 mb-2">Chưa Có Bộ Tài Liệu Phỏng Vấn</h3>
+                                    <p className="text-sm text-slate-600 mb-6">AI Recruiter chuyên nghiệp sẽ tự động sinh bộ câu hỏi phỏng vấn STAR mô phỏng sát nhất với mục tiêu nghề nghiệp thực tế của bạn.</p>
+                                    
+                                    <div className="mb-6 max-w-xs mx-auto">
+                                        <label className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2 text-center">
+                                            Chọn loại hình công ty nhắm tới:
+                                        </label>
+                                        <select 
+                                            value={interviewFilterCompany} 
+                                            onChange={(e) => setInterviewFilterCompany(e.target.value)}
+                                            className="w-full bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 px-4 py-3 rounded-2xl outline-none focus:ring-2 focus:ring-indigo-500/10 shadow-sm"
+                                        >
+                                            <option value="All">Tất cả loại hình</option>
+                                            <option value="Startup">Startup</option>
+                                            <option value="Big Tech">Big Tech</option>
+                                            <option value="Outsourcing">Outsourcing</option>
+                                            <option value="Product">Product Company</option>
+                                        </select>
+                                    </div>
+
                                     <button 
                                         onClick={() => handleGenerateInterview(true)}
                                         disabled={generatingInterview || !careerGoal}
-                                        className="bg-indigo-600 text-white px-8 py-4 rounded-2xl font-bold hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-900/20 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none inline-flex items-center gap-2"
+                                        className="bg-indigo-600 text-white px-8 py-4 rounded-2xl font-black hover:bg-indigo-700 transition-all shadow-md disabled:bg-slate-100 disabled:text-slate-400 disabled:shadow-none inline-flex items-center gap-2"
                                     >
-                                        {generatingInterview ? <span className="material-symbols-outlined animate-spin">sync</span> : <span className="material-symbols-outlined">magic_button</span>}
-                                        {generatingInterview ? 'AI is drafting documents...' : 'Generate Interview Kit'}
+                                        {generatingInterview ? <span className="material-symbols-outlined animate-spin text-sm">sync</span> : <span className="material-symbols-outlined text-sm">magic_button</span>}
+                                        {generatingInterview ? 'Đang chuẩn bị bộ câu hỏi...' : 'Sinh Bộ Câu Hỏi Phỏng Vấn'}
                                     </button>
-                                    {!careerGoal && <p className="text-xs text-rose-500 mt-4">Please return to the Learning Roadmap tab to define your career goal first.</p>}
+                                    {!careerGoal && <p className="text-xs text-rose-505 mt-4">Vui lòng quay lại tab Lộ Trình Học Tập để thiết lập mục tiêu trước.</p>}
                                 </div>
                             )}
                         </div>
@@ -1003,38 +1360,40 @@ function Learning() {
                 </div>
             </main>
 
-            {/* QUIZ MODAL */}
             {quizModalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-                    <div className="bg-white rounded-3xl w-full max-w-4xl max-h-[90vh] overflow-y-auto shadow-2xl flex flex-col">
-                        <div className="p-6 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white/95 backdrop-blur z-20 shadow-sm">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 backdrop-blur-md p-4">
+                    <div className="bg-white border border-slate-200 rounded-[2rem] w-full max-w-3xl max-h-[90vh] overflow-y-auto shadow-2xl flex flex-col animate-in fade-in duration-200">
+                        <div className="p-6 border-b border-slate-200 flex items-center justify-between sticky top-0 bg-white/95 backdrop-blur z-20 shadow-sm">
                             <div>
-                                <h3 className="font-bold text-lg text-slate-800">{t('learning.quiz.title')}</h3>
-                                <p className="text-xs text-slate-500">Answer 80% correctly to verify competency and earn 100 XP.</p>
+                                <h3 className="font-black text-base md:text-lg text-slate-800 flex items-center gap-2">
+                                    <span className="material-symbols-outlined text-teal-600 animate-pulse">verified_user</span>
+                                    Bài Đánh Giá Năng Lực AI
+                                </h3>
+                                <p className="text-[10px] text-slate-600 font-bold uppercase tracking-wider mt-0.5">Vượt qua 80% câu hỏi để xác thực kỹ năng (+100 XP)</p>
                             </div>
-                            <button onClick={() => setQuizModalOpen(false)} className="p-2 text-slate-400 hover:bg-slate-100 rounded-full transition-colors">
+                            <button onClick={() => setQuizModalOpen(false)} className="p-2 text-slate-550 hover:bg-slate-100 rounded-full transition-colors">
                                 <span className="material-symbols-outlined">close</span>
                             </button>
                         </div>
                         
-                        <div className="p-6 flex-1 bg-slate-50/50">
+                        <div className="p-6 flex-1 bg-slate-50/20">
                             {quizLoading ? (
                                 <div className="flex flex-col items-center justify-center py-20">
-                                    <span className="material-symbols-outlined text-5xl text-teal-500 animate-spin mb-4">settings</span>
-                                    <p className="text-slate-600 font-medium animate-pulse">{t('learning.quiz.loading')}</p>
+                                    <span className="material-symbols-outlined text-5xl text-teal-600 animate-spin mb-4">progress_activity</span>
+                                    <p className="text-slate-600 font-bold text-xs uppercase tracking-widest animate-pulse">AI Đang Thiết Kế Bộ Đề Trắc Nghiệm...</p>
                                 </div>
                             ) : quizResult ? (
-                                <div className="py-8" id="quiz-result-view">
-                                    <div className={`max-w-4xl mx-auto p-8 rounded-[2rem] border shadow-2xl mb-8 ${quizResult.success ? 'bg-gradient-to-b from-teal-50 to-white border-teal-200' : 'bg-gradient-to-b from-rose-50 to-white border-rose-200'}`}>
+                                <div className="py-4">
+                                    <div className={`max-w-3xl mx-auto p-8 rounded-[2rem] border border-slate-200 shadow-md mb-8 ${quizResult.success ? 'bg-gradient-to-b from-teal-50 to-white' : 'bg-gradient-to-b from-rose-50 to-white'}`}>
                                         <div className="text-center">
-                                            <span className={`material-symbols-outlined text-7xl mb-4 ${quizResult.success ? 'text-teal-500' : 'text-rose-500'}`}>
+                                            <span className={`material-symbols-outlined text-7xl mb-3 ${quizResult.success ? 'text-teal-500 drop-shadow-[0_0_12px_rgba(0,191,165,0.4)]' : 'text-rose-600'}`}>
                                                 {quizResult.success ? 'verified' : 'cancel'}
                                             </span>
-                                            <h3 className={`text-5xl font-black mb-2 ${quizResult.success ? 'text-teal-700' : 'text-rose-700'}`}>
+                                            <h3 className={`text-5xl font-black mb-2 ${quizResult.success ? 'text-teal-655' : 'text-rose-600'}`}>
                                                 {quizResult.score} / {quizResult.total}
                                             </h3>
-                                            <p className={`text-lg font-bold mb-6 ${quizResult.success ? 'text-teal-600' : 'text-rose-600'}`}>
-                                                {quizResult.success ? 'Tuyệt vời! Bạn đã vượt qua bài đánh giá (+100 XP).' : quizResult.message}
+                                            <p className={`text-sm font-extrabold mb-6 ${quizResult.success ? 'text-teal-800' : 'text-rose-800'}`}>
+                                                {quizResult.success ? 'Tuyệt vời! Bạn đã xác thực kỹ năng thành công và nhận +100 XP.' : quizResult.message}
                                             </p>
                                             {!quizResult.success && (
                                                 <button 
@@ -1042,83 +1401,83 @@ function Learning() {
                                                         setQuizResult(null);
                                                         setQuizAnswers({});
                                                     }}
-                                                    className="px-8 py-3 bg-rose-600 text-white rounded-xl font-bold hover:bg-rose-700 transition-all shadow-lg shadow-rose-900/20"
+                                                    className="px-8 py-3.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold transition-all shadow-lg active:scale-95"
                                                 >
                                                     Thử lại ngay
                                                 </button>
                                             )}
                                         </div>
 
-                                        {/* Review Section */}
+                                        {/* Secure verified answer key explanations with explanation panel */}
                                         <div className="mt-12 space-y-6">
-                                            <h4 className="text-xl font-black text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-4">
-                                                <span className="material-symbols-outlined">menu_book</span>
-                                                Chi tiết và Giải thích
+                                            <h4 className="text-sm font-black text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-4 uppercase tracking-widest">
+                                                <span className="material-symbols-outlined text-indigo-600">menu_book</span>
+                                                Chi Tiết Và Giải Thích Từ AI
                                             </h4>
-                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                                {currentQuiz.map((q, idx) => {
-                                                    const isCorrect = quizAnswers[idx] === q.correct_answer_index;
-                                                    return (
-                                                        <div key={idx} className={`p-5 rounded-2xl border transition-all ${isCorrect ? 'bg-emerald-50/30 border-emerald-100' : 'bg-rose-50/30 border-rose-100'}`}>
-                                                            <div className="flex items-start gap-3 mb-3">
-                                                                <span className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-[10px] font-black ${isCorrect ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white'}`}>
-                                                                    {isCorrect ? '✓' : '✗'}
+                                            <div className="space-y-4">
+                                                {quizResult.details?.map((item, idx) => (
+                                                    <div key={idx} className={`p-5 rounded-2xl border border-slate-200 transition-all ${item.is_correct ? 'bg-teal-50/30' : 'bg-rose-50/30'}`}>
+                                                        <div className="flex items-start gap-3 mb-3">
+                                                            <span className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-xs font-black ${item.is_correct ? 'bg-teal-500 text-white' : 'bg-rose-555 text-white'}`}>
+                                                                {item.is_correct ? '✓' : '✗'}
+                                                            </span>
+                                                            <p className="text-xs md:text-sm font-bold text-slate-850 leading-relaxed">{item.question}</p>
+                                                        </div>
+                                                        <div className="ml-9 space-y-2">
+                                                            <p className="text-xs">
+                                                                <span className="font-extrabold text-slate-500">Đáp án bạn chọn: </span>
+                                                                <span className={item.is_correct ? 'text-teal-655 font-extrabold' : 'text-rose-655 font-extrabold'}>
+                                                                    {item.options[item.selected_answer_index] || 'Chưa chọn'}
                                                                 </span>
-                                                                <p className="text-sm font-bold text-slate-800 leading-relaxed">{q.question}</p>
-                                                            </div>
-                                                            <div className="ml-9 space-y-2">
+                                                            </p>
+                                                            {!item.is_correct && (
                                                                 <p className="text-xs">
-                                                                    <span className="font-bold text-slate-500">Đáp án của bạn: </span>
-                                                                    <span className={isCorrect ? 'text-emerald-600 font-bold' : 'text-rose-600 font-bold'}>
-                                                                        {q.options[quizAnswers[idx]] || 'Chưa chọn'}
-                                                                    </span>
+                                                                    <span className="font-extrabold text-slate-500">Đáp án đúng: </span>
+                                                                    <span className="text-teal-655 font-extrabold">{item.options[item.correct_answer_index]}</span>
                                                                 </p>
-                                                                {!isCorrect && (
-                                                                    <p className="text-xs">
-                                                                        <span className="font-bold text-slate-500">Đáp án đúng: </span>
-                                                                        <span className="text-emerald-600 font-bold">{q.options[q.correct_answer_index]}</span>
-                                                                    </p>
-                                                                )}
-                                                                <div className="mt-3 p-3 bg-white/60 rounded-xl border border-slate-100 italic text-[11px] text-slate-600 leading-relaxed">
-                                                                    <span className="font-bold not-italic text-slate-800 block mb-1">💡 Giải thích:</span>
-                                                                    {q.explanation}
-                                                                </div>
+                                                            )}
+                                                            <div className="mt-3 p-3 bg-white rounded-xl border border-slate-200 italic text-[11px] text-slate-600 leading-relaxed">
+                                                                <span className="font-black not-italic text-slate-800 block mb-1">💡 GIẢI THÍCH:</span>
+                                                                {item.explanation}
                                                             </div>
                                                         </div>
-                                                    );
-                                                })}
+                                                    </div>
+                                                ))}
                                             </div>
                                         </div>
                                     </div>
                                 </div>
                             ) : (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                    {currentQuiz.map((q, qIdx) => (
-                                        <div key={qIdx} className="bg-white rounded-2xl p-5 border border-slate-200/60 shadow-sm hover:shadow-md transition-shadow">
-                                            <p className="font-bold text-slate-800 mb-4 text-sm leading-relaxed"><span className="text-teal-600 mr-1">Q{qIdx + 1}.</span> {q.question}</p>
-                                            <div className="space-y-2">
-                                                {q.options.map((opt, oIdx) => (
-                                                    <label key={oIdx} className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${quizAnswers[qIdx] === oIdx ? 'bg-teal-50 border-teal-500 shadow-sm ring-1 ring-teal-500' : 'bg-slate-50 border-slate-200 hover:border-teal-300 hover:bg-white'}`}>
-                                                        <input 
-                                                            type="radio" 
-                                                            name={`q_${qIdx}`} 
-                                                            className="text-teal-600 focus:ring-teal-500 w-4 h-4 mt-0.5"
-                                                            checked={quizAnswers[qIdx] === oIdx}
-                                                            onChange={() => setQuizAnswers({...quizAnswers, [qIdx]: oIdx})}
-                                                        />
-                                                        <span className="text-sm font-medium text-slate-700 leading-snug">{opt}</span>
-                                                    </label>
-                                                ))}
+                                <div className="space-y-6">
+                                    <div className="grid grid-cols-1 gap-6 max-h-[60vh] overflow-y-auto pr-1">
+                                        {currentQuiz.map((q, qIdx) => (
+                                            <div key={qIdx} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-slate-350 transition-colors">
+                                                <p className="font-extrabold text-slate-800 mb-4 text-xs md:text-sm leading-relaxed"><span className="text-teal-655 mr-1.5">Q{qIdx + 1}.</span> {q.question}</p>
+                                                <div className="space-y-2">
+                                                    {q.options.map((opt, oIdx) => (
+                                                        <label key={oIdx} className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${quizAnswers[qIdx] === oIdx ? 'bg-teal-50 border-teal-500 shadow-sm ring-1 ring-teal-500/10' : 'bg-slate-50 border-slate-200 hover:border-slate-300 hover:bg-slate-100/50'}`}>
+                                                            <input 
+                                                                type="radio" 
+                                                                name={`q_${qIdx}`} 
+                                                                className="text-teal-500 focus:ring-teal-500 focus:ring-offset-white w-4 h-4 mt-0.5 bg-white border-slate-300"
+                                                                checked={quizAnswers[qIdx] === oIdx}
+                                                                onChange={() => setQuizAnswers({...quizAnswers, [qIdx]: oIdx})}
+                                                            />
+                                                            <span className="text-xs md:text-sm font-semibold text-slate-700 leading-snug">{opt}</span>
+                                                        </label>
+                                                    ))}
+                                                </div>
                                             </div>
-                                        </div>
-                                    ))}
-                                    <div className="md:col-span-2 pt-4">
+                                        ))}
+                                    </div>
+                                    
+                                    <div className="pt-4 border-t border-slate-200">
                                         <button 
                                             onClick={handleSubmitQuiz}
                                             disabled={Object.keys(quizAnswers).length < currentQuiz.length}
-                                            className="w-full max-w-md mx-auto block py-4 bg-teal-600 text-white rounded-xl font-bold hover:bg-teal-700 transition-colors disabled:bg-slate-300 disabled:shadow-none shadow-lg shadow-teal-900/20 text-lg"
+                                            className="w-full max-w-md mx-auto block py-4 bg-teal-500 text-white rounded-xl font-black hover:brightness-110 transition-all disabled:bg-slate-100 disabled:text-slate-400 disabled:shadow-none shadow-md text-base"
                                         >
-                                            Submit Assessment
+                                            Nộp Bài Đánh Giá
                                         </button>
                                     </div>
                                 </div>
@@ -1128,104 +1487,105 @@ function Learning() {
                 </div>
             )}
 
-            {/* PROJECT GENERATOR MODAL */}
+            {/* MINI PORTFOLIO PROJECT GENERATOR MODAL */}
             {projectModalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-                    <div className="bg-white rounded-3xl w-full max-w-3xl max-h-[90vh] overflow-hidden shadow-2xl flex flex-col">
-                        <div className="p-6 bg-indigo-900 text-white flex items-center justify-between shrink-0 shadow-md z-10">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 backdrop-blur-md p-4">
+                    <div className="bg-white border border-slate-200 rounded-[2rem] w-full max-w-3xl max-h-[90vh] overflow-hidden shadow-2xl flex flex-col animate-in fade-in duration-200">
+                        <div className="p-6 bg-indigo-900 text-white border-b border-indigo-950 flex items-center justify-between shrink-0 shadow-md">
                             <div>
-                                <h3 className="font-bold text-xl">{t('learning.project.title')}</h3>
-                                <p className="text-xs text-indigo-200 mt-1 opacity-90">Get a high-quality project to impress clients.</p>
+                                <h3 className="font-black text-base md:text-lg flex items-center gap-2">
+                                    <span className="material-symbols-outlined text-indigo-400">auto_awesome</span>
+                                    AI Mini Project Designer
+                                </h3>
+                                <p className="text-[10px] text-indigo-200 font-bold uppercase tracking-wider mt-0.5">Xây dựng Portfolio ấn tượng trước nhà tuyển dụng</p>
                             </div>
-                            <button onClick={() => setProjectModalOpen(false)} className="p-2 text-indigo-200 hover:bg-white/10 rounded-full transition-colors">
+                            <button onClick={() => setProjectModalOpen(false)} className="p-2 text-indigo-200 hover:bg-white/5 rounded-full transition-colors">
                                 <span className="material-symbols-outlined">close</span>
                             </button>
                         </div>
                         
-                        <div className="p-8 overflow-y-auto bg-slate-50 flex-1">
+                        <div className="p-8 overflow-y-auto bg-slate-50/20 flex-1">
                             {!generatedProject ? (
                                 <div className="max-w-xl mx-auto space-y-6 py-8">
-                                    <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm text-center">
-                                        <div className="w-16 h-16 bg-indigo-50 rounded-full flex items-center justify-center mx-auto mb-4">
-                                            <span className="material-symbols-outlined text-3xl text-indigo-500">draw</span>
+                                    <div className="bg-white p-8 rounded-3xl border border-slate-200 text-center shadow-md">
+                                        <div className="w-16 h-16 bg-indigo-50 rounded-full flex items-center justify-center mx-auto mb-4 border border-indigo-100">
+                                            <span className="material-symbols-outlined text-3xl text-indigo-600">draw</span>
                                         </div>
-                                        <label className="block text-lg font-bold text-slate-800 mb-2">{t('learning.project.topic')}</label>
-                                        <p className="text-sm text-slate-500 mb-6">AI will design an app around your passion, combining {careerGoal} skills.</p>
+                                        <label className="block text-base font-extrabold text-slate-800 mb-2">Chủ Đề Yêu Thích Của Bạn?</label>
+                                        <p className="text-xs text-slate-500 mb-6 leading-relaxed">AI sẽ tích hợp kỹ năng của {careerGoal} để thiết kế một dự án thực chiến đặc biệt cho bạn.</p>
                                         <input 
                                             type="text" 
                                             value={projectTopic}
                                             onChange={(e) => setProjectTopic(e.target.value)}
-                                            placeholder={t('learning.project.topicPlaceholder')}
-                                            className="w-full bg-slate-50 border border-slate-300 rounded-2xl px-5 py-4 text-base focus:ring-4 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all mb-4 text-center"
+                                            placeholder="Ví dụ: App quản lý tài chính, Hệ thống thương mại điện tử..."
+                                            className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-4 text-sm focus:ring-2 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none transition-all mb-5 text-center text-slate-800 font-medium"
                                         />
                                         <button 
                                             onClick={handleGenerateProject}
-                                            disabled={projectLoading || !projectTopic}
-                                            className="w-full py-4 bg-indigo-600 text-white rounded-2xl font-bold hover:bg-indigo-700 transition-colors shadow-lg shadow-indigo-900/20 flex items-center justify-center gap-2 disabled:bg-slate-300 disabled:shadow-none text-lg"
+                                            disabled={projectLoading || !projectTopic.trim()}
+                                            className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-black transition-all shadow-lg disabled:bg-slate-100 disabled:text-slate-400 text-base"
                                         >
-                                            {projectLoading ? <span className="material-symbols-outlined animate-spin">sync</span> : <span className="material-symbols-outlined">auto_awesome</span>}
-                                            {projectLoading ? 'Designing architecture...' : t('learning.project.generate')}
+                                            {projectLoading ? <span className="material-symbols-outlined animate-spin text-sm mr-1">sync</span> : null}
+                                            {projectLoading ? 'Đang vẽ sơ đồ kiến trúc...' : 'Bắt Đầu Thiết Kế'}
                                         </button>
                                     </div>
                                 </div>
                             ) : (
                                 <div className="space-y-6">
-                                    <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-md">
+                                    <div className="bg-white p-6 md:p-8 rounded-3xl border border-slate-200 shadow-md">
                                         <div className="flex justify-between items-start mb-6">
-                                            <h2 className="text-3xl font-black text-slate-900">{generatedProject.project_title}</h2>
-                                            <div className="inline-flex px-3 py-1 bg-green-50 text-green-600 text-[10px] font-bold uppercase tracking-wider rounded-lg border border-green-200 shadow-sm">
-                                                Portfolio Ready
-                                            </div>
+                                            <h2 className="text-xl md:text-2xl font-black text-slate-800 leading-snug">{generatedProject.project_title}</h2>
+                                            <span className="text-[8px] bg-green-50 text-green-600 border border-green-100 px-2 py-0.5 rounded font-black uppercase tracking-wider">PORTFOLIO READY</span>
                                         </div>
                                         
-                                        <p className="text-slate-600 mb-8 leading-relaxed text-base bg-slate-50 p-4 rounded-xl border border-slate-100">{generatedProject.description}</p>
+                                        <p className="text-slate-655 mb-6 leading-relaxed text-xs md:text-sm bg-slate-50 p-4 rounded-xl border border-slate-200 shadow-inner">{generatedProject.description}</p>
                                         
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
-                                            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-indigo-200 transition-colors">
-                                                <h4 className="font-bold text-slate-800 text-sm mb-4 flex items-center gap-2">
-                                                    <span className="material-symbols-outlined text-indigo-500 bg-indigo-50 p-1.5 rounded-lg">code</span>
-                                                    Tech Stack
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                                            <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200">
+                                                <h4 className="font-extrabold text-slate-800 text-xs mb-3 flex items-center gap-2 uppercase tracking-wider">
+                                                    <span className="material-symbols-outlined text-sm text-indigo-600">code</span>
+                                                    Công Nghệ Đề Xuất
                                                 </h4>
-                                                <div className="flex flex-wrap gap-2">
+                                                <div className="flex flex-wrap gap-1.5">
                                                     {generatedProject.tech_stack.map((t, i) => (
-                                                        <span key={i} className="px-3 py-1.5 bg-slate-100 text-slate-700 text-xs font-bold rounded-lg border border-slate-200">{t}</span>
+                                                        <span key={i} className="px-2.5 py-1 bg-white text-slate-600 text-[10px] font-bold rounded border border-slate-200">{t}</span>
                                                     ))}
                                                 </div>
                                             </div>
-                                            <div className="bg-gradient-to-br from-amber-50 to-orange-50 p-5 rounded-2xl border border-amber-100 shadow-sm">
-                                                <h4 className="font-bold text-amber-900 text-sm mb-3 flex items-center gap-2">
-                                                    <span className="material-symbols-outlined text-amber-600 bg-white p-1.5 rounded-lg shadow-sm">emoji_events</span>
-                                                    Key Outcomes
+                                            <div className="bg-indigo-50 p-5 rounded-2xl border border-indigo-100">
+                                                <h4 className="font-extrabold text-indigo-700 text-xs mb-2 flex items-center gap-2 uppercase tracking-wider">
+                                                    <span className="material-symbols-outlined text-sm text-amber-500">emoji_events</span>
+                                                    Kỹ Năng Đạt Được
                                                 </h4>
-                                                <p className="text-sm text-amber-800 leading-relaxed font-medium">{generatedProject.learning_outcomes}</p>
+                                                <p className="text-xs text-slate-655 leading-relaxed font-medium">{generatedProject.learning_outcomes}</p>
                                             </div>
                                         </div>
 
-                                        <div className="mb-8">
-                                            <h4 className="font-bold text-slate-800 text-sm mb-4 flex items-center gap-2">
-                                                <span className="material-symbols-outlined text-teal-500 bg-teal-50 p-1.5 rounded-lg">task_alt</span>
-                                                Core Features (Your Tasks)
+                                        <div>
+                                            <h4 className="font-extrabold text-slate-800 text-xs mb-3 flex items-center gap-2 uppercase tracking-wider">
+                                                <span className="material-symbols-outlined text-sm text-emerald-500">task_alt</span>
+                                                Các Tính Năng Cốt Lõi Cần Làm
                                             </h4>
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                                 {generatedProject.core_features.map((f, i) => (
-                                                    <div key={i} className="flex items-start gap-3 p-4 bg-white rounded-xl border border-slate-200 shadow-sm">
-                                                        <span className="material-symbols-outlined text-teal-500 text-lg">check_circle</span>
-                                                        <span className="text-sm text-slate-700 font-medium">{f}</span>
+                                                    <div key={i} className="flex items-start gap-2.5 p-4 bg-slate-50 rounded-xl border border-slate-200">
+                                                        <span className="material-symbols-outlined text-emerald-500 text-sm mt-0.5">check_circle</span>
+                                                        <span className="text-xs text-slate-700 font-semibold leading-relaxed">{f}</span>
                                                     </div>
                                                 ))}
                                             </div>
                                         </div>
                                     </div>
                                     
-                                    <div className="flex justify-end gap-4 sticky bottom-0 bg-slate-50 pt-4 pb-2">
-                                        <button onClick={() => setGeneratedProject(null)} className="px-6 py-3 bg-white border border-slate-300 text-slate-700 font-bold rounded-xl hover:bg-slate-50 transition-colors shadow-sm">Generate Another</button>
+                                    <div className="flex justify-end gap-3 sticky bottom-0 bg-white pt-4 pb-2 z-10 border-t border-slate-100 mt-4">
+                                        <button onClick={() => setGeneratedProject(null)} className="px-5 py-2.5 bg-slate-50 border border-slate-200 text-slate-600 font-bold rounded-xl hover:bg-slate-100 transition-colors text-xs active:scale-95">Thiết kế chủ đề khác</button>
                                         <button 
                                             onClick={handleSaveProject} 
                                             disabled={savingProject}
-                                            className="px-8 py-3 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 transition-colors shadow-lg shadow-indigo-900/20 flex items-center gap-2"
+                                            className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl transition-all shadow-md flex items-center gap-1.5 text-xs active:scale-95"
                                         >
-                                            {savingProject ? <span className="material-symbols-outlined animate-spin">sync</span> : <span className="material-symbols-outlined">bookmark_add</span>}
-                                            {t('learning.project.saving')}
+                                            {savingProject ? <span className="material-symbols-outlined animate-spin text-xs">sync</span> : <span className="material-symbols-outlined text-xs">bookmark_add</span>}
+                                            Lưu dự án vào Portfolio
                                         </button>
                                     </div>
                                 </div>
@@ -1235,91 +1595,94 @@ function Learning() {
                 </div>
             )}
 
-            {/* INTERVIEW PRACTICE MODAL */}
+            {/* LIVE AI INTERVIEW COACH MODAL */}
             {practiceModalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-                    <div className="bg-white rounded-3xl w-full max-w-2xl max-h-[90vh] overflow-hidden shadow-2xl flex flex-col">
-                        <div className="p-6 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white z-10">
-                            <h3 className="font-bold text-lg text-slate-800">{t('learning.interviewPrep')}</h3>
-                            <button onClick={() => setPracticeModalOpen(false)} className="p-2 text-slate-400 hover:bg-slate-100 rounded-full transition-colors">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 backdrop-blur-md p-4">
+                    <div className="bg-white border border-slate-200 rounded-[2rem] w-full max-w-2xl max-h-[90vh] overflow-hidden shadow-2xl flex flex-col animate-in fade-in duration-200">
+                        <div className="p-6 border-b border-slate-200 flex items-center justify-between sticky top-0 bg-white z-10 shadow-sm">
+                            <h3 className="font-black text-base md:text-lg text-slate-800 flex items-center gap-2">
+                                <span className="material-symbols-outlined text-indigo-600">forum</span>
+                                Trình Luyện Phỏng Vấn Thực Tế STAR
+                            </h3>
+                            <button onClick={() => setPracticeModalOpen(false)} className="p-2 text-slate-550 hover:bg-slate-100 rounded-full transition-colors">
                                 <span className="material-symbols-outlined">close</span>
                             </button>
                         </div>
                         
-                        <div className="p-6 overflow-y-auto bg-slate-50 flex-1">
+                        <div className="p-6 overflow-y-auto bg-slate-50/20 flex-1">
                             {selectedQuestion && (
                                 <div className="space-y-6">
-                                    <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                                    <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200">
                                         <div className="flex items-center gap-2 mb-3">
-                                            <span className="text-[10px] font-bold uppercase tracking-wider bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-md">{selectedQuestion.type}</span>
-                                            <span className="text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-500 px-2 py-0.5 rounded-md">{selectedQuestion.category}</span>
+                                            <span className="text-[8px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-md border border-indigo-100">{selectedQuestion.type}</span>
+                                            <span className="text-[8px] font-black uppercase tracking-wider bg-white text-slate-600 px-2 py-0.5 rounded-md border border-slate-200">{selectedQuestion.category}</span>
                                         </div>
-                                        <h4 className="font-bold text-slate-900 text-lg leading-relaxed">{selectedQuestion.question}</h4>
+                                        <h4 className="font-extrabold text-slate-800 text-sm md:text-base leading-relaxed">{selectedQuestion.question}</h4>
                                     </div>
 
                                     {!reviewResult ? (
                                         <div className="space-y-4">
                                             <div>
-                                                <label className="block text-sm font-bold text-slate-700 mb-2">Your Answer:</label>
+                                                <label className="block text-xs font-black text-slate-600 uppercase tracking-widest mb-2">Câu trả lời của bạn:</label>
                                                 <textarea 
                                                     value={userAnswer}
                                                     onChange={(e) => setUserAnswer(e.target.value)}
-                                                    placeholder="Type your answer here... (Use STAR method for behavioral questions)"
-                                                    className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-4 text-sm focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none transition-all h-40 resize-none"
+                                                    placeholder="Nhập câu trả lời của bạn tại đây... Đối với câu hỏi tình huống, khuyên dùng cấu trúc STAR (Situation, Task, Action, Result) để ghi điểm tuyệt đối."
+                                                    className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-4 text-xs md:text-sm focus:ring-2 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none transition-all h-40 resize-none text-slate-800 font-medium shadow-inner"
                                                 />
                                             </div>
                                             <button 
                                                 onClick={handleSubmitAnswer}
                                                 disabled={reviewLoading || !userAnswer.trim()}
-                                                className="w-full py-4 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition-colors shadow-lg shadow-indigo-900/20 flex items-center justify-center gap-2 disabled:bg-slate-300"
+                                                className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black transition-all shadow-md flex items-center justify-center gap-2 disabled:bg-slate-100 disabled:text-slate-400 active:scale-95 text-sm"
                                             >
-                                                {reviewLoading ? <span className="material-symbols-outlined animate-spin">sync</span> : <span className="material-symbols-outlined">analytics</span>}
-                                                {reviewLoading ? 'AI is analyzing your answer...' : 'Submit Answer'}
+                                                {reviewLoading ? <span className="material-symbols-outlined animate-spin text-sm">sync</span> : <span className="material-symbols-outlined text-sm">analytics</span>}
+                                                {reviewLoading ? 'AI Đang Chấm Điểm Phỏng Vấn...' : 'Nộp Bài Phỏng Vấn'}
                                             </button>
                                         </div>
                                     ) : (
                                         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
                                             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                                <div className="md:col-span-1 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col items-center justify-center text-center">
-                                                    <span className="text-xs font-bold text-slate-400 uppercase mb-2">Assessment Score</span>
-                                                    <div className={`text-5xl font-black ${reviewResult.score >= 80 ? 'text-green-500' : reviewResult.score >= 60 ? 'text-amber-500' : 'text-rose-500'}`}>
+                                                <div className="md:col-span-1 bg-slate-50 p-6 rounded-2xl border border-slate-200 flex flex-col items-center justify-center text-center">
+                                                    <span className="text-[9px] font-black text-slate-600 uppercase mb-2">Điểm Đánh Giá</span>
+                                                    <div className={`text-5xl font-black ${reviewResult.score >= 80 ? 'text-green-600' : reviewResult.score >= 60 ? 'text-amber-600' : 'text-rose-600'}`}>
                                                         {reviewResult.score}
                                                     </div>
-                                                    <span className="text-xs font-bold text-slate-400 mt-1">/100</span>
+                                                    <span className="text-[10px] font-bold text-slate-500 mt-1">/ 100</span>
                                                 </div>
-                                                <div className="md:col-span-2 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-                                                    <h5 className="text-sm font-bold text-slate-800 mb-2 flex items-center gap-2">
-                                                        <span className="material-symbols-outlined text-indigo-500 text-sm">reviews</span>
-                                                        AI Recruiter Feedback
+                                                <div className="md:col-span-2 bg-slate-50 p-6 rounded-2xl border border-slate-200">
+                                                    <h5 className="text-xs font-black text-slate-800 mb-2 flex items-center gap-1.5 uppercase tracking-wider">
+                                                        <span className="material-symbols-outlined text-indigo-600 text-sm">reviews</span>
+                                                        Nhận Xét Từ AI Recruiter
                                                     </h5>
-                                                    <p className="text-sm text-slate-600 leading-relaxed italic">"{reviewResult.feedback}"</p>
+                                                    <p className="text-xs md:text-sm text-slate-655 leading-relaxed italic">"{reviewResult.feedback}"</p>
                                                 </div>
                                             </div>
 
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                                <div className="bg-green-50 p-5 rounded-2xl border border-green-100">
-                                                    <h5 className="text-xs font-bold text-green-700 uppercase mb-3 flex items-center gap-2">
+                                                <div className="bg-teal-50/30 p-5 rounded-2xl border border-teal-100">
+                                                    <h5 className="text-[10px] font-black text-teal-700 uppercase mb-3 flex items-center gap-1.5 tracking-wider">
                                                         <span className="material-symbols-outlined text-sm">check_circle</span>
-                                                        Strengths
+                                                        Điểm Mạnh
                                                     </h5>
                                                     <ul className="space-y-2">
-                                                        {reviewResult.strengths.map((s, i) => (
-                                                            <li key={i} className="text-sm text-green-800 flex items-start gap-2">
-                                                                <span className="mt-1 w-1 h-1 rounded-full bg-green-500 shrink-0" />
+                                                        {reviewResult.strengths?.map((s, i) => (
+                                                            <li key={i} className="text-xs text-slate-655 flex items-start gap-2">
+                                                                <span className="mt-1.5 w-1 h-1 rounded-full bg-teal-500 shrink-0" />
                                                                 {s}
                                                             </li>
                                                         ))}
                                                     </ul>
                                                 </div>
-                                                <div className="bg-rose-50 p-5 rounded-2xl border border-rose-100">
-                                                    <h5 className="text-xs font-bold text-rose-700 uppercase mb-3 flex items-center gap-2">
+                                                <div className="bg-rose-50/30 p-5 rounded-2xl border border-rose-100">
+                                                    <h5 className="text-[10px] font-black text-rose-700 uppercase mb-3 flex items-center gap-1.5 tracking-wider">
                                                         <span className="material-symbols-outlined text-sm">warning</span>
-                                                        Weaknesses
+                                                        Điểm Yếu Cần Khắc Phục
                                                     </h5>
                                                     <ul className="space-y-2">
-                                                        {reviewResult.weaknesses.map((w, i) => (
-                                                            <li key={i} className="text-sm text-rose-800 flex items-start gap-2">
-                                                                <span className="mt-1 w-1 h-1 rounded-full bg-rose-500 shrink-0" />
+                                                        {reviewResult.weaknesses?.map((w, i) => (
+                                                            <li key={i} className="text-xs text-slate-655 flex items-start gap-2">
+                                                                <span className="mt-1.5 w-1 h-1 rounded-full bg-rose-500 shrink-0" />
                                                                 {w}
                                                             </li>
                                                         ))}
@@ -1327,21 +1690,21 @@ function Learning() {
                                                 </div>
                                             </div>
 
-                                            <div className="bg-indigo-900 text-white p-6 rounded-2xl shadow-xl">
-                                                <h5 className="text-sm font-bold text-indigo-300 mb-4 flex items-center gap-2">
+                                            <div className="bg-indigo-900 text-white p-6 rounded-2xl border border-indigo-950">
+                                                <h5 className="text-xs font-black text-indigo-200 mb-4 flex items-center gap-1.5 uppercase tracking-wider">
                                                     <span className="material-symbols-outlined text-sm">auto_awesome</span>
-                                                    AI Recommended Answer
+                                                    Phiên bản tối ưu đề xuất từ AI
                                                 </h5>
-                                                <div className="text-sm leading-relaxed whitespace-pre-wrap opacity-95">
+                                                <div className="text-xs md:text-sm leading-relaxed whitespace-pre-wrap text-indigo-50 opacity-95">
                                                     {reviewResult.better_version}
                                                 </div>
                                             </div>
 
                                             <button 
                                                 onClick={() => setReviewResult(null)}
-                                                className="w-full py-3 bg-white border border-slate-200 text-slate-700 font-bold rounded-xl hover:bg-slate-50 transition-colors"
+                                                className="w-full py-3.5 bg-slate-550 hover:bg-slate-600 border border-slate-600 text-white font-bold rounded-xl transition-colors text-xs active:scale-95"
                                             >
-                                                Try Again
+                                                Luyện tập lại
                                             </button>
                                         </div>
                                     )}
@@ -1351,6 +1714,52 @@ function Learning() {
                     </div>
                 </div>
             )}
+            <style>{`
+                @media print {
+                    nav,
+                    aside,
+                    button,
+                    select,
+                    .no-print,
+                    .xl\\:col-span-4,
+                    .mb-10,
+                    .mb-8,
+                    .border-b,
+                    .flex.items-center.gap-2.bg-slate-100 {
+                        display: none !important;
+                    }
+                    
+                    body, html {
+                        background: white !important;
+                        color: black !important;
+                        margin: 0 !important;
+                        padding: 0 !important;
+                    }
+                    
+                    main, .md\\:ml-64 {
+                        margin-left: 0 !important;
+                        padding: 0 !important;
+                        max-width: 100% !important;
+                        width: 100% !important;
+                    }
+                    
+                    .xl\\:col-span-8 {
+                        width: 100% !important;
+                        max-width: 100% !important;
+                        display: block !important;
+                    }
+                    
+                    .print-block {
+                        display: block !important;
+                    }
+                    
+                    .bg-white {
+                        border: 1px solid #e2e8f0 !important;
+                        margin-bottom: 1.5rem !important;
+                        page-break-inside: avoid !important;
+                    }
+                }
+            `}</style>
         </div>
     );
 }

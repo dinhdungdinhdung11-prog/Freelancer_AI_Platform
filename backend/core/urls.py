@@ -23,7 +23,8 @@ from jobs.views import SkillViewSet, JobViewSet, ApplicationViewSet, SavedJobVie
 from ai_engine.views import (
     AIAnalysisViewSet, ChatWithAIView, AnalyzeCVView, GenerateQuizView, 
     GenerateMiniProjectView, GenerateInterviewPrepView, SaveInterviewQuestionView, 
-    ReviewInterviewAnswerView, PracticeHistoryView, SemanticMatchJobsView
+    ReviewInterviewAnswerView, PracticeHistoryView, SemanticMatchJobsView,
+    VerifyQuizSubmissionView, RecommendedOpportunitiesView, RegenerateRoadmapView
 )
 from notifications.views import NotificationViewSet, AIChatHistoryViewSet
 from interactions.views import ReviewViewSet
@@ -60,6 +61,9 @@ urlpatterns = [
     path('api/ai-chat/', ChatWithAIView.as_view(), name='chat_with_ai'),
     path('api/ai-analyze-cv/', AnalyzeCVView.as_view(), name='ai_analyze_cv'),
     path('api/ai-engine/generate-quiz/', GenerateQuizView.as_view(), name='ai_generate_quiz'),
+    path('api/ai-engine/verify-quiz-submission/', VerifyQuizSubmissionView.as_view(), name='ai_verify_quiz_submission'),
+    path('api/ai-engine/recommended-opportunities/', RecommendedOpportunitiesView.as_view(), name='ai_recommended_opportunities'),
+    path('api/ai-engine/regenerate-roadmap/', RegenerateRoadmapView.as_view(), name='ai_regenerate_roadmap'),
     path('api/ai-engine/generate-project/', GenerateMiniProjectView.as_view(), name='ai_generate_project'),
     path('api/ai-engine/generate-interview/', GenerateInterviewPrepView.as_view(), name='ai_generate_interview'),
     path('api/ai-engine/save-interview-question/', SaveInterviewQuestionView.as_view(), name='ai_save_interview_question'),
