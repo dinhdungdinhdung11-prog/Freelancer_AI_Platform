@@ -18,13 +18,18 @@ mappings = {
 
 for specialization, skills in mappings.items():
     for skill_name in skills:
-        skill, created = Skill.objects.get_or_create(
-            name__iexact=skill_name,
-            defaults={'name': skill_name, 'category': 'Technical', 'specialization': specialization}
-        )
-        if not created:
-            skill.specialization = specialization
-            skill.save()
-        print(f"Mapped {skill_name} -> {specialization}")
+        skills_found = Skill.objects.filter(name__iexact=skill_name)
+        if skills_found.exists():
+            for skill in skills_found:
+                skill.specialization = specialization
+                skill.save()
+            print(f"Updated mapping for {skill_name} -> {specialization}")
+        else:
+            Skill.objects.create(
+                name=skill_name,
+                category='Technical',
+                specialization=specialization
+            )
+            print(f"Created mapping {skill_name} -> {specialization}")
 
 print("Seeding complete!")

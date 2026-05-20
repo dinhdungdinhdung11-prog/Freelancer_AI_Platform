@@ -112,16 +112,7 @@ class FreelancerProfileSerializer(serializers.ModelSerializer):
     )
     # Trường dữ liệu mở rộng (Serializer Field): skill_list
     skill_list = serializers.SerializerMethodField()
-
-    # Ham lấy email từ user để trả về trong API
-    def to_representation(self, instance):
-        # Gọi phương thức gốc để lấy dữ liệu đã được serialize
-        data = super().to_representation(instance)
-        
-        # Thêm email
-        data['email'] = instance.user.email if hasattr(instance, 'user') and instance.user else ""
-        
-        return data
+    saved_interview_question_ids = serializers.SerializerMethodField()
 
     # Lớp Meta chứa thông tin cấu hình cho class này
     class Meta:
@@ -131,7 +122,8 @@ class FreelancerProfileSerializer(serializers.ModelSerializer):
             'bio', 'cv_url', 'portfolio_url', 'ai_score', 'ai_summary_report',
             'work_experiences', 'educations', 'first_name', 'last_name',
             'professional_title', 'hourly_rate', 'location', 'skills', 'skill_list',
-            'experience_level', 'career_goal', 'xp', 'level', 'learning_roadmap', 'completed_tasks', 'saved_projects', 'interview_prep_data'
+            'experience_level', 'career_goal', 'xp', 'level', 'learning_roadmap', 'completed_tasks', 'saved_projects', 'interview_prep_data',
+            'saved_interview_question_ids'
         ]
 
     # Hàm lấy dữ liệu skill list
@@ -141,8 +133,18 @@ class FreelancerProfileSerializer(serializers.ModelSerializer):
         except Exception:
             return []
 
+    def get_saved_interview_question_ids(self, obj):
+        try:
+            return list(obj.saved_interview_questions.values_list('question_id', flat=True))
+        except Exception:
+            return []
+
     def to_representation(self, instance):
+        # Gọi phương thức gốc để lấy dữ liệu đã được serialize
         data = super().to_representation(instance)
+        
+        # Thêm email
+        data['email'] = instance.user.email if hasattr(instance, 'user') and instance.user else ""
         
         # Nếu ai_score là 0, tính toán điểm dựa trên độ hoàn thiện hồ sơ
         if data.get('ai_score') == 0:

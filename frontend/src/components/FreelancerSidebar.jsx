@@ -55,7 +55,7 @@ function FreelancerSidebar({ profile, username, handleLogout }) {
                 <div className="px-4 py-2">
                     <button 
                         onClick={() => i18n.changeLanguage(i18n.language === 'vi' ? 'en' : 'vi')}
-                        className="w-full flex items-center gap-3 px-3 py-2 bg-slate-200/50 hover:bg-slate-200 rounded-lg transition-all"
+                        className="w-full flex items-center gap-3 px-3 py-2 bg-slate-200/50 hover:bg-slate-200 rounded-lg transition-all text-slate-900"
                     >
                         {i18n.language === 'vi' ? (
                             <>

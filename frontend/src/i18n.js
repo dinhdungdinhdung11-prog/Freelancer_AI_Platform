@@ -346,7 +346,9 @@ i18n
             image: "Image",
             file: "File",
             sending: "Sending...",
-            attach: "Attach file or image"
+            attach: "Attach file or image",
+            safetyNotice: "Safety Notice:",
+            safetyDesc: "Please clearly exchange all important information (Budget, Deadline, Workload) here. This chat content will be used as evidence to protect your rights in case of disputes or inaccurate reviews."
           },
           profile: {
             title: "Personal Profile",
@@ -968,7 +970,9 @@ i18n
             image: "Ảnh",
             file: "Tệp tin",
             sending: "Đang gửi...",
-            attach: "Đính kèm ảnh hoặc tệp"
+            attach: "Đính kèm ảnh hoặc tệp",
+            safetyNotice: "Lưu ý an toàn:",
+            safetyDesc: "Vui lòng trao đổi rõ ràng mọi thông tin quan trọng (Ngân sách, Deadline, Khối lượng công việc) tại đây. Nội dung chat sẽ được dùng làm bằng chứng để bảo vệ quyền lợi của bạn trong trường hợp có tranh chấp hoặc đánh giá sai lệch."
           },
           profile: {
             title: "Hồ sơ cá nhân",
