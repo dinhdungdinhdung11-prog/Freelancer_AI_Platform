@@ -2,6 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api';
 import FreelancerSidebar from '../components/FreelancerSidebar';
+import LearningHero from '../components/LearningHero';
+import LearningRoadmapTab from '../components/LearningRoadmapTab';
+import LearningSidebar from '../components/LearningSidebar';
+import LearningInterviewTab from '../components/LearningInterviewTab';
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from 'recharts';
 import { useTranslation } from 'react-i18next';
 import confetti from 'canvas-confetti';
@@ -68,6 +72,11 @@ const SPECIALTY_PRESETS = [
     { id: 'AI/Data', name: 'AI & Data Specialist', icon: 'neurology', desc: 'Gemini AI, Python, ML models' },
     { id: 'UI/UX', name: 'UI/UX Designer', icon: 'palette', desc: 'Figma prototypes, design systems' }
 ];
+import { useLearningProfile, useUpdateProfile } from '../hooks/learning/useLearningProfile';
+import { useLearningRoadmap } from '../hooks/learning/useLearningRoadmap';
+import { usePracticeHistory, useGenerateInterview, useSaveInterviewQuestion, useReviewInterviewAnswer } from '../hooks/learning/useInterviewPractice';
+import { useProjectGenerator } from '../hooks/learning/useProjectGenerator';
+import { useQuiz } from '../hooks/learning/useQuiz';
 
 function Learning() {
     const { t, i18n } = useTranslation();
@@ -124,42 +133,60 @@ function Learning() {
     const [selectedMilestoneIndex, setSelectedMilestoneIndex] = useState(0);
 
     // STATES FOR SECURE AI QUIZ
+    
+    // HOOKS
+    const { data: profiles, isLoading: profileLoading } = useLearningProfile({ enabled: !!userId });
+    const updateProfileMutation = useUpdateProfile();
+    const generateRoadmapMutation = useLearningRoadmap();
+    const generateInterviewMutation = useGenerateInterview();
+    const saveQuestionMutation = useSaveInterviewQuestion();
+    const reviewAnswerMutation = useReviewInterviewAnswer();
+    const generateQuizMutation = useQuiz();
+    const generateProjectMutation = useProjectGenerator();
+    const { data: practiceHistoryData = [], isLoading: historyLoading } = usePracticeHistory({ enabled: !!userId });
+
+    const myProfile = profiles ? (Array.isArray(profiles.results) ? profiles.results.find(p => String(p.user) === String(userId)) : (Array.isArray(profiles) ? profiles.find(p => String(p.user) === String(userId)) : profiles)) : null;
+
+    const profile = myProfile;
+    const loading = profileLoading;
+    const xp = myProfile?.xp || 0;
+    const level = myProfile?.level || 1;
+    const analysis = myProfile?.learning_roadmap || null;
+    const completedTasks = myProfile?.completed_tasks || {};
+    const savedProjects = myProfile?.saved_projects || [];
+    const interviewData = myProfile?.interview_prep_data || null;
+
+    const [localCareerGoal, setLocalCareerGoal] = useState("");
+    useEffect(() => {
+        if (myProfile?.career_goal) setLocalCareerGoal(myProfile.career_goal);
+    }, [myProfile?.career_goal]);
+    const careerGoal = localCareerGoal;
+    const setCareerGoal = setLocalCareerGoal;
+
+    const [error, setError] = useState(null);
     const [quizModalOpen, setQuizModalOpen] = useState(false);
-    const [quizLoading, setQuizLoading] = useState(false);
     const [currentQuiz, setCurrentQuiz] = useState([]);
-    const [activeTaskKey, setActiveTaskKey] = useState(null); // "mIdx-tIdx"
-    const [quizAnswers, setQuizAnswers] = useState({}); // { questionIndex: selectedOptionIndex }
+    const [activeTaskKey, setActiveTaskKey] = useState(null);
+    const [quizAnswers, setQuizAnswers] = useState({});
     const [quizResult, setQuizResult] = useState(null);
 
     // STATES FOR MINI PROJECT GENERATOR
     const [projectModalOpen, setProjectModalOpen] = useState(false);
-    const [projectLoading, setProjectLoading] = useState(false);
     const [projectTopic, setProjectTopic] = useState("");
     const [generatedProject, setGeneratedProject] = useState(null);
     const [savingProject, setSavingProject] = useState(false);
-
-    // ACCORDION STATE
     const [expandedMilestones, setExpandedMilestones] = useState({0: true});
-
-    // RADAR CHART DATA
     const [radarData, setRadarData] = useState([]);
-
-    // INTERVIEW PREP STATE
-    const [activeTab, setActiveTab] = useState("roadmap"); // "roadmap" | "interview"
-    const [interviewData, setInterviewData] = useState(null);
-    const [generatingInterview, setGeneratingInterview] = useState(false);
+    const [activeTab, setActiveTab] = useState("roadmap");
     const [interviewFilterCat, setInterviewFilterCat] = useState("All");
     const [interviewFilterDiff, setInterviewFilterDiff] = useState("All");
     const [interviewFilterCompany, setInterviewFilterCompany] = useState("All");
     const [expandedQuestions, setExpandedQuestions] = useState({});
     const [savedQuestionIds, setSavedQuestionIds] = useState([]);
     const [practiceHistory, setPracticeHistory] = useState([]);
-
-    // STATES FOR INTERVIEW PRACTICE
     const [practiceModalOpen, setPracticeModalOpen] = useState(false);
     const [selectedQuestion, setSelectedQuestion] = useState(null);
     const [userAnswer, setUserAnswer] = useState("");
-    const [reviewLoading, setReviewLoading] = useState(false);
     const [reviewResult, setReviewResult] = useState(null);
 
     // Safely map milestone_badge to valid Material Icons
@@ -263,7 +290,21 @@ function Learning() {
             await api.patch(`freelancers/${profile.id}/`, updateData);
         } catch (err) {
             console.error("Lỗi update profile", err);
+    useEffect(() => {
+        if (practiceHistoryData) {
+            setPracticeHistory(practiceHistoryData);
         }
+    }, [practiceHistoryData]);
+
+    const getMilestoneIcon = (badgeStr) => {
+        if (!badgeStr) return 'flag';
+        const lower = badgeStr.toLowerCase();
+        if (lower.includes('junior') || lower.includes('beginner') || lower.includes('1')) return 'school';
+        if (lower.includes('mid') || lower.includes('intermediate') || lower.includes('2')) return 'military_tech';
+        if (lower.includes('senior') || lower.includes('advanced') || lower.includes('3')) return 'workspace_premium';
+        if (lower.includes('expert') || lower.includes('master')) return 'diamond';
+        if (!badgeStr.includes('_level') && badgeStr.length < 20 && /^[a-z_]+$/.test(badgeStr)) return badgeStr;
+        return 'flag';
     };
 
     // GENERATE CORE SKILLS RADAR DATA BASED ON REAL SKILL GAPS/JD SKILLS
@@ -325,9 +366,16 @@ function Learning() {
             setError(t('profile.noCV'));
             return;
         }
+    }, [analysis, completedTasks]);
 
-        setAnalyzing(true);
-        setError(null);
+    useEffect(() => {
+        if (quizResult) {
+            setTimeout(() => {
+                const element = document.getElementById('quiz-result-view');
+                if (element) element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 100);
+        }
+    }, [quizResult]);
 
         try {
             const response = await api.post('ai-analyze-cv/', { career_goal: careerGoal });
@@ -395,22 +443,72 @@ function Learning() {
             setPracticeHistory(res.data);
         } catch (err) {
             console.error("Lỗi lấy lịch sử luyện tập:", err);
+    const handleLogout = (e) => {
+        if (e) e.preventDefault();
+        if (window.confirm(t('common.logoutConfirm'))) {
+            sessionStorage.clear();
+            navigate('/');
         }
     };
 
-    const handleSaveQuestion = async (e, qId) => {
+    const handleClearGoals = () => {
+        if (!profile) return;
+        updateProfileData({ learning_roadmap: null, interview_prep_data: null });
+        setCareerGoal("");
+    };
+
+    const updateProfileData = (updateData) => {
+        if (!profile) return;
+        updateProfileMutation.mutate({ id: profile.id, updateData });
+    };
+
+    const handleGenerateRoadmap = () => {
+        if (!profile?.cv_url) {
+            setError(t('profile.noCV'));
+            return;
+        }
+        setError(null);
+        generateRoadmapMutation.mutate(careerGoal, {
+            onSuccess: (data) => {
+                setExpandedMilestones({0: true});
+                updateProfileData({ completed_tasks: {} });
+            },
+            onError: (err) => {
+                setError(err.response?.data?.error || t('learning.analyzing'));
+            }
+        });
+    };
+
+    const handleGenerateInterview = (forceAi = false) => {
+        setError("");
+        const payload = { company_type: interviewFilterCompany };
+        if (forceAi) payload.force_ai = true;
+        
+        generateInterviewMutation.mutate(payload, {
+            onSuccess: () => {
+                setExpandedQuestions({});
+            },
+            onError: (err) => {
+                setError(err.response?.data?.error || t('learning.interview.generating'));
+            }
+        });
+    };
+
+    const handleSaveQuestion = (e, qId) => {
         e.stopPropagation();
         if (!qId) return;
-        try {
-            const res = await api.post('ai-engine/save-interview-question/', { question_id: qId });
-            if (res.data.status === 'saved') {
-                setSavedQuestionIds(prev => [...prev, qId]);
-            } else {
-                setSavedQuestionIds(prev => prev.filter(id => id !== qId));
+        saveQuestionMutation.mutate(qId, {
+            onSuccess: (res) => {
+                if (res.data.status === 'saved') {
+                    setSavedQuestionIds(prev => [...prev, qId]);
+                } else {
+                    setSavedQuestionIds(prev => prev.filter(id => id !== qId));
+                }
+            },
+            onError: (err) => {
+                alert(err.response?.data?.error || t('common.loading'));
             }
-        } catch (error) {
-            alert(error.response?.data?.error || t('common.loading'));
-        }
+        });
     };
 
     // PRACTICE CLICK
@@ -424,9 +522,9 @@ function Learning() {
     // SUBMIT MOCK INTERVIEW RESPONSE
     const handleSubmitAnswer = async () => {
         if (!userAnswer.trim()) return;
-        setReviewLoading(true);
-        try {
-            const response = await api.post('ai-engine/review-answer/', {
+        setReviewResult(null);
+        reviewAnswerMutation.mutate(
+            { 
                 question_text: selectedQuestion.question,
                 question_type: selectedQuestion.type,
                 user_answer: userAnswer
@@ -451,12 +549,7 @@ function Learning() {
             if (myProfile && myProfile.interview_prep_data) {
                 setInterviewData(myProfile.interview_prep_data);
             }
-        } catch (error) {
-            console.error("Lỗi đánh giá câu trả lời:", error);
-            alert(t('learning.quiz.failed'));
-        } finally {
-            setReviewLoading(false);
-        }
+        );
     };
 
     const handlePrintPDF = () => {
@@ -468,10 +561,9 @@ function Learning() {
         const key = `${mIdx}-${tIdx}`;
         setActiveTaskKey(key);
         setQuizModalOpen(true);
-        setQuizLoading(true);
         setCurrentQuiz([]);
-        setQuizResult(null);
         setQuizAnswers({});
+        setQuizResult(null);
 
         try {
             const response = await api.post('ai-engine/generate-quiz/', {
@@ -549,27 +641,31 @@ function Learning() {
     const handleGenerateProject = async () => {
         setProjectLoading(true);
         setGeneratedProject(null);
-        try {
-            const response = await api.post('ai-engine/generate-project/', {
-                topic_interest: projectTopic
-            });
-            setGeneratedProject(response.data.project);
-        } catch (err) {
-            console.error(err);
-        } finally {
-            setProjectLoading(false);
-        }
+        
+        generateProjectMutation.mutate({
+            focus_area: projectTopic,
+            current_level: profile?.experience_level || "Junior"
+        }, {
+            onSuccess: (resData) => {
+                setGeneratedProject(resData.project || resData);
+            },
+            onError: (error) => {
+                console.error("Lỗi sinh dự án", error);
+                alert(t('learning.quiz.failed'));
+            }
+        });
     };
 
     const handleSaveProject = async () => {
         if (!generatedProject) return;
         setSavingProject(true);
         const newSaved = [...savedProjects, generatedProject];
-        setSavedProjects(newSaved);
-        await updateProfileData({ saved_projects: newSaved });
-        setSavingProject(false);
-        setProjectModalOpen(false);
-        alert(t('learning.project.saved'));
+        updateProfileData({ saved_projects: newSaved });
+        setTimeout(() => {
+            setSavingProject(false);
+            setProjectModalOpen(false);
+            alert(t('learning.project.saved'));
+        }, 800);
     };
 
     const calculateProgress = () => {
@@ -749,6 +845,17 @@ function Learning() {
                             </div>
                         </div>
                     </div>
+                    <LearningHero 
+                        careerGoal={careerGoal}
+                        setCareerGoal={setCareerGoal}
+                        handleGenerateRoadmap={handleGenerateRoadmap}
+                        analyzing={generateRoadmapMutation.isPending}
+                        analysis={analysis}
+                        profile={profile}
+                        progress={progress}
+                        completedTasks={completedTasks}
+                        handleClearGoals={handleClearGoals}
+                    />
 
                     {error && (
                         <div className="mb-8 p-4 bg-rose-500/10 border border-rose-500/20 text-rose-300 rounded-2xl flex items-center gap-3">
@@ -1356,6 +1463,44 @@ function Learning() {
                                 </div>
                             )}
                         </div>
+                    <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
+                        <LearningRoadmapTab 
+                            analysis={analysis}
+                            expandedMilestones={expandedMilestones}
+                            setExpandedMilestones={setExpandedMilestones}
+                            getMilestoneIcon={getMilestoneIcon}
+                            completedTasks={completedTasks}
+                            handleTaskClick={handleTaskClick}
+                        />
+                        <LearningSidebar 
+                            analysis={analysis}
+                            radarData={radarData}
+                            setProjectModalOpen={setProjectModalOpen}
+                        />
+                    </div>
+                    ) : (
+                        <LearningInterviewTab 
+                            interviewData={interviewData}
+                            interviewFilterCat={interviewFilterCat}
+                            setInterviewFilterCat={setInterviewFilterCat}
+                            interviewFilterDiff={interviewFilterDiff}
+                            setInterviewFilterDiff={setInterviewFilterDiff}
+                            interviewFilterCompany={interviewFilterCompany}
+                            setInterviewFilterCompany={setInterviewFilterCompany}
+                            expandedQuestions={expandedQuestions}
+                            setExpandedQuestions={setExpandedQuestions}
+                            handlePracticeClick={handlePracticeClick}
+                            handleSaveQuestion={handleSaveQuestion}
+                            savedQuestionIds={savedQuestionIds}
+                            practiceHistory={practiceHistory}
+                            setSelectedQuestion={setSelectedQuestion}
+                            setReviewResult={setReviewResult}
+                            setPracticeModalOpen={setPracticeModalOpen}
+                            generatingInterview={generateInterviewMutation.isPending}
+                            handleGenerateInterview={handleGenerateInterview}
+                            handlePrintPDF={handlePrintPDF}
+                            careerGoal={careerGoal}
+                        />
                     )}
                 </div>
             </main>
@@ -1376,8 +1521,8 @@ function Learning() {
                             </button>
                         </div>
                         
-                        <div className="p-6 flex-1 bg-slate-50/20">
-                            {quizLoading ? (
+                        <div className="p-6 flex-1 bg-slate-50/50">
+                            {generateQuizMutation.isPending ? (
                                 <div className="flex flex-col items-center justify-center py-20">
                                     <span className="material-symbols-outlined text-5xl text-teal-600 animate-spin mb-4">progress_activity</span>
                                     <p className="text-slate-600 font-bold text-xs uppercase tracking-widest animate-pulse">AI Đang Thiết Kế Bộ Đề Trắc Nghiệm...</p>
@@ -1522,11 +1667,11 @@ function Learning() {
                                         />
                                         <button 
                                             onClick={handleGenerateProject}
-                                            disabled={projectLoading || !projectTopic.trim()}
-                                            className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-black transition-all shadow-lg disabled:bg-slate-100 disabled:text-slate-400 text-base"
+                                            disabled={generateProjectMutation.isPending || !projectTopic}
+                                            className="w-full py-4 bg-indigo-600 text-white rounded-2xl font-bold hover:bg-indigo-700 transition-colors shadow-lg shadow-indigo-900/20 flex items-center justify-center gap-2 disabled:bg-slate-300 disabled:shadow-none text-lg"
                                         >
-                                            {projectLoading ? <span className="material-symbols-outlined animate-spin text-sm mr-1">sync</span> : null}
-                                            {projectLoading ? 'Đang vẽ sơ đồ kiến trúc...' : 'Bắt Đầu Thiết Kế'}
+                                            {generateProjectMutation.isPending ? <span className="material-symbols-outlined animate-spin">sync</span> : <span className="material-symbols-outlined">auto_awesome</span>}
+                                            {generateProjectMutation.isPending ? 'Designing architecture...' : t('learning.project.generate')}
                                         </button>
                                     </div>
                                 </div>
@@ -1633,11 +1778,11 @@ function Learning() {
                                             </div>
                                             <button 
                                                 onClick={handleSubmitAnswer}
-                                                disabled={reviewLoading || !userAnswer.trim()}
-                                                className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black transition-all shadow-md flex items-center justify-center gap-2 disabled:bg-slate-100 disabled:text-slate-400 active:scale-95 text-sm"
+                                                disabled={reviewAnswerMutation.isPending || !userAnswer.trim()}
+                                                className="w-full py-4 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition-colors shadow-lg shadow-indigo-900/20 flex items-center justify-center gap-2 disabled:bg-slate-300"
                                             >
-                                                {reviewLoading ? <span className="material-symbols-outlined animate-spin text-sm">sync</span> : <span className="material-symbols-outlined text-sm">analytics</span>}
-                                                {reviewLoading ? 'AI Đang Chấm Điểm Phỏng Vấn...' : 'Nộp Bài Phỏng Vấn'}
+                                                {reviewAnswerMutation.isPending ? <span className="material-symbols-outlined animate-spin">sync</span> : <span className="material-symbols-outlined">analytics</span>}
+                                                {reviewAnswerMutation.isPending ? 'AI is analyzing your answer...' : 'Submit Answer'}
                                             </button>
                                         </div>
                                     ) : (

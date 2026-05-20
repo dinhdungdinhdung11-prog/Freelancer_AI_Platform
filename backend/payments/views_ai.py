@@ -3,7 +3,7 @@ from django.db import transaction
 from rest_framework import views, status, permissions
 from rest_framework.response import Response
 from .models import Wallet, AIServiceLog
-from ai_engine.services import client # Gemini client
+from ai_engine.services import safe_generate_content
 
 # Class xử lý API (View) cho AICreditRequiredView
 class AICreditRequiredView(views.APIView):
@@ -43,7 +43,7 @@ class SmartJobAnalyzerView(AICreditRequiredView):
         # Call Gemini
         prompt = f"Analyze this job for a freelancer with skills: {request.user.freelancer_profile.skills}. Job: {job_data}"
         try:
-            response = client.models.generate_content(model="gemini-2.0-flash", contents=prompt)
+            response = safe_generate_content(model="gemini-2.0-flash", contents=prompt)
             
             # Deduct credits only after success
             self.deduct_credits(request.user, "Smart Job Analyzer")
@@ -65,7 +65,7 @@ class TopCandidateRankerView(AICreditRequiredView):
 
         prompt = f"Rank these candidates for the job: {job_requirements}. Candidates: {candidates}"
         try:
-            response = client.models.generate_content(model="gemini-2.0-flash", contents=prompt)
+            response = safe_generate_content(model="gemini-2.0-flash", contents=prompt)
             
             self.deduct_credits(request.user, "Top Candidate Ranker")
             

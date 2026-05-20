@@ -7,7 +7,7 @@ from accounts.models import FreelancerProfile
 from .services import calculate_and_save_matching_score
 
 class JobViewSet(viewsets.ModelViewSet):
-    queryset = Job.objects.all().order_by('-created_at')
+    queryset = Job.objects.select_related('client').prefetch_related('required_skills').order_by('-created_at')
     serializer_class = JobSerializer
     permission_classes = [permissions.IsAuthenticatedOrReadOnly]
 
@@ -63,12 +63,12 @@ class SkillViewSet(viewsets.ModelViewSet):
     serializer_class = SkillSerializer
 
 class ApplicationViewSet(viewsets.ModelViewSet):
-    queryset = Application.objects.all()
+    queryset = Application.objects.select_related('job', 'job__client', 'freelancer').all()
     serializer_class = ApplicationSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        queryset = Application.objects.all()
+        queryset = Application.objects.select_related('job', 'job__client', 'freelancer').all()
         freelancer_id = self.request.query_params.get('freelancer_id')
         if freelancer_id:
             queryset = queryset.filter(freelancer_id=freelancer_id)
@@ -98,12 +98,12 @@ class ApplicationViewSet(viewsets.ModelViewSet):
         return Response({'status': 'updated', 'new_status': new_status}, status=status.HTTP_200_OK)
 
 class SavedJobViewSet(viewsets.ModelViewSet):
-    queryset = SavedJob.objects.all()
+    queryset = SavedJob.objects.select_related('job', 'job__client', 'freelancer').all()
     serializer_class = SavedJobSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        queryset = SavedJob.objects.all()
+        queryset = SavedJob.objects.select_related('job', 'job__client', 'freelancer').all()
         freelancer_id = self.request.query_params.get('freelancer_id')
         if freelancer_id:
             queryset = queryset.filter(freelancer_id=freelancer_id)

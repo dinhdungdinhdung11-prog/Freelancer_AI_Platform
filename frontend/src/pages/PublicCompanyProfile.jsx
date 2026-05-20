@@ -12,6 +12,17 @@ function PublicCompanyProfile() {
     const [loading, setLoading] = useState(true);
     const [selectedStars, setSelectedStars] = useState('all');
 
+    const handleLogoClick = () => {
+        const role = sessionStorage.getItem("user_role") || localStorage.getItem("user_role");
+        if (role === "freelancer") {
+            navigate("/freelancer");
+        } else if (role === "client") {
+            navigate("/client");
+        } else {
+            navigate("/");
+        }
+    };
+
     useEffect(() => {
         const fetchPublicData = async () => {
             try {
@@ -59,7 +70,7 @@ function PublicCompanyProfile() {
             {/* Top Bar */}
             <nav className="bg-white border-b border-slate-200 px-8 py-4 sticky top-0 z-50">
                 <div className="max-w-5xl mx-auto flex justify-between items-center">
-                    <span onClick={() => navigate('/')} className="text-xl font-black text-teal-700 tracking-tight cursor-pointer">FreelanceAI</span>
+                    <span onClick={handleLogoClick} className="text-xl font-black text-teal-700 tracking-tight cursor-pointer">FreelanceAI</span>
                     <button onClick={() => navigate(-1)} className="text-sm font-bold text-slate-500 hover:text-teal-600 flex items-center gap-1 transition-colors">
                         <span className="material-symbols-outlined text-base">arrow_back</span> {t('common.back')}
                     </button>

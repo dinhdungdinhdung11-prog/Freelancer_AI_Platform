@@ -2,6 +2,9 @@ import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import api from "../api";
+import { useFreelancerProfile } from '../hooks/profile/useFreelancerProfile';
+import { useUpdateProfile, useExtractCV, useAutofillCV, useGenerateBio, useSuggestSkills } from '../hooks/profile/useProfileMutations';
+
 import FreelancerSidebar from "../components/FreelancerSidebar";
 import FreelancerTopNav from "../components/FreelancerTopNav";
 import { toast } from "react-hot-toast";
@@ -43,64 +46,58 @@ function Profile() {
 
   const [profileData, setProfileData] = useState(null);
 
+    const { data, isLoading: isProfileLoading } = useFreelancerProfile(userId);
+  const updateProfileMutation = useUpdateProfile(userId);
+  const autofillCvMutation = useAutofillCV(userId);
+  const extractCvMutation = useExtractCV(userId);
+  const generateBioMutation = useGenerateBio(userId);
+  const suggestSkillsMutation = useSuggestSkills(userId);
+
   useEffect(() => {
-    const fetchProfile = async () => {
-      try {
-        const [profileRes, notifRes] = await Promise.all([
-          api.get("freelancers/"),
-          api.get("notifications/").catch(() => ({ data: { results: [] } })),
-        ]);
-
-        setNotifications(notifRes.data.results || notifRes.data || []);
-
-        const allProfiles = profileRes.data.results || profileRes.data;
-        const myLocProfile = allProfiles.find(
-          (p) => String(p.user) === String(userId),
-        );
+    if (data) {
+        const myLocProfile = data.profile;
+        setNotifications(data.notifications || []);
+        
         if (myLocProfile) {
           setProfileId(myLocProfile.id);
-          setFirstName(
-            myLocProfile.first_name || myLocProfile.user_info?.first_name || "",
-          );
-          setLastName(
-            myLocProfile.last_name || myLocProfile.user_info?.last_name || "",
-          );
-          // them email đổ vào trường email
+          setFirstName(myLocProfile.first_name || myLocProfile.user_info?.first_name || "");
+          setLastName(myLocProfile.last_name || myLocProfile.user_info?.last_name || "");
           setEmail(myLocProfile.email || myLocProfile.user_info?.email || "");
-
           setBio(myLocProfile.bio || "");
           setPortfolioUrl(myLocProfile.portfolio_url || "");
           setAiSummary(myLocProfile.ai_summary_report || "");
+          
           if (myLocProfile.cv_url) {
-            setCvName(
-              myLocProfile.cv_url.split("/").pop() || t("profile.noCV"),
-            );
+            setCvName(myLocProfile.cv_url.split("/").pop() || t("profile.noCV"));
           }
           if (myLocProfile.avatar) {
             setAvatarPreview(myLocProfile.avatar);
           }
+          
           setExperienceList(
             (myLocProfile.work_experiences || []).map((exp, index) => ({
               ...exp,
-              id: exp.id || `exp-fetch-${Date.now()}-${index}`, // đảm bảo mỗi phần tử có id riêng
+              id: exp.id || `exp-fetch-${Date.now()}-${index}`,
               title: exp.position,
               isEditing: false,
-            })),
+            }))
           );
+          
           setEducationList(
             (myLocProfile.educations || []).map((edu, index) => ({
               ...edu,
-              id: edu.id || `edu-fetch-${Date.now()}-${index}`, // đảm bảo mỗi phần tử có id riêng
+              id: edu.id || `edu-fetch-${Date.now()}-${index}`,
               isEditing: false,
-            })),
+            }))
           );
+          
           setProfessionalTitle(myLocProfile.professional_title || "");
           setHourlyRate(myLocProfile.hourly_rate || "");
           setLocation(myLocProfile.location || "");
           setSkills(myLocProfile.skill_list || []);
           setExperienceLevel(myLocProfile.experience_level || "Junior");
           setProfileData(myLocProfile);
-          // Kiểm tra khổi phục lại bản nháp
+          
           const draftData = sessionStorage.getItem("profile_draft_autofill");
           if (draftData) {
             try {
@@ -108,108 +105,86 @@ function Profile() {
               if (data.first_name) setFirstName(data.first_name);
               if (data.last_name) setLastName(data.last_name);
               if (data.email) setEmail(data.email);
-              if (data.professional_title)
-                setProfessionalTitle(data.professional_title);
+              if (data.professional_title) setProfessionalTitle(data.professional_title);
               if (data.bio) setBio(data.bio);
               if (data.skills && data.skills.length > 0) setSkills(data.skills);
 
-              if (
-                data.work_experiences &&
-                Array.isArray(data.work_experiences)
-              ) {
+              if (data.work_experiences && Array.isArray(data.work_experiences)) {
                 setExperienceList(
                   data.work_experiences.map((exp, index) => ({
                     ...exp,
-                    id: exp.id || `exp-draft-${Date.now()}-${index}`, // tạo id mới cho mỗi phần tử
-                    title:
-                      exp.position ||
-                      "Vị trí công việc (AI chưa trích xuất được)",
+                    id: exp.id || `exp-draft-${Date.now()}-${index}`,
+                    title: exp.position || "Vị trí công việc (AI chưa trích xuất được)",
                     company: exp.company || "Tên công ty / Tổ chức",
                     isEditing: false,
-                  })),
+                  }))
                 );
               }
               if (data.educations && Array.isArray(data.educations)) {
                 setEducationList(
                   data.educations.map((edu, index) => ({
                     ...edu,
-                    id: edu.id || `edu-draft-${Date.now()}-${index}`, // tạo id mới cho mỗi phần tử
+                    id: edu.id || `edu-draft-${Date.now()}-${index}`,
                     school: edu.school || "Tên trường / Cơ sở đào tạo",
-                    degree:
-                      edu.title || edu.degree || "Bằng cấp / Chuyên ngành",
+                    degree: edu.title || edu.degree || "Bằng cấp / Chuyên ngành",
                     isEditing: false,
-                  })),
+                  }))
                 );
               }
 
-              // Thông báo nhỏ cho user biết mình vừa khôi phục nháp
-              toast("Đã khôi phục bản nháp AI chưa lưu của bạn.", {
-                icon: "📝",
-                duration: 3000,
-              });
+              toast("Đã khôi phục bản nháp AI chưa lưu của bạn.", { icon: "📝", duration: 3000 });
             } catch (e) {
               console.error("Lỗi khi đọc bản nháp:", e);
             }
           }
         }
-      } catch (error) {
-        console.error("Error fetching profile:", error);
-      }
-    };
-    if (userId) fetchProfile();
-  }, [userId, t]);
+    }
+  }, [data, t]);
 
-  const handleSave = async () => {
+    const handleSave = async () => {
     if (!profileId) return;
-    setLoading(true);
+    
     try {
-      // chuẩn hoá dữ liệu ex trước khi gởi
       const formattedExperiences = experienceList.map((exp) => {
         let safeDescription = exp.description;
-
-        // Nếu AI trả về mảng, nối nó lại thành 1 đoạn văn bản (xuống dòng)
-        if (Array.isArray(safeDescription)) {
-          safeDescription = safeDescription.join("\n");
-        }
-
+        if (Array.isArray(safeDescription)) safeDescription = safeDescription.join("\n");
         return {
           company: exp.company,
-          position: exp.title, // Chuyển title (UI) về lại position (Backend)
+          position: exp.title,
           duration: exp.duration,
-          description: safeDescription || "", // Đảm bảo luôn là chuỗi
+          description: safeDescription || "",
         };
       });
 
-      await api.patch(`freelancers/${profileId}/`, {
-        first_name: firstName,
-        last_name: lastName,
-        email: email, // them email gửi lên be
-        bio: bio,
-        portfolio_url: portfolioUrl,
-        work_experiences: formattedExperiences,
-        educations: educationList.map((edu) => ({
-          school: edu.school,
-          degree: edu.title,
-          duration: edu.duration,
-          description: edu.description,
-        })),
-        professional_title: professionalTitle,
-        hourly_rate: hourlyRate,
-        location: location,
-        skills: skills,
-        experience_level: experienceLevel,
+      await updateProfileMutation.mutateAsync({
+        profileId,
+        updateData: {
+          first_name: firstName,
+          last_name: lastName,
+          email: email,
+          bio: bio,
+          portfolio_url: portfolioUrl,
+          work_experiences: formattedExperiences,
+          educations: educationList.map((edu) => ({
+            school: edu.school,
+            degree: edu.title,
+            duration: edu.duration,
+            description: edu.description,
+          })),
+          professional_title: professionalTitle,
+          hourly_rate: hourlyRate,
+          location: location,
+          skills: skills,
+          experience_level: experienceLevel,
+        }
       });
 
       if (avatarFile || cvFile) {
         const formData = new FormData();
         if (avatarFile) formData.append("avatar", avatarFile);
         if (cvFile) formData.append("cv_url", cvFile);
-
-        await api.patch(`freelancers/${profileId}/`, formData, {
-          headers: {
-            "Content-Type": "multipart/form-data",
-          },
-        });
+        
+        await updateProfileMutation.mutateAsync({ profileId, updateData: formData, isFormData: true });
       }
 
       toast.success(t("common.success") || "Đã cập nhật thành công!");
@@ -217,8 +192,6 @@ function Profile() {
     } catch (error) {
       console.error("Error saving profile:", error);
       toast.error(t("common.error") || "Có lỗi khi lưu!");
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -226,51 +199,36 @@ function Profile() {
     /* Hàm trích xuất CV để autofill */
   }
   const handleAiAutofill = async () => {
-    console.log("Đã bấm vào AI Autofill, bắt đầu gọi API...");
-    const toastId = toast.loading(
-      t("profile.aiProcessing", "AI đang bóc tách dữ liệu CV..."),
-    );
-    setIsExtractingCV(true);
-
+    const toastId = toast.loading(t("profile.aiProcessing", "AI đang bóc tách dữ liệu CV..."));
+    
     try {
-      // Gọi API
-      const response = await api.post(`freelancers/${profileId}/autofill_cv/`);
+      const response = await autofillCvMutation.mutateAsync({ profileId });
 
-      if (response.data.status === "success") {
-        const data = response.data.extracted_data;
+      if (response.status === "success") {
+        const data = response.extracted_data;
 
-        // --- Đổ dữ liệu vào các State ---
         if (data.first_name) setFirstName(data.first_name);
         if (data.last_name) setLastName(data.last_name);
         if (data.email) setEmail(data.email);
-        if (data.professional_title)
-          setProfessionalTitle(data.professional_title);
+        if (data.professional_title) setProfessionalTitle(data.professional_title);
         if (data.bio) setBio(data.bio);
+        if (data.skills && data.skills.length > 0) setSkills(data.skills);
 
-        if (data.skills && data.skills.length > 0) {
-          setSkills(data.skills);
-        }
-
-        // --- Lọc dữ liệu Kinh nghiệm ---
         if (data.work_experiences && Array.isArray(data.work_experiences)) {
-          const normalizedExperiences = data.work_experiences.map(
-            (exp, index) => ({
-              ...exp,
-              id: `ai-exp-${Date.now()}-${index}`, // tạo id mới cho mỗi phần tử
-              title:
-                exp.position || "Vị trí công việc (AI chưa trích xuất được)",
-              company: exp.company || "Tên công ty / Tổ chức",
-              isEditing: false,
-            }),
-          );
+          const normalizedExperiences = data.work_experiences.map((exp, index) => ({
+            ...exp,
+            id: `ai-exp-${Date.now()}-${index}`,
+            title: exp.position || "Vị trí công việc (AI chưa trích xuất được)",
+            company: exp.company || "Tên công ty / Tổ chức",
+            isEditing: false,
+          }));
           setExperienceList(normalizedExperiences);
         }
 
-        // --- Lọc dữ liệu Học vấn ---
         if (data.educations && Array.isArray(data.educations)) {
           const normalizedEducations = data.educations.map((edu, index) => ({
             ...edu,
-            id: `ai-edu-${Date.now()}-${index}`, // tạo id mới cho mỗi phần tử
+            id: `ai-edu-${Date.now()}-${index}`,
             school: edu.school || "Tên trường / Cơ sở đào tạo",
             degree: edu.title || edu.degree || "Bằng cấp / Chuyên ngành",
             isEditing: false,
@@ -278,23 +236,12 @@ function Profile() {
           setEducationList(normalizedEducations);
         }
 
-        // --- Lưu bản nháp vào SessionStorage ---
         sessionStorage.setItem("profile_draft_autofill", JSON.stringify(data));
-
-        toast.success(
-          t("profile.autofillSuccess", "Đã tự động điền thông tin từ CV!"),
-          { id: toastId },
-        );
+        toast.success(t("profile.autofillSuccess", "Đã tự động điền thông tin từ CV!"), { id: toastId });
       }
     } catch (error) {
       console.error("Autofill error:", error);
-
-      toast.error(
-        error.response?.data?.error || "Lỗi khi tự động điền dữ liệu",
-        { id: toastId },
-      );
-    } finally {
-      setIsExtractingCV(false);
+      toast.error(error.response?.data?.error || "Lỗi khi tự động điền dữ liệu", { id: toastId });
     }
   };
 
@@ -312,29 +259,17 @@ function Profile() {
       setCvFile(file);
       setCvName(file.name);
 
-      setLoading(true);
-      setIsExtractingCV(true);
       try {
         const formData = new FormData();
         formData.append("cv_url", file);
-        await api.patch(`freelancers/${profileId}/`, formData, {
-          headers: { "Content-Type": "multipart/form-data" },
-        });
-
-        const res = await api.post(`freelancers/${profileId}/extract_cv/`);
-        if (res.data.status === "success") {
-          setAiSummary(res.data.ai_summary);
-          alert(
-            t("profile.extractSuccess") ||
-              "AI đã trích xuất thông tin từ CV thành công!",
-          );
-          window.location.reload();
+        
+        const res = await extractCvMutation.mutateAsync({ profileId, formData });
+        if (res.status === "success") {
+          setAiSummary(res.ai_summary);
+          alert(t("profile.extractSuccess") || "AI đã trích xuất thông tin từ CV thành công!");
         }
       } catch (error) {
         console.error("AI Auto-fill failed:", error);
-      } finally {
-        setLoading(false);
-        setIsExtractingCV(false);
       }
     }
   };
@@ -357,37 +292,31 @@ function Profile() {
 
   const handleGenerateBio = async () => {
     if (!profileId) return;
-    setIsGeneratingBio(true);
     try {
-      const res = await api.post(`freelancers/${profileId}/generate_bio/`);
-      if (res.data.status === "success") {
-        setBio(res.data.bio);
+      const res = await generateBioMutation.mutateAsync({ profileId });
+      if (res.status === "success") {
+        setBio(res.bio);
       } else {
-        alert(res.data.error || "Gặp lỗi khi tạo Bio.");
+        alert(res.error || "Gặp lỗi khi tạo Bio.");
       }
     } catch (error) {
       console.error(error);
       alert(t("profile.bioGenError") || "Lỗi khi tạo Bio bằng AI.");
-    } finally {
-      setIsGeneratingBio(false);
     }
   };
 
   const handleSuggestSkills = async () => {
     if (!profileId) return;
-    setIsGeneratingSkills(true);
     try {
-      const res = await api.post(`freelancers/${profileId}/suggest_skills/`);
-      if (res.data.status === "success") {
-        setAiSkills(res.data.skills);
+      const res = await suggestSkillsMutation.mutateAsync({ profileId });
+      if (res.status === "success") {
+        setAiSkills(res.skills);
       } else {
-        alert(res.data.error || "Gặp lỗi khi lấy gợi ý.");
+        alert(res.error || "Gặp lỗi khi lấy gợi ý.");
       }
     } catch (error) {
       console.error(error);
       alert(t("profile.suggestSkillsError") || "Lỗi khi lấy gợi ý kỹ năng.");
-    } finally {
-      setIsGeneratingSkills(false);
     }
   };
 
@@ -491,10 +420,10 @@ function Profile() {
               </Link>
               <button
                 onClick={handleSave}
-                disabled={loading}
+                disabled={updateProfileMutation.isPending}
                 className="bg-emerald-600 text-white px-8 py-3 rounded-full font-bold shadow-lg hover:bg-emerald-700 transition-all active:scale-95 flex items-center gap-2 disabled:opacity-50"
               >
-                {loading ? (
+                {updateProfileMutation.isPending ? (
                   <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin"></div>
                 ) : (
                   <span className="material-symbols-outlined text-sm">
@@ -675,13 +604,13 @@ function Profile() {
                   </h2>
                   <button
                     onClick={handleGenerateBio}
-                    disabled={isGeneratingBio}
+                    disabled={generateBioMutation.isPending}
                     className="bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white px-4 py-1.5 rounded-full text-xs font-bold flex items-center gap-1 transition-all disabled:opacity-50"
                   >
                     <span
-                      className={`material-symbols-outlined text-[14px] ${isGeneratingBio ? "animate-spin" : ""}`}
+                      className={`material-symbols-outlined text-[14px] ${generateBioMutation.isPending ? "animate-spin" : ""}`}
                     >
-                      {isGeneratingBio ? "sync" : "auto_awesome"}
+                      {generateBioMutation.isPending ? "sync" : "auto_awesome"}
                     </span>
                     {isGeneratingBio
                       ? t("profile.aiWriting") || "AI Đang viết..."
@@ -1088,13 +1017,13 @@ function Profile() {
                       </p>
                       <button
                         onClick={handleSuggestSkills}
-                        disabled={isGeneratingSkills}
+                        disabled={suggestSkillsMutation.isPending}
                         className="text-[0.625rem] font-bold bg-emerald-600 text-white px-3 py-1 rounded-full hover:bg-emerald-700 transition-all flex items-center gap-1 disabled:opacity-50"
                       >
                         <span
-                          className={`material-symbols-outlined text-[12px] ${isGeneratingSkills ? "animate-spin" : ""}`}
+                          className={`material-symbols-outlined text-[12px] ${suggestSkillsMutation.isPending ? "animate-spin" : ""}`}
                         >
-                          {isGeneratingSkills ? "sync" : "refresh"}
+                          {suggestSkillsMutation.isPending ? "sync" : "refresh"}
                         </span>
                         {isGeneratingSkills
                           ? t("profile.extracting") || "Đang quét..."
@@ -1144,7 +1073,7 @@ function Profile() {
                 <div className="mt-4">
                   <button
                     onClick={handleAiAutofill}
-                    disabled={isExtractingCV}
+                    disabled={extractCvMutation.isPending || autofillCvMutation.isPending}
                     className="w-full flex items-center justify-center gap-2 py-3 bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-xl font-bold shadow-lg shadow-emerald-100 hover:shadow-emerald-200 hover:-translate-y-0.5 transition-all active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed"
                   >
                     {isExtractingCV ? (
