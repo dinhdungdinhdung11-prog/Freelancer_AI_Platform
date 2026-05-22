@@ -1,4 +1,6 @@
-from rest_framework import viewsets, permissions
+from rest_framework import viewsets, permissions, status
+from rest_framework.decorators import action
+from rest_framework.response import Response
 from .models import Notification, AIChatHistory
 from .serializers import NotificationSerializer, AIChatHistorySerializer
 
@@ -27,8 +29,23 @@ class AIChatHistoryViewSet(viewsets.ModelViewSet):
 
     # Hàm lấy danh sách đối tượng từ database
     def get_queryset(self):
-        return AIChatHistory.objects.filter(user=self.request.user).order_by('-timestamp')
+        return AIChatHistory.objects.filter(user=self.request.user).order_by('-timestamp')[:50]
 
     # Hàm thực hiện lưu đối tượng mới vào database
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
+
+
+    @action(detail=False, methods=['delete'])
+    def delete_all(self, request):
+        AIChatHistory.objects.filter(user=request.user).delete()
+        return Response({"status": "success", "message": "Đã xoá toàn bộ lịch sử trò chuyện."}, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=['delete'])
+    def delete_session(self, request):
+        session_id = request.data.get('session_id') or request.query_params.get('session_id')
+        if not session_id:
+            return Response({"error": "Thiếu session_id"}, status=status.HTTP_400_BAD_REQUEST)
+        
+        deleted_count, _ = AIChatHistory.objects.filter(user=request.user, session_id=session_id).delete()
+        return Response({"status": "success", "message": f"Đã xoá phiên chat.", "deleted": deleted_count}, status=status.HTTP_200_OK)

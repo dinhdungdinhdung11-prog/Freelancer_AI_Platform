@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import i18n from '../i18n';
 import Hls from 'hls.js';
 import { ArrowRight } from 'lucide-react';
+import { toast } from 'react-hot-toast';
 
 const LandingPage = () => {
     const { t } = useTranslation();
@@ -15,6 +16,17 @@ const LandingPage = () => {
     const videoRef = useRef(null);
 
     const skillsToTrack = ['Java', 'Python', 'ReactJS', 'AWS', 'Android', 'NodeJS', 'C++', 'Data Eng'];
+
+    const handleRestrictedClick = (e, path) => {
+        e.preventDefault();
+        const isLoggedIn = sessionStorage.getItem('access_token');
+        if (!isLoggedIn) {
+            toast('Vui lòng Đăng nhập để xem chi tiết!', { icon: '🔒', style: { borderRadius: '10px', background: '#333', color: '#fff' } });
+            navigate('/login');
+        } else {
+            navigate(path);
+        }
+    };
 
     useEffect(() => {
         if (videoRef.current) {
@@ -252,10 +264,10 @@ const LandingPage = () => {
                         Khám phá cơ hội sự nghiệp không giới hạn. Nền tảng kết nối nhân tài và doanh nghiệp hàng đầu thông qua sức mạnh vượt trội của Trí Tuệ Nhân Tạo.
                     </p>
 
-                    <Link to="/find-jobs" className="inline-flex items-center gap-2 bg-[#5ed29c] text-[#070b0a] px-8 py-4 rounded-full font-bold uppercase text-[14px] font-['Inter'] hover:bg-[#4bc18a] transition-all group shadow-[0_0_30px_rgba(94,210,156,0.3)]">
+                    <a href="/find-jobs" onClick={(e) => handleRestrictedClick(e, '/find-jobs')} className="inline-flex items-center gap-2 bg-[#5ed29c] text-[#070b0a] px-8 py-4 rounded-full font-bold uppercase text-[14px] font-['Inter'] hover:bg-[#4bc18a] transition-all group shadow-[0_0_30px_rgba(94,210,156,0.3)] cursor-pointer">
                         Get Started
                         <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-                    </Link>
+                    </a>
                 </div>
             </section>
 
@@ -266,13 +278,13 @@ const LandingPage = () => {
                             <h2 className="text-4xl md:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight">{t('topEmployers.title')}</h2>
                             <p className="text-slate-500 mt-6 text-xl lg:text-2xl font-medium">{t('topEmployers.subtitle')}</p>
                         </div>
-                        <Link to="/companies" className="text-primary-container font-black text-xl flex items-center hover:translate-x-2 transition-transform">
+                        <a href="/companies" onClick={(e) => handleRestrictedClick(e, '/companies')} className="text-primary-container font-black text-xl flex items-center hover:translate-x-2 transition-transform cursor-pointer">
                             {t('topEmployers.viewAll')} <span className="material-symbols-outlined text-3xl ml-2">arrow_forward</span>
-                        </Link>
+                        </a>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                         {companies.map((company) => (
-                            <div key={company.id} onClick={() => navigate(`/public-profile/${company.id}`)} className="bg-white border border-slate-200 rounded-xl flex flex-col relative overflow-hidden transition-all duration-300 hover:border-primary-container/50 hover:shadow-[0_8px_30px_rgba(0,191,165,0.15)] hover:-translate-y-1 group cursor-pointer">
+                            <div key={company.id} onClick={(e) => handleRestrictedClick(e, `/public-profile/${company.id}`)} className="bg-white border border-slate-200 rounded-xl flex flex-col relative overflow-hidden transition-all duration-300 hover:border-primary-container/50 hover:shadow-[0_8px_30px_rgba(0,191,165,0.15)] hover:-translate-y-1 group cursor-pointer">
                                 <div className="h-32 bg-linear-to-b from-slate-50 to-transparent"></div>
                                 <div className="absolute top-16 left-1/2 transform -translate-x-1/2 w-25 h-25 bg-white border border-slate-100 rounded-2xl flex items-center justify-center p-4 shadow-sm group-hover:shadow-md group-hover:border-primary-container/50 transition-all">
                                     <img src={company.logo || 'https://via.placeholder.com/150'} alt="Logo" className="max-w-full max-h-full object-contain" />
@@ -310,7 +322,7 @@ const LandingPage = () => {
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                         {freelancers.slice(0, 6).map((fl) => (
-                            <div key={fl.id} onClick={() => navigate('/login')} className="bg-white border border-slate-200 rounded-xl flex flex-col relative overflow-hidden transition-all duration-300 hover:border-primary-container/50 hover:shadow-[0_8px_30px_rgba(0,191,165,0.15)] hover:-translate-y-1 group cursor-pointer">
+                            <div key={fl.id} onClick={(e) => handleRestrictedClick(e, '/login')} className="bg-white border border-slate-200 rounded-xl flex flex-col relative overflow-hidden transition-all duration-300 hover:border-primary-container/50 hover:shadow-[0_8px_30px_rgba(0,191,165,0.15)] hover:-translate-y-1 group cursor-pointer">
                                 <div className="h-32 bg-linear-to-b from-primary-container/5 to-transparent opacity-80"></div>
                                 <div className="absolute top-12 left-1/2 transform -translate-x-1/2 w-27.5 h-27.5 rounded-full overflow-hidden p-1 border border-slate-100 bg-white shadow-sm group-hover:shadow-md group-hover:border-primary-container/50 transition-all">
                                     <img src={fl.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(fl.full_name)}&background=random`} alt="Avatar" className="w-full h-full object-cover rounded-full" />
@@ -342,7 +354,7 @@ const LandingPage = () => {
                     <h2 className="text-4xl md:text-5xl font-black text-slate-900 mb-16 text-center tracking-tight">{t('skills.title')}</h2>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
                         {skillsToTrack.map((skill) => (
-                            <Link key={skill} to={`/find-jobs?keyword=${skill}`} className="bg-white p-8 rounded-3xl border border-slate-200 hover:border-primary-container/50 hover:bg-slate-50 hover:shadow-[0_8px_30px_rgba(0,191,165,0.1)] transition-all group flex flex-col justify-between">
+                            <a key={skill} href={`/find-jobs?keyword=${skill}`} onClick={(e) => handleRestrictedClick(e, `/find-jobs?keyword=${skill}`)} className="bg-white p-8 rounded-3xl border border-slate-200 hover:border-primary-container/50 hover:bg-slate-50 hover:shadow-[0_8px_30px_rgba(0,191,165,0.1)] transition-all group flex flex-col justify-between cursor-pointer">
                                 <div className="flex justify-between items-start mb-6">
                                     <span className="text-3xl font-black text-slate-900 group-hover:text-primary-container transition-colors">{skill}</span>
                                     {['Java', 'ReactJS'].includes(skill) && <span className="bg-primary-container text-white text-[10px] px-3 py-1.5 rounded-full font-black tracking-widest uppercase">{t('skills.hot')}</span>}
@@ -350,7 +362,7 @@ const LandingPage = () => {
                                 <div className="text-lg text-slate-400 font-semibold group-hover:text-primary-container transition-colors flex items-center gap-2">
                                     {t('topEmployers.viewAll')} <span className="material-symbols-outlined text-primary-container">trending_up</span>
                                 </div>
-                            </Link>
+                            </a>
                         ))}
                     </div>
                 </div>

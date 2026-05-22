@@ -8,6 +8,7 @@ import FreelancerTopNav from '../components/FreelancerTopNav';
 import ClientTopNav from '../components/ClientTopNav';
 import { useTranslation } from 'react-i18next';
 
+import { toast } from 'react-hot-toast';
 function AIChat() {
     const { t } = useTranslation();
     const navigate = useNavigate();
@@ -25,6 +26,13 @@ function AIChat() {
     const [messages, setMessages] = useState([]);
     const [chatHistoryList, setChatHistoryList] = useState([]);
     const [selectedHistoryId, setSelectedHistoryId] = useState(null);
+    const [confirmDialog, setConfirmDialog] = useState({
+        isOpen: false,
+        title: "",
+        message: "",
+        onConfirm: null,
+        isDanger: false
+    });
     const [currentSessionId, setCurrentSessionId] = useState(() => {
         let sid = sessionStorage.getItem('current_ai_chat_session_id');
         if (!sid) {
@@ -52,10 +60,16 @@ function AIChat() {
     // XỬ LÝ ĐĂNG XUẤT
     const handleLogout = (e) => {
         if (e) e.preventDefault();
-        if (window.confirm(t('aiChat.logoutConfirm') || "Bạn có chắc chắn muốn đăng xuất?")) {
-            sessionStorage.clear();
-            navigate('/');
-        }
+        setConfirmDialog({
+            isOpen: true,
+            title: t('aiChat.logout') || "Đăng Xuất",
+            message: t('aiChat.logoutConfirm') || "Bạn có chắc chắn muốn đăng xuất khỏi hệ thống?",
+            isDanger: false,
+            onConfirm: () => {
+                sessionStorage.clear();
+                navigate('/');
+            }
+        });
     };
 
     // LẤY THÔNG TIN USER (Company cho Client, Profile cho Freelancer)
@@ -113,10 +127,28 @@ function AIChat() {
             }).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)); // Most recent sessions first
 
             setChatHistoryList(sessionList);
+
+            // BỐC LỊCH SỬ CỦA PHIÊN HIỆN TẠI RA MÀN HÌNH CHÍNH NẾU ĐANG TRỐNG
+            setMessages(prevMessages => {
+                if (prevMessages.length <= 1) {
+                    const currentSid = sessionStorage.getItem('current_ai_chat_session_id');
+                    const activeSession = sessionList.find(s => s.sessionId === currentSid);
+                    if (activeSession) {
+                        setSelectedHistoryId(activeSession.sessionId);
+                        const sessionMsgs = [welcomeMessage];
+                        activeSession.messages.forEach(item => {
+                            sessionMsgs.push({ id: `msg-user-${item.id}`, sender: 'user', text: item.user_message });
+                            sessionMsgs.push({ id: `msg-ai-${item.id}`, sender: 'ai', text: item.ai_response });
+                        });
+                        return sessionMsgs;
+                    }
+                }
+                return prevMessages;
+            });
         } catch (error) {
             console.error("Lỗi khi tải danh sách lịch sử:", error);
         }
-    }, []);
+    }, [welcomeMessage]);
 
     useEffect(() => {
         if (userId) fetchChatHistoryList();
@@ -144,6 +176,51 @@ function AIChat() {
         sessionStorage.setItem('current_ai_chat_session_id', sid);
         setCurrentSessionId(sid);
         setMessages([welcomeMessage]);
+    };
+
+    // HÀM XÓA MỘT PHIÊN CHAT
+    const handleDeleteSession = async (e, sessionId) => {
+        e.stopPropagation();
+        setConfirmDialog({
+            isOpen: true,
+            title: "Xóa Phiên Trò Chuyện",
+            message: "Bạn có chắc chắn muốn xóa phiên trò chuyện này không? Dữ liệu không thể khôi phục.",
+            isDanger: true,
+            onConfirm: async () => {
+                try {
+                    await api.delete(`chat-history/delete_session/?session_id=${sessionId}`);
+                    toast.success("Đã xóa phiên trò chuyện.");
+                    if (currentSessionId === sessionId) {
+                        handleNewChat();
+                    }
+                    fetchChatHistoryList();
+                } catch (error) {
+                    console.error("Lỗi xóa session:", error);
+                    toast.error("Không thể xóa phiên trò chuyện.");
+                }
+            }
+        });
+    };
+
+    // HÀM XÓA TẤT CẢ
+    const handleDeleteAllHistory = async () => {
+        setConfirmDialog({
+            isOpen: true,
+            title: "Xóa Toàn Bộ Lịch Sử",
+            message: "Bạn có chắc chắn muốn XÓA TOÀN BỘ lịch sử trò chuyện? Hành động này không thể hoàn tác.",
+            isDanger: true,
+            onConfirm: async () => {
+                try {
+                    await api.delete('chat-history/delete_all/');
+                    toast.success("Đã xóa toàn bộ lịch sử trò chuyện.");
+                    handleNewChat();
+                    fetchChatHistoryList();
+                } catch (error) {
+                    console.error("Lỗi xóa toàn bộ lịch sử:", error);
+                    toast.error("Không thể xóa toàn bộ lịch sử.");
+                }
+            }
+        });
     };
 
     // Khởi tạo tin nhắn chào mừng
@@ -186,7 +263,7 @@ function AIChat() {
     // HÀM PHÂN TÍCH CV (DÀNH RIÊNG CHO FREELANCER)
     const handleAnalyzeCV = async () => {
         if (role !== 'freelancer') {
-            alert(t('aiChat.freelancerOnly') || "Tính năng này chỉ dành cho Freelancer!");
+            toast(t('aiChat.freelancerOnly') || "Tính năng này chỉ dành cho Freelancer!");
             return;
         }
 
@@ -221,6 +298,18 @@ function AIChat() {
                 text: analysisText
             };
             setMessages(prev => [...prev, newAiMessage]);
+            
+            // LƯU KẾT QUẢ VÀO DATABASE ĐỂ KHÔNG BỊ MẤT KHI F5
+            try {
+                await api.post('chat-history/', {
+                    user_message: t('aiChat.analyzeCVPrompt') || "Phân tích CV của tôi",
+                    ai_response: analysisText,
+                    session_id: currentSessionId
+                });
+                fetchChatHistoryList(); // Cập nhật lại danh sách bên trái
+            } catch (saveError) {
+                console.error("Lỗi lưu lịch sử CV:", saveError);
+            }
         } catch (error) {
             console.error("Lỗi phân tích CV:", error);
             const msg = error.response?.data?.error || t('aiChat.cvReadError') || "Lỗi đọc CV!";
@@ -275,7 +364,19 @@ function AIChat() {
                         <span className="tracking-tight">{t('aiChat.newChat')}</span>
                     </button>
 
-                    <h3 className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-4 px-2">{t('aiChat.recentHistory') || 'Lịch sử gần đây'}</h3>
+                    <div className="flex items-center justify-between mb-2 px-2">
+                        <h3 className="text-[10px] font-black uppercase tracking-widest text-slate-400">{t('aiChat.recentHistory') || 'Lịch sử gần đây'}</h3>
+                        {chatHistoryList.length > 0 && (
+                            <button 
+                                onClick={handleDeleteAllHistory}
+                                className="text-[10px] font-bold text-red-400 hover:text-red-600 uppercase transition-colors"
+                                title="Xóa toàn bộ"
+                            >
+                                Xóa tất cả
+                            </button>
+                        )}
+                    </div>
+                    <p className="text-[10px] text-teal-600 mb-4 px-2 italic">Lịch sử sẽ tự động dọn dẹp sau 30 ngày.</p>
 
                     <div className="space-y-1 overflow-y-auto max-h-[calc(100vh-200px)] custom-scrollbar pr-1">
                         {chatHistoryList.length === 0 ? (
@@ -288,14 +389,21 @@ function AIChat() {
                                 <button
                                     key={session.sessionId}
                                     onClick={() => handleSelectHistory(session)}
-                                    className={`w-full text-left p-3 rounded-xl transition-all group flex items-start gap-3 ${selectedHistoryId === session.sessionId
+                                    className={`w-full text-left p-3 rounded-xl transition-all group flex items-start gap-3 relative ${selectedHistoryId === session.sessionId
                                         ? 'bg-teal-50 text-teal-700 border border-teal-100'
                                         : 'hover:bg-slate-50 text-slate-600'
                                         }`}
                                 >
                                     <span className="material-symbols-outlined text-sm mt-0.5 opacity-50 group-hover:opacity-100">chat_bubble</span>
-                                    <span className="text-xs font-semibold line-clamp-2 leading-relaxed">
+                                    <span className="text-xs font-semibold line-clamp-2 leading-relaxed pr-6">
                                         {session.title}
+                                    </span>
+                                    <span 
+                                        className="material-symbols-outlined absolute right-2 top-3 text-[16px] text-slate-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all z-10"
+                                        onClick={(e) => handleDeleteSession(e, session.sessionId)}
+                                        title="Xóa phiên này"
+                                    >
+                                        delete
                                     </span>
                                 </button>
                             ))
@@ -466,6 +574,44 @@ function AIChat() {
                 .prose li { margin-bottom: 0.25rem; }
                 .prose strong { font-weight: 700; color: #0f172a; }
             `}</style>
+
+            {/* CONFIRM DIALOG MODAL */}
+            {confirmDialog.isOpen && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-fade-in">
+                    <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-slide-up-fade border border-slate-100">
+                        <div className="p-6">
+                            <div className={`w-14 h-14 rounded-2xl flex items-center justify-center mb-5 ${confirmDialog.isDanger ? 'bg-red-50 text-red-500' : 'bg-primary-container/20 text-primary'}`}>
+                                <span className="material-symbols-outlined text-3xl">
+                                    {confirmDialog.isDanger ? 'warning' : 'help'}
+                                </span>
+                            </div>
+                            <h3 className="text-xl font-black text-slate-800 mb-2">{confirmDialog.title}</h3>
+                            <p className="text-slate-500 text-sm leading-relaxed">{confirmDialog.message}</p>
+                        </div>
+                        <div className="px-6 py-4 bg-slate-50 flex justify-end gap-3 border-t border-slate-100">
+                            <button
+                                onClick={() => setConfirmDialog(prev => ({ ...prev, isOpen: false }))}
+                                className="px-6 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-200 transition-colors"
+                            >
+                                Hủy
+                            </button>
+                            <button
+                                onClick={() => {
+                                    setConfirmDialog(prev => ({ ...prev, isOpen: false }));
+                                    if (confirmDialog.onConfirm) confirmDialog.onConfirm();
+                                }}
+                                className={`px-6 py-2.5 rounded-xl text-sm font-bold text-white shadow-md transition-colors ${
+                                    confirmDialog.isDanger 
+                                        ? 'bg-red-500 hover:bg-red-600 shadow-red-500/20' 
+                                        : 'bg-primary hover:bg-primary-dark shadow-primary/20'
+                                }`}
+                            >
+                                Xác nhận
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

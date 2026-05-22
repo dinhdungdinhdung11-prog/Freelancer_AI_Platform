@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from '../api';
 
+import { toast } from 'react-hot-toast';
 const MoMoPaymentModal = ({ amount, orderInfo, onClose, onSuccess }) => {
   const [qrCodeUrl, setQrCodeUrl] = useState('');
   const [loading, setLoading] = useState(true);
@@ -68,7 +69,7 @@ const MoMoPaymentModal = ({ amount, orderInfo, onClose, onSuccess }) => {
       onSuccess();
     } catch (err) {
       console.error('Simulation failed', err);
-      alert('Không thể giả lập thanh toán: ' + (err.response?.data?.error || err.message));
+      toast.error('Không thể giả lập thanh toán: ' + (err.response?.data?.error || err.message));
     }
   };
 

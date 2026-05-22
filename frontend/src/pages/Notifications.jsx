@@ -195,20 +195,7 @@ function Notifications() {
                         </div>
                     </div>
 
-                    <aside className="w-full lg:w-80 flex flex-col gap-8">
-                        <div className="bg-[#1e293b] p-8 rounded-2xl text-white shadow-xl relative overflow-hidden group">
-                            <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
-                            <p className="text-[10px] uppercase font-bold tracking-widest opacity-80 mb-2">{t('notifications.profileHealth') || 'Sức khỏe hồ sơ'}</p>
-                            <div className="flex items-end gap-2 mb-4">
-                                <span className="text-4xl font-black">82%</span>
-                                <span className="text-xs font-medium mb-1 opacity-90">{t('notifications.visibilityScore') || 'Độ hiển thị'}</span>
-                            </div>
-                            <div className="w-full h-1.5 bg-white/10 rounded-full mb-6 overflow-hidden">
-                                <div className="h-full bg-emerald-500 w-[82%] rounded-full shadow-[0_0_10px_rgba(16,185,129,0.5)]"></div>
-                            </div>
-                            <p className="text-xs leading-relaxed opacity-90">{t('notifications.profileImprovement') || 'Hãy hoàn thiện hồ sơ để tăng khả năng xuất hiện trong mắt các nhà tuyển dụng.'}</p>
-                        </div>
-                    </aside>
+
                 </main>
             </div>
         </div>

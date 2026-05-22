@@ -4,6 +4,7 @@ import api from '../api';
 import ClientSidebar from '../components/ClientSidebar';
 import { useTranslation } from 'react-i18next';
 
+import { toast } from 'react-hot-toast';
 const fetchMyJobsData = async (userId) => {
     const [companyRes, jobsRes, skillsRes] = await Promise.all([
         api.get('companies/'),
@@ -135,10 +136,10 @@ function MyJobs() {
             const response = await api.patch(`jobs/${jobId}/`, cleanedData);
             setMyJobs(prev => prev.map(job => job.id === jobId ? response.data : job));
             setEditingJobId(null);
-            alert("Đã lưu thay đổi thành công! 🎉");
+            toast.success("Đã lưu thay đổi thành công! 🎉");
         } catch (error) {
             console.error("Lỗi khi lưu:", error.response?.data || error);
-            alert("Không thể lưu. Vui lòng kiểm tra lại Console.");
+            toast.error("Không thể lưu. Vui lòng kiểm tra lại Console.");
         }
     };
 
@@ -155,10 +156,10 @@ function MyJobs() {
                 // Lọc bỏ job vừa xóa khỏi danh sách đang hiển thị trên React
                 setMyJobs(prev => prev.filter(job => job.id !== jobId));
 
-                alert("Đã xóa tin tuyển dụng thành công! 🗑️");
+                toast.success("Đã xóa tin tuyển dụng thành công! 🗑️");
             } catch (error) {
                 console.error("Lỗi khi xóa tin:", error.response?.data || error);
-                alert("Không thể xóa tin này. Vui lòng thử lại sau.");
+                toast.error("Không thể xóa tin này. Vui lòng thử lại sau.");
             }
         }
     };

@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('jobs', '0010_alter_job_embedding'),
+        ('jobs', '0009_alter_job_embedding'),
     ]
 
     operations = [

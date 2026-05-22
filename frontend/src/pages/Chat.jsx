@@ -7,6 +7,7 @@ import FreelancerTopNav from '../components/FreelancerTopNav';
 import ClientSidebar from '../components/ClientSidebar';
 import ClientTopNav from '../components/ClientTopNav';
 
+import { toast } from 'react-hot-toast';
 const ChatPage = () => {
     const { t } = useTranslation();
     const navigate = useNavigate();
@@ -172,14 +173,14 @@ const ChatPage = () => {
             setShowOfferModal(true);
         } catch (e) {
             console.error(e);
-            alert('Không thể tải danh sách dự án đang trao đổi.');
+            toast.error('Không thể tải danh sách dự án đang trao đổi.');
         }
     };
 
     const handleSendOffer = async (e) => {
         e.preventDefault();
         if (!offerForm.application_id) {
-            alert("Vui lòng chọn công việc!");
+            toast.error("Vui lòng chọn công việc!");
             return;
         }
         setIsUploading(true);
@@ -206,7 +207,7 @@ const ChatPage = () => {
             }, 50);
         } catch (error) {
             console.error(error);
-            alert('Có lỗi xảy ra khi gửi offer.');
+            toast.error('Có lỗi xảy ra khi gửi offer.');
         } finally {
             setIsUploading(false);
         }
@@ -223,14 +224,14 @@ const ChatPage = () => {
             setShowSubmissionModal(true);
         } catch (e) {
             console.error(e);
-            alert('Không thể tải danh sách dự án đang thực hiện.');
+            toast.error('Không thể tải danh sách dự án đang thực hiện.');
         }
     };
 
     const handleSendSubmission = async (e) => {
         e.preventDefault();
         if (!submissionForm.application_id) {
-            alert("Vui lòng chọn công việc!");
+            toast.error("Vui lòng chọn công việc!");
             return;
         }
         setIsUploading(true);
@@ -267,7 +268,7 @@ const ChatPage = () => {
             }, 50);
         } catch (error) {
             console.error(error);
-            alert('Có lỗi xảy ra khi nộp sản phẩm.');
+            toast.error('Có lỗi xảy ra khi nộp sản phẩm.');
         } finally {
             setIsUploading(false);
         }
@@ -277,10 +278,10 @@ const ChatPage = () => {
         try {
             const response = await api.post(`messages/${msgId}/respond_offer/`, { action });
             setMessages(prev => prev.map(m => m.id === msgId ? response.data : m));
-            alert(action === 'accepted' ? 'Đã chấp nhận Offer thành công!' : 'Đã từ chối Offer.');
+            toast.success(action === 'accepted' ? 'Đã chấp nhận Offer thành công!' : 'Đã từ chối Offer.');
         } catch (e) {
             console.error(e);
-            alert('Có lỗi xảy ra.');
+            toast.error('Có lỗi xảy ra.');
         }
     };
 

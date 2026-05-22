@@ -31,7 +31,7 @@ from interactions.views import ReviewViewSet
 from chat.views import ChatMessageViewSet
 
 from rest_framework_simplejwt.views import TokenRefreshView
-from accounts.views import CustomTokenObtainPairView, RegisterView, GoogleLoginView, ChangePasswordView
+from accounts.views import CustomTokenObtainPairView, RegisterView, GoogleLoginView, ChangePasswordView, SendVerificationOTPView, VerifyEmailView
 from django.conf import settings
 from django.conf.urls.static import static
 
@@ -82,6 +82,9 @@ urlpatterns = [
     path('api/auth/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     # Đổi mật khẩu
     path('api/auth/change-password/', ChangePasswordView.as_view(), name='change_password'),
+    # Xác thực Email
+    path('api/accounts/send-verification-otp/', SendVerificationOTPView.as_view(), name='send_verification_otp'),
+    path('api/accounts/verify-email/', VerifyEmailView.as_view(), name='verify_email'),
     path('api/payments/', include('payments.urls')),
 ]
 

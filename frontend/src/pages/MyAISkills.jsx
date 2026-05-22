@@ -6,6 +6,7 @@ import ReactMarkdown from "react-markdown";
 import FreelancerSidebar from "../components/FreelancerSidebar";
 import FreelancerTopNav from "../components/FreelancerTopNav";
 
+import { toast } from 'react-hot-toast';
 const MyAISkills = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -63,7 +64,7 @@ const MyAISkills = () => {
         setAnalysis(res.data.analysis);
       }
     } catch (error) {
-      alert(error.response?.data?.error || t('aiChat.cvReadError') || "Cần upload CV trước!");
+      toast.error(error.response?.data?.error || t('aiChat.cvReadError') || "Cần upload CV trước!");
     } finally {
       clearInterval(interval);
       setLoading(false);

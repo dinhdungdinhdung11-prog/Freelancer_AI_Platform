@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import api from '../api';
 import ClientSidebar from '../components/ClientSidebar';
 
+import { toast } from 'react-hot-toast';
 const JobApplicants = () => {
     const { id: jobId } = useParams();
     const navigate = useNavigate();
@@ -53,6 +54,7 @@ const JobApplicants = () => {
     const handleStatusUpdate = async (appId, newStatus) => {
         let confirmMsg = "Bạn có chắc chắn muốn thực hiện hành động này?";
         if (newStatus === 'Interviewing') confirmMsg = "Bạn có chắc chắn muốn tiến hành TRAO ĐỔI với ứng viên này?";
+        else if (newStatus === 'Accepted') confirmMsg = "Bạn có chắc chắn muốn CHẤP NHẬN ứng viên này?";
         else if (newStatus === 'Rejected') confirmMsg = "Bạn có chắc chắn muốn TỪ CHỐI ứng viên này?";
         else if (newStatus === 'Pending') confirmMsg = "Bạn có chắc chắn muốn HOÀN TÁC quyết định này?";
 
@@ -66,12 +68,12 @@ const JobApplicants = () => {
             // Xóa bộ nhớ cache để refetch khi quay lại
             sessionStorage.removeItem(`job_applicants_${jobId}`);
             
-            const actionText = newStatus === 'Interviewing' ? 'bắt đầu trao đổi' : newStatus === 'Rejected' ? 'từ chối' : 'hoàn tác';
-            alert(`Đã ${actionText} thành công!`);
+            const actionText = newStatus === 'Interviewing' ? 'bắt đầu trao đổi' : newStatus === 'Accepted' ? 'chấp nhận' : newStatus === 'Rejected' ? 'từ chối' : 'hoàn tác';
+            toast.success(`Đã ${actionText} thành công!`);
             fetchJobAndApplicants();
         } catch (error) {
             console.error("Lỗi khi cập nhật trạng thái:", error);
-            alert("Cập nhật trạng thái thất bại. Vui lòng thử lại.");
+            toast.error("Cập nhật trạng thái thất bại. Vui lòng thử lại.");
         }
     };
 
@@ -186,6 +188,12 @@ const JobApplicants = () => {
                                                 <>
                                                     <button
                                                         onClick={() => handleStatusUpdate(app.id, 'Interviewing')}
+                                                        className="flex-1 py-2.5 bg-blue-500 text-white rounded-xl font-bold text-xs uppercase tracking-wider hover:bg-blue-600 transition-colors shadow-sm"
+                                                    >
+                                                        Trao đổi
+                                                    </button>
+                                                    <button
+                                                        onClick={() => handleStatusUpdate(app.id, 'Accepted')}
                                                         className="flex-1 py-2.5 bg-emerald-500 text-white rounded-xl font-bold text-xs uppercase tracking-wider hover:bg-emerald-600 transition-colors shadow-sm"
                                                     >
                                                         Chấp nhận
@@ -200,11 +208,11 @@ const JobApplicants = () => {
                                             ) : (
                                                 <div className="flex w-full gap-2 flex-wrap">
                                                     <div className={`flex-1 min-w-[100px] py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider text-center border flex items-center justify-center ${
-                                                        (app.status === 'Interviewing' || app.status === 'Accepted') ? 'bg-amber-50 text-amber-600 border-amber-100' :
-                                                        app.status === 'Hired' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' :
+                                                        (app.status === 'Interviewing') ? 'bg-blue-50 text-blue-600 border-blue-100' :
+                                                        (app.status === 'Accepted' || app.status === 'Hired') ? 'bg-emerald-50 text-emerald-600 border-emerald-100' :
                                                         'bg-rose-50 text-rose-600 border-rose-100'
                                                     }`}>
-                                                        {(app.status === 'Interviewing' || app.status === 'Accepted') ? 'Đang trao đổi' : app.status === 'Hired' ? 'Đã nhận' : 'Đã từ chối'}
+                                                        {app.status === 'Interviewing' ? 'Đang trao đổi' : (app.status === 'Accepted' || app.status === 'Hired') ? 'Đã nhận' : 'Đã từ chối'}
                                                     </div>
                                                     
                                                     {(app.status === 'Interviewing' || app.status === 'Accepted' || app.status === 'Hired') && (
@@ -215,6 +223,25 @@ const JobApplicants = () => {
                                                             <span className="material-symbols-outlined text-[16px]">chat</span>
                                                             Nhắn tin
                                                         </button>
+                                                    )}
+
+                                                    {app.status === 'Interviewing' && (
+                                                        <>
+                                                            <button
+                                                                onClick={() => handleStatusUpdate(app.id, 'Accepted')}
+                                                                className="px-3 py-2.5 bg-emerald-500 text-white hover:bg-emerald-600 rounded-xl font-bold text-xs uppercase tracking-wider transition-colors shadow-sm flex items-center justify-center"
+                                                                title="Chấp nhận"
+                                                            >
+                                                                <span className="material-symbols-outlined text-sm">check</span>
+                                                            </button>
+                                                            <button
+                                                                onClick={() => handleStatusUpdate(app.id, 'Rejected')}
+                                                                className="px-3 py-2.5 bg-rose-500 text-white hover:bg-rose-600 rounded-xl font-bold text-xs uppercase tracking-wider transition-colors shadow-sm flex items-center justify-center"
+                                                                title="Từ chối"
+                                                            >
+                                                                <span className="material-symbols-outlined text-sm">close</span>
+                                                            </button>
+                                                        </>
                                                     )}
 
                                                     <button

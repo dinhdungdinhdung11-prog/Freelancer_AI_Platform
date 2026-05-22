@@ -35,12 +35,18 @@ function Profile() {
   const [hourlyRate, setHourlyRate] = useState("");
   const [location, setLocation] = useState("");
   const [skills, setSkills] = useState([]);
-  const [experienceLevel, setExperienceLevel] = useState("Junior");
+  const [experienceLevel, setExperienceLevel] = useState("Chưa có kinh nghiệm");
   const [newSkill, setNewSkill] = useState("");
   const [notifications, setNotifications] = useState([]);
   const userId = sessionStorage.getItem("user_id");
 
   const [profileData, setProfileData] = useState(null);
+  
+  // OTP States
+  const [showOTPModal, setShowOTPModal] = useState(false);
+  const [otpInput, setOtpInput] = useState("");
+  const [isSendingOTP, setIsSendingOTP] = useState(false);
+  const [isVerifyingOTP, setIsVerifyingOTP] = useState(false);
 
   const { data } = useFreelancerProfile(userId);
   const updateProfileMutation = useUpdateProfile(userId);
@@ -94,7 +100,7 @@ function Profile() {
       setHourlyRate(myLocProfile.hourly_rate || "");
       setLocation(myLocProfile.location || "");
       setSkills(myLocProfile.skill_list || []);
-      setExperienceLevel(myLocProfile.experience_level || "Junior");
+      setExperienceLevel(myLocProfile.experience_level || "Chưa có kinh nghiệm");
       setProfileData(myLocProfile);
 
       const draftData = sessionStorage.getItem("profile_draft_autofill");
@@ -209,6 +215,48 @@ function Profile() {
     }
   };
 
+  const handleSendOTP = async () => {
+    setIsSendingOTP(true);
+    try {
+      const res = await api.post('/accounts/send-verification-otp/');
+      toast.success(res.data.message || 'Mã OTP đã được gửi đến email của bạn!');
+      setShowOTPModal(true);
+    } catch (error) {
+      toast.error(error.response?.data?.error || 'Có lỗi khi gửi OTP.');
+    } finally {
+      setIsSendingOTP(false);
+    }
+  };
+
+  const handleVerifyOTP = async () => {
+    if (!otpInput) {
+      toast.error('Vui lòng nhập mã OTP!');
+      return;
+    }
+    setIsVerifyingOTP(true);
+    try {
+      const res = await api.post('/accounts/verify-email/', { otp: otpInput });
+      toast.success(res.data.message || 'Xác thực email thành công!');
+      setShowOTPModal(false);
+      setOtpInput("");
+      
+      // Update local state to show verified tick
+      if (profileData && profileData.user_info) {
+        setProfileData({
+          ...profileData,
+          user_info: {
+            ...profileData.user_info,
+            is_email_verified: true
+          }
+        });
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.error || 'Mã OTP không hợp lệ!');
+    } finally {
+      setIsVerifyingOTP(false);
+    }
+  };
+
   {
     /* Hàm trích xuất CV để autofill */
   }
@@ -280,10 +328,13 @@ function Profile() {
         const res = await extractCvMutation.mutateAsync({ profileId, formData });
         if (res.status === "success") {
           setAiSummary(res.ai_summary);
-          alert(t("profile.extractSuccess") || "AI đã trích xuất thông tin từ CV thành công!");
+          toast.success(t("profile.extractSuccess") || "AI đã trích xuất thông tin từ CV thành công!");
         }
       } catch (error) {
         console.error("AI Auto-fill failed:", error);
+        toast.error(t("profile.extractError") || "Tải file thất bại! Vui lòng thử lại.");
+        setCvName("");
+        setCvFile(null);
       }
     }
   };
@@ -294,7 +345,7 @@ function Profile() {
       if (!skills.some((s) => s.toLowerCase() === skillToAdd.toLowerCase())) {
         setSkills([...skills, skillToAdd]);
       } else {
-        alert(t("profile.skillExists") || "Kỹ năng này đã tồn tại.");
+        toast(t("profile.skillExists") || "Kỹ năng này đã tồn tại.");
       }
       setNewSkill("");
     }
@@ -311,11 +362,11 @@ function Profile() {
       if (res.status === "success") {
         setBio(res.bio);
       } else {
-        alert(res.error || "Gặp lỗi khi tạo Bio.");
+        toast.error(res.error || "Gặp lỗi khi tạo Bio.");
       }
     } catch (error) {
       console.error(error);
-      alert(t("profile.bioGenError") || "Lỗi khi tạo Bio bằng AI.");
+      toast.error(t("profile.bioGenError") || "Lỗi khi tạo Bio bằng AI.");
     }
   };
 
@@ -326,11 +377,11 @@ function Profile() {
       if (res.status === "success") {
         setAiSkills(res.skills);
       } else {
-        alert(res.error || "Gặp lỗi khi lấy gợi ý.");
+        toast.error(res.error || "Gặp lỗi khi lấy gợi ý.");
       }
     } catch (error) {
       console.error(error);
-      alert(error.response?.data?.message || error.response?.data?.error || t("profile.suggestSkillsError") || "Lỗi khi lấy gợi ý kỹ năng.");
+      toast.error(error.response?.data?.message || error.response?.data?.error || t("profile.suggestSkillsError") || "Lỗi khi lấy gợi ý kỹ năng.");
     }
   };
 
@@ -532,6 +583,7 @@ function Profile() {
                           value={experienceLevel}
                           onChange={(e) => setExperienceLevel(e.target.value)}
                         >
+                          <option value="Chưa có kinh nghiệm">Chưa có kinh nghiệm</option>
                           <option value="Intern">Intern</option>
                           <option value="Fresher">Fresher</option>
                           <option value="Junior">Junior</option>
@@ -544,20 +596,50 @@ function Profile() {
 
                     {/* Hàng email */}
                     <div className="space-y-2">
-                      <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-slate-400 px-1">
-                        {t("profile.email", "Email liên hệ")}
-                      </label>
-                      <div className="relative">
-                        <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-[20px]">
-                          mail
-                        </span>
-                        <input
-                          className="w-full bg-slate-50 border-none rounded-xl pl-12 pr-4 py-3 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all font-medium text-slate-700"
-                          placeholder="VD: toan.nguyen@example.com"
-                          type="email"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                        />
+                      <div className="flex items-center gap-2 px-1">
+                        <label className="text-[0.6875rem] font-bold tracking-widest uppercase text-slate-400">
+                          {t("profile.email", "Email liên hệ")}
+                        </label>
+                        {profileData?.user_info?.is_email_verified ? (
+                          <span className="text-[10px] text-emerald-600 font-bold bg-emerald-50 border border-emerald-100 rounded-full px-2 py-0.5 flex items-center gap-1">
+                            <span className="material-symbols-outlined text-[12px]">verified</span>
+                            Đã xác thực
+                          </span>
+                        ) : (
+                          <span className="text-[10px] text-rose-500 font-bold bg-rose-50 border border-rose-100 rounded-full px-2 py-0.5 flex items-center gap-1">
+                            <span className="material-symbols-outlined text-[12px]">cancel</span>
+                            Chưa xác thực
+                          </span>
+                        )}
+                      </div>
+                      
+                      <div className="flex gap-2">
+                        <div className="relative flex-1">
+                          <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-[20px]">
+                            mail
+                          </span>
+                          <input
+                            className="w-full bg-slate-50 border-none rounded-xl pl-12 pr-4 py-3 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all font-medium text-slate-700"
+                            placeholder="VD: toan.nguyen@example.com"
+                            type="email"
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                          />
+                        </div>
+                        {!profileData?.user_info?.is_email_verified && (
+                          <button
+                            onClick={handleSendOTP}
+                            disabled={isSendingOTP}
+                            className="shrink-0 bg-rose-500 hover:bg-rose-600 text-white px-4 py-3 rounded-xl font-bold transition-all flex items-center gap-2 disabled:opacity-50"
+                          >
+                            {isSendingOTP ? (
+                              <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin"></div>
+                            ) : (
+                              <span className="material-symbols-outlined text-[18px]">gpp_maybe</span>
+                            )}
+                            Xác thực ngay
+                          </button>
+                        )}
                       </div>
                     </div>
 
@@ -1148,6 +1230,52 @@ function Profile() {
           </div>
         </main>
       </div>
+
+      {showOTPModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-2xl p-8 max-w-sm w-full shadow-2xl relative animate-fadeInUp">
+            <button 
+              onClick={() => setShowOTPModal(false)}
+              className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 bg-slate-50 hover:bg-slate-100 rounded-full p-2 transition-all"
+            >
+              <span className="material-symbols-outlined text-[20px]">close</span>
+            </button>
+            <div className="text-center mb-6">
+              <div className="w-16 h-16 bg-emerald-50 text-emerald-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                <span className="material-symbols-outlined text-3xl">mark_email_read</span>
+              </div>
+              <h3 className="text-xl font-black text-slate-800">Xác thực Email</h3>
+              <p className="text-sm text-slate-500 mt-2">
+                Chúng tôi vừa gửi một mã OTP gồm 6 số tới email <strong>{email}</strong>. Vui lòng kiểm tra và nhập vào bên dưới.
+              </p>
+            </div>
+            
+            <div className="space-y-4">
+              <input
+                type="text"
+                maxLength="6"
+                placeholder="Nhập 6 số OTP"
+                value={otpInput}
+                onChange={(e) => setOtpInput(e.target.value.replace(/[^0-9]/g, ''))}
+                className="w-full text-center text-2xl tracking-[0.5em] font-black bg-slate-50 border-2 border-slate-100 rounded-xl py-4 outline-none focus:border-emerald-500 transition-all"
+              />
+              <button
+                onClick={handleVerifyOTP}
+                disabled={isVerifyingOTP || otpInput.length !== 6}
+                className="w-full bg-emerald-600 text-white font-bold py-3 rounded-xl hover:bg-emerald-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              >
+                {isVerifyingOTP ? (
+                  <div className="w-5 h-5 border-2 border-white/20 border-t-white rounded-full animate-spin"></div>
+                ) : (
+                  <span className="material-symbols-outlined">check_circle</span>
+                )}
+                Hoàn tất xác thực
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <style>{`
         .glass-nav {
           background: rgba(255, 255, 255, 0.75);

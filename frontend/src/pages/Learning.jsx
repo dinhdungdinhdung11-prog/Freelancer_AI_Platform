@@ -79,6 +79,7 @@ import { usePracticeHistory, useGenerateInterview, useSaveInterviewQuestion, use
 import { useProjectGenerator } from '../hooks/learning/useProjectGenerator';
 import { useQuiz } from '../hooks/learning/useQuiz';
 
+import { toast } from 'react-hot-toast';
 function Learning() {
     const { t } = useTranslation();
     const navigate = useNavigate();
@@ -172,6 +173,7 @@ function Learning() {
     const [interviewFilterCat, setInterviewFilterCat] = useState("All");
     const [interviewFilterDiff, setInterviewFilterDiff] = useState("All");
     const [interviewFilterCompany, setInterviewFilterCompany] = useState("All");
+    const [interviewFilterStatus, setInterviewFilterStatus] = useState("All");
     const [expandedQuestions, setExpandedQuestions] = useState({});
     const [savedQuestionIds, setSavedQuestionIds] = useState([]);
     const [practiceHistory, setPracticeHistory] = useState([]);
@@ -221,7 +223,7 @@ function Learning() {
     useEffect(() => {
         const handleVisibilityChange = () => {
             if (document.hidden && quizModalOpen && !quizResult) {
-                alert("CẢNH BÁO CHỐNG GIAN LẬN (Anti-Cheat Active): Vui lòng không chuyển tab hoặc rời màn hình khi đang làm bài test để đảm bảo kết quả trung thực!");
+                toast.error("CẢNH BÁO CHỐNG GIAN LẬN (Anti-Cheat Active): Vui lòng không chuyển tab hoặc rời màn hình khi đang làm bài test để đảm bảo kết quả trung thực!");
             }
         };
         document.addEventListener("visibilitychange", handleVisibilityChange);
@@ -237,7 +239,27 @@ function Learning() {
         }
     }, [practiceHistoryData]);
 
+    useEffect(() => {
+        if (myProfile?.saved_interview_question_ids) {
+            setSavedQuestionIds(myProfile.saved_interview_question_ids);
+        }
+    }, [myProfile?.saved_interview_question_ids]);
 
+    // AGGREGATE QUESTION BANK WITH SAVED QUESTIONS
+    const aggregatedInterviewData = useMemo(() => {
+        if (!interviewData) return null;
+        let baseQuestions = [...(interviewData.question_bank || [])];
+        const savedData = myProfile?.saved_interview_questions_data || [];
+        
+        // Add saved questions if they are not already in the base questions
+        const baseIds = new Set(baseQuestions.map(q => q.id).filter(Boolean));
+        savedData.forEach(sq => {
+            if (!baseIds.has(sq.id)) {
+                baseQuestions.push(sq);
+            }
+        });
+        return { ...interviewData, question_bank: baseQuestions };
+    }, [interviewData, myProfile?.saved_interview_questions_data]);
 
     // GENERATE CORE SKILLS RADAR DATA BASED ON REAL SKILL GAPS/JD SKILLS
     const generateRadarData = (roadmapData, completed) => {
@@ -366,7 +388,7 @@ function Learning() {
                 }
             },
             onError: (err) => {
-                alert(err.response?.data?.error || t('common.loading'));
+                toast.error(err.response?.data?.error || t('common.loading'));
             }
         });
     };
@@ -404,7 +426,7 @@ function Learning() {
                 },
                 onError: (err) => {
                     console.error("Lỗi chấm điểm:", err);
-                    alert(err.response?.data?.error || "Có lỗi xảy ra khi chấm điểm.");
+                    toast.error(err.response?.data?.error || "Có lỗi xảy ra khi chấm điểm.");
                 }
             }
         );
@@ -510,7 +532,7 @@ function Learning() {
             },
             onError: (error) => {
                 console.error("Lỗi sinh dự án", error);
-                alert(t('learning.quiz.failed'));
+                toast.error(t('learning.quiz.failed'));
             }
         });
     };
@@ -523,7 +545,7 @@ function Learning() {
         setTimeout(() => {
             setSavingProject(false);
             setProjectModalOpen(false);
-            alert(t('learning.project.saved'));
+            toast.success(t('learning.project.saved'));
         }, 800);
     };
 
@@ -759,13 +781,15 @@ function Learning() {
                     </div>
                     ) : (
                         <LearningInterviewTab 
-                            interviewData={interviewData}
+                            interviewData={aggregatedInterviewData}
                             interviewFilterCat={interviewFilterCat}
                             setInterviewFilterCat={setInterviewFilterCat}
                             interviewFilterDiff={interviewFilterDiff}
                             setInterviewFilterDiff={setInterviewFilterDiff}
                             interviewFilterCompany={interviewFilterCompany}
                             setInterviewFilterCompany={setInterviewFilterCompany}
+                            interviewFilterStatus={interviewFilterStatus}
+                            setInterviewFilterStatus={setInterviewFilterStatus}
                             expandedQuestions={expandedQuestions}
                             setExpandedQuestions={setExpandedQuestions}
                             handlePracticeClick={handlePracticeClick}

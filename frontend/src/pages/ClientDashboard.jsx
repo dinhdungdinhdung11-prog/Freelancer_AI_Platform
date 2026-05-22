@@ -6,6 +6,7 @@ import ClientTopNav from '../components/ClientTopNav';
 import ReviewModal from '../components/ReviewModal';
 import api from '../api';
 
+import { toast } from 'react-hot-toast';
 function ClientDashboard() {
     const { t } = useTranslation();
     const [company, setCompany] = useState(null);
@@ -44,20 +45,27 @@ function ClientDashboard() {
                 const allCompanies = companyRes.data.results || companyRes.data;
                 const myCompany = allCompanies.find(c => String(c.user) === String(userId));
 
+                let clientJobs = [];
                 if (myCompany) {
-                    setCompany(myCompany);
                     const allJobs = jobsRes.data.results || jobsRes.data;
-                    const clientJobs = allJobs.filter(job => {
+                    clientJobs = allJobs.filter(job => {
                         const jobClientId = typeof job.client === 'object' ? job.client?.id : job.client;
                         return String(jobClientId) === String(myCompany.id);
-                    });
-                    const sortedJobs = clientJobs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-                    setJobs(sortedJobs);
-                } else {
-                    setJobs([]);
+                    }).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
                 }
 
-                setApplications(appsRes.data.results || appsRes.data);
+                const clientApps = appsRes.data.results || appsRes.data;
+
+                const data = {
+                    company: myCompany || null,
+                    jobs: clientJobs,
+                    applications: clientApps
+                };
+
+                setCompany(data.company);
+                setJobs(data.jobs);
+                setApplications(data.applications);
+                sessionStorage.setItem(`client_dashboard_${userId}`, JSON.stringify(data));
             } catch (error) {
                 console.error("Lỗi tải dữ liệu Client:", error);
             } finally {
@@ -65,9 +73,41 @@ function ClientDashboard() {
             }
         };
 
-        if (userId) fetchClientData();
-        else setLoading(false);
+        if (userId) {
+            const cacheKey = `client_dashboard_${userId}`;
+            const cached = sessionStorage.getItem(cacheKey);
+            if (cached) {
+                try {
+                    const data = JSON.parse(cached);
+                    setCompany(data.company);
+                    setJobs(data.jobs);
+                    setApplications(data.applications);
+                    setLoading(false);
+                } catch(e) {}
+            }
+            fetchClientData();
+        } else {
+            setLoading(false);
+        }
     }, [userId]);
+
+    // Calculate Dynamic Stats
+    const totalSpent = applications
+        .filter(app => ['Accepted', 'Hired'].includes(app.status))
+        .reduce((sum, app) => {
+            const job = jobs.find(j => String(j.id) === String(app.job));
+            return sum + (job ? Number(job.budget) : 0);
+        }, 0);
+
+    const jobApps = applications.filter(app => jobs.some(j => String(j.id) === String(app.job)));
+    const avgMatchAll = jobApps.length > 0 
+        ? Math.round(jobApps.reduce((sum, app) => sum + (app.matching_score || 0), 0) / jobApps.length)
+        : 0;
+
+    const newApps24h = jobApps.filter(app => {
+        const diff = new Date() - new Date(app.created_at);
+        return diff < 24 * 60 * 60 * 1000;
+    }).length;
 
     if (loading) return <div className="flex items-center justify-center min-h-screen font-bold text-teal-700">{t('clientDashboard.loadingDashboard') || "Đang tải trang quản trị..."}</div>;
 
@@ -98,21 +138,20 @@ function ClientDashboard() {
                             <div className="bg-surface-container-lowest p-6 rounded-lg shadow-sm border-l-4 border-secondary">
                                 <span className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t('clientDashboard.totalSpent') || "Tổng chi trả"}</span>
                                 <div className="flex items-baseline gap-2 mt-2">
-                                    <span className="text-3xl font-black text-on-surface">120M</span>
+                                    <span className="text-3xl font-black text-on-surface">{totalSpent >= 1000000 ? `${(totalSpent / 1000000).toFixed(1)}M` : totalSpent.toLocaleString('vi-VN')}</span>
                                     <span className="text-secondary text-xs font-medium">{t('clientDashboard.vnd') || "VNĐ"}</span>
                                 </div>
                             </div>
                             <div className="bg-surface-container-lowest p-6 rounded-lg shadow-sm border-l-4 border-tertiary-container">
                                 <span className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t('clientDashboard.avgMatch') || "Độ phù hợp TB"}</span>
                                 <div className="flex items-baseline gap-2 mt-2">
-                                    <span className="text-3xl font-black text-on-surface">88%</span>
-                                    <span className="text-tertiary text-xs font-medium">+5% pts</span>
+                                    <span className="text-3xl font-black text-on-surface">{avgMatchAll}%</span>
                                 </div>
                             </div>
                             <div className="bg-surface-container-lowest p-6 rounded-lg shadow-sm border-l-4 border-primary-container">
                                 <span className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t('clientDashboard.newApps') || "Ứng tuyển mới"}</span>
                                 <div className="flex items-baseline gap-2 mt-2">
-                                    <span className="text-3xl font-black text-on-surface">12</span>
+                                    <span className="text-3xl font-black text-on-surface">{newApps24h}</span>
                                     <span className="text-primary-container text-xs font-medium">{t('clientDashboard.last24h') || "24h qua"}</span>
                                 </div>
                             </div>
@@ -141,7 +180,14 @@ function ClientDashboard() {
                                              </div>
                                               <div className="bg-primary/5 p-3 rounded-xl text-center min-w-20">
                                                  <p className="text-[10px] font-bold text-primary uppercase">{t('clientDashboard.avgMatch') || "Match TB"}</p>
-                                                 <p className="text-xl font-black text-primary">85%</p>
+                                                 <p className="text-xl font-black text-primary">
+                                                     {(() => {
+                                                         const apps = applications.filter(a => String(a.job) === String(job.id));
+                                                         if (apps.length === 0) return '0%';
+                                                         const avg = apps.reduce((sum, a) => sum + (a.matching_score || 0), 0) / apps.length;
+                                                         return `${Math.round(avg)}%`;
+                                                     })()}
+                                                 </p>
                                              </div>
                                          </div>
                                          <div className="grid grid-cols-3 gap-4 border-t border-surface-container-low pt-6">
@@ -210,15 +256,22 @@ function ClientDashboard() {
                           <section className="mt-12">
                              <h2 className="text-2xl font-black text-on-surface mb-6">{t('clientDashboard.recentActivity') || "Hoạt động gần đây"}</h2>
                              <div className="bg-surface-container-low rounded-lg p-6 flex flex-col gap-6">
-                                 <div className="flex gap-4">
-                                     <div className="bg-primary/20 w-10 h-10 rounded-full flex items-center justify-center shrink-0">
-                                         <span className="material-symbols-outlined text-primary text-xl">person_add</span>
-                                     </div>
-                                     <div>
-                                         <p className="text-sm font-semibold">Minh Dang applied for <span className="text-primary font-bold">Python AI Integration Expert</span></p>
-                                         <p className="text-xs text-on-surface-variant mt-1">2 hours ago</p>
-                                     </div>
-                                 </div>
+                                 {jobApps.length > 0 ? jobApps.sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 4).map(app => {
+                                     const jobObj = jobs.find(j => String(j.id) === String(app.job));
+                                     return (
+                                         <div key={app.id} className="flex gap-4">
+                                             <div className="bg-primary/20 w-10 h-10 rounded-full flex items-center justify-center shrink-0">
+                                                 <span className="material-symbols-outlined text-primary text-xl">person_add</span>
+                                             </div>
+                                             <div>
+                                                 <p className="text-sm font-semibold">{app.freelancer_info?.full_name} ứng tuyển vào <span className="text-primary font-bold">{jobObj?.title}</span></p>
+                                                 <p className="text-xs text-on-surface-variant mt-1">{new Date(app.created_at).toLocaleDateString('vi-VN', {hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric'})}</p>
+                                             </div>
+                                         </div>
+                                     );
+                                 }) : (
+                                     <p className="text-sm text-slate-500 italic">Chưa có ứng viên nào.</p>
+                                 )}
                              </div>
                          </section>
                      </div>
@@ -234,7 +287,7 @@ function ClientDashboard() {
                 job={reviewModal.job}
                 revieweeId={reviewModal.revieweeId}
                 revieweeName={reviewModal.revieweeName}
-                onSuccess={() => alert(t('clientDashboard.reviewSuccess') || "Gửi đánh giá thành công!")}
+                onSuccess={() => toast.success(t('clientDashboard.reviewSuccess') || "Gửi đánh giá thành công!")}
             />
         </div>
     );

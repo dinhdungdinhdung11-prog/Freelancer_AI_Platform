@@ -15,6 +15,8 @@ class User(AbstractUser):
         choices=Role.choices, 
         default=Role.FREELANCER
     )
+    is_email_verified = models.BooleanField(default=False)
+    email_verification_otp = models.CharField(max_length=6, null=True, blank=True)
 
     # Hàm trả về chuỗi đại diện cho object
     def __str__(self):
@@ -31,7 +33,7 @@ class FreelancerProfile(models.Model):
     portfolio_url = models.URLField(null=True, blank=True, validators=[validate_portfolio_url])
     ai_score = models.IntegerField(default=0) 
     ai_summary_report = models.TextField(null=True, blank=True) 
-    experience_level = models.CharField(max_length=50, default='Junior', blank=True, null=True)
+    experience_level = models.CharField(max_length=50, default='Chưa có kinh nghiệm', blank=True, null=True)
     career_goal = models.CharField(max_length=255, blank=True, null=True)
     xp = models.IntegerField(default=0)
     level = models.IntegerField(default=1)

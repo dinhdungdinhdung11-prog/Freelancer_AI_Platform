@@ -9,6 +9,8 @@ function LearningInterviewTab({
     setInterviewFilterDiff,
     interviewFilterCompany,
     setInterviewFilterCompany,
+    interviewFilterStatus,
+    setInterviewFilterStatus,
     expandedQuestions,
     setExpandedQuestions,
     handlePracticeClick,
@@ -88,11 +90,28 @@ function LearningInterviewTab({
                             <option value="Product">{t('learning.interview.product')}</option>
                             <option value="Outsource">{t('learning.interview.outsource')}</option>
                         </select>
+                        <select 
+                            value={interviewFilterStatus}
+                            onChange={(e) => setInterviewFilterStatus(e.target.value)}
+                            className="bg-white border border-slate-200 text-sm font-medium text-slate-600 px-3 py-1.5 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500/20 print:hidden"
+                        >
+                            <option value="All">Tất cả trạng thái</option>
+                            <option value="Saved">Đã lưu</option>
+                            <option value="Practiced">Đã luyện tập</option>
+                        </select>
                     </div>
                 </div>
 
                 <div className="space-y-4 printable-area interview-list-container">
-                    {(interviewData.question_bank || []).filter(q => (interviewFilterCat === 'All' || q.category === interviewFilterCat) && (interviewFilterDiff === 'All' || q.difficulty === interviewFilterDiff) && (interviewFilterCompany === 'All' || !q.company_type || q.company_type === interviewFilterCompany)).map((q, qIdx) => (
+                    {(interviewData.question_bank || []).filter(q => 
+                        (interviewFilterCat === 'All' || q.category === interviewFilterCat) && 
+                        (interviewFilterDiff === 'All' || q.difficulty === interviewFilterDiff) && 
+                        (interviewFilterCompany === 'All' || !q.company_type || q.company_type === interviewFilterCompany) &&
+                        (interviewFilterStatus === 'All' || 
+                            (interviewFilterStatus === 'Saved' && savedQuestionIds.includes(q.id)) ||
+                            (interviewFilterStatus === 'Practiced' && practiceHistory?.some(h => h.question_text === q.question))
+                        )
+                    ).map((q, qIdx) => (
                         <div key={qIdx} className="bg-white rounded-2xl border border-slate-200/60 shadow-sm overflow-hidden">
                             <div 
                                 onClick={() => setExpandedQuestions(prev => ({...prev, [qIdx]: !prev[qIdx]}))}
@@ -109,6 +128,8 @@ function LearningInterviewTab({
                                         <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${q.difficulty === 'Easy' ? 'bg-green-50 text-green-600' : q.difficulty === 'Hard' ? 'bg-rose-50 text-rose-600' : 'bg-amber-50 text-amber-600'}`}>{t(`learning.${q.difficulty.toLowerCase()}`)}</span>
                                         <span className="text-[10px] font-bold bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-md">{q.type}</span>
                                         {q.company_type && <span className="text-[10px] font-bold bg-purple-50 text-purple-600 px-2 py-0.5 rounded-md border border-purple-200">{q.company_type}</span>}
+                                        {savedQuestionIds.includes(q.id) && <span className="text-[10px] font-bold bg-blue-50 text-blue-600 px-2 py-0.5 rounded-md border border-blue-200 flex items-center gap-1"><span className="material-symbols-outlined text-[10px]" style={{fontVariationSettings: "'FILL' 1"}}>bookmark</span>Đã lưu</span>}
+                                        {practiceHistory?.some(h => h.question_text === q.question) && <span className="text-[10px] font-bold bg-teal-50 text-teal-600 px-2 py-0.5 rounded-md border border-teal-200 flex items-center gap-1"><span className="material-symbols-outlined text-[10px]">history</span>Đã làm</span>}
                                     </div>
                                     <h3 className="font-bold text-slate-800 text-base leading-relaxed">{q.question}</h3>
                                 </div>

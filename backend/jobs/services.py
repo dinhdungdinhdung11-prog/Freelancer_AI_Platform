@@ -5,6 +5,16 @@ def calculate_and_save_matching_score(job, freelancer, save_application=True):
     Calculates matching score based on weighted skills and experience level.
     Matches the logic in FindJobs.jsx.
     """
+    # Nếu Freelancer có cấp bậc là "Chưa có kinh nghiệm" -> 0%
+    if freelancer.experience_level == 'Chưa có kinh nghiệm':
+        if save_application:
+            Application.objects.update_or_create(
+                job=job,
+                freelancer=freelancer,
+                defaults={'matching_score': 0, 'status': 'Pending'}
+            )
+        return 0
+
     # 1. Skill Score (Max 70 points)
     requirements = JobRequirement.objects.filter(job=job)
     freelancer_skills = set(freelancer.skills.all().values_list('skill__name', flat=True).iterator())

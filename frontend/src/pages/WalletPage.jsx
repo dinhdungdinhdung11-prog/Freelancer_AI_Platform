@@ -8,6 +8,7 @@ import FreelancerTopNav from '../components/FreelancerTopNav';
 import ClientSidebar from '../components/ClientSidebar';
 import ClientTopNav from '../components/ClientTopNav';
 
+import { toast } from 'react-hot-toast';
 const fetchWalletData = () => axios.get('/payments/wallet/');
 
 const fetchWalletProfile = async (userId, userRole) => {
@@ -298,7 +299,7 @@ const WalletPage = () => {
                 orderInfo={packages[selectedPackage].desc}
                 onClose={() => setIsMoMoModalOpen(false)}
 	                onSuccess={() => {
-	                    alert(t('wallet.successMessage') || 'Nâng cấp thành công!');
+	                    toast.success(t('wallet.successMessage') || 'Nâng cấp thành công!');
 	                    setIsMoMoModalOpen(false);
 	                    fetchWalletData().catch((err) => {
 	                        console.error('Failed to fetch wallet data', err);

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import api from '../api';
 
+import { toast } from 'react-hot-toast';
 const ReviewModal = ({ isOpen, onClose, job, revieweeId, revieweeName, onSuccess }) => {
     const [rating, setRating] = useState(5);
     const [comment, setComment] = useState('');
@@ -21,7 +22,7 @@ const ReviewModal = ({ isOpen, onClose, job, revieweeId, revieweeName, onSuccess
             onClose();
         } catch (error) {
             console.error("Error submitting review:", error);
-            alert("Bạn đã đánh giá dự án này rồi hoặc có lỗi xảy ra.");
+            toast.error("Bạn đã đánh giá dự án này rồi hoặc có lỗi xảy ra.");
         } finally {
             setLoading(false);
         }

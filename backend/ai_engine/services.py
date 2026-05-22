@@ -581,18 +581,80 @@ def build_fallback_ai_chat_response(user_message):
         "Bạn có thể thử lại sau, hoặc mô tả rõ hơn mục tiêu IT/freelance của bạn để tôi hỗ trợ theo checklist cơ bản."
     )
 
+def get_safe_system_stats():
+    """
+    Tính toán và cache các thống kê an toàn (aggregated data) 
+    để nhúng vào System Prompt mà không lộ dữ liệu cá nhân.
+    """
+    from django.core.cache import cache
+    from jobs.models import Job, JobRequirement
+    from django.db.models import Avg, Min, Max, Count
+
+    cache_key = 'ai_safe_system_stats'
+    stats_text = cache.get(cache_key)
+    
+    if stats_text is None:
+        try:
+            active_jobs = Job.objects.filter(is_active=True)
+            job_count = active_jobs.count()
+            
+            if job_count > 0:
+                budget_stats = active_jobs.aggregate(
+                    avg_budget=Avg('budget'),
+                    min_budget=Min('budget'),
+                    max_budget=Max('budget')
+                )
+                
+                # Lấy top 15 kỹ năng kèm mức lương trung bình
+                top_skills = JobRequirement.objects.filter(job__is_active=True).values('skill__name').annotate(
+                    count=Count('skill'),
+                    avg_budget=Avg('job__budget')
+                ).order_by('-count')[:15]
+                
+                skills_salary_info = []
+                for item in top_skills:
+                    if item['skill__name']:
+                        avg_skill_budget = int(item['avg_budget'] or 0)
+                        skills_salary_info.append(f"{item['skill__name']} (Lương TB: ${avg_skill_budget})")
+                skills_list = ", ".join(skills_salary_info)
+                
+                avg_b = int(budget_stats['avg_budget'] or 0)
+                min_b = int(budget_stats['min_budget'] or 0)
+                max_b = int(budget_stats['max_budget'] or 0)
+                
+                stats_text = f"""
+    THÔNG TIN THỊ TRƯỜNG HIỆN TẠI TRÊN HỆ THỐNG:
+    - Ngân sách/mức lương dự án trung bình toàn hệ thống: khoảng ${avg_b} (Dao động từ ${min_b} đến ${max_b}).
+    - Chi tiết Top Lĩnh vực/Kỹ năng được tuyển dụng nhiều nhất kèm mức lương trung bình: {skills_list}.
+    - Tổng số lượng dự án/công việc đang mở: {job_count}.
+                """
+            else:
+                stats_text = "Hệ thống hiện tại chưa có dữ liệu công việc."
+                
+            cache.set(cache_key, stats_text, timeout=3600) # Cache 1 hour
+        except Exception as e:
+            print("Error getting system stats:", e)
+            stats_text = "Hệ thống hiện tại đang cập nhật dữ liệu thống kê."
+            
+    return stats_text
+
 # Hàm lấy dữ liệu ai chat response
 def get_ai_chat_response(user, user_message, session_id=None):
     """
     Hàm nhận tin nhắn của User, gửi cho Gemini và lưu lịch sử chat.
     """
-    system_instruction = """
+    safe_stats = get_safe_system_stats()
+
+    system_instruction = f"""
     Bạn là một chuyên gia hỗ trợ trong lĩnh vực Công nghệ thông tin (IT) và Freelance trên nền tảng FreelanceAI.
+    {safe_stats}
     
-    QUY TẮC QUAN TRỌNG:
+    QUY TẮC BẢO MẬT VÀ TRẢ LỜI:
     1. Chỉ trả lời các câu hỏi liên quan đến Công nghệ thông tin, lập trình, tư vấn sự nghiệp IT, kỹ năng chuyên môn, và các vấn đề liên quan đến nền tảng FreelanceAI.
-    2. Nếu người dùng hỏi về các chủ đề KHÔNG liên quan (ví dụ: bóng đá, người nổi tiếng như Messi, giải trí, nấu ăn, v.v.), hãy lịch sự từ chối và giải thích rằng bạn là Trợ lý AI chuyên trách về CNTT nên chỉ hỗ trợ các vấn đề trong lĩnh vực này.
-    3. Luôn giữ thái độ chuyên nghiệp, hữu ích và tập trung vào chuyên môn IT.
+    2. Nếu người dùng hỏi về các chủ đề KHÔNG liên quan (ví dụ: bóng đá, giải trí, nấu ăn...), hãy lịch sự từ chối và giải thích rằng bạn là Trợ lý AI chuyên trách về CNTT.
+    3. Bạn ĐƯỢC PHÉP sử dụng "Thông tin thị trường" ở trên để tư vấn, định hướng nghề nghiệp và báo giá/lương cho người dùng nếu họ hỏi về nền tảng.
+    4. TUYỆT ĐỐI KHÔNG BỊA ĐẶT số liệu ngoài hệ thống khi được hỏi về dữ liệu nội bộ nền tảng.
+    5. BẢO MẬT TỐI ĐA: Không bao giờ tiết lộ thông tin cá nhân của người dùng, không tiết lộ tên cụ thể của Công ty tuyển dụng, không đọc nguyên văn mô tả công việc (JD) của bất kỳ ai. Chỉ trả lời ở mức độ "tổng quan thị trường".
     """
 
     ai_reply = None
@@ -630,6 +692,8 @@ def get_ai_chat_response(user, user_message, session_id=None):
             session_id=session_id
         )
         return {"status": "success", "ai_response": fallback_reply}
+        
+    return {"status": "success", "ai_response": ai_reply}
 
 # Hàm thực hiện generate bio with ai
 def generate_bio_with_ai(profile):

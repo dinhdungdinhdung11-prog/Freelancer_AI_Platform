@@ -5,6 +5,7 @@ import api from '../api';
 import FreelancerSidebar from '../components/FreelancerSidebar';
 import FreelancerTopNav from '../components/FreelancerTopNav';
 
+import { toast } from 'react-hot-toast';
 const JobDetail = () => {
     const { t } = useTranslation();
     const { id } = useParams();
@@ -67,7 +68,12 @@ const JobDetail = () => {
 
     const handleApply = async () => {
         if (!freelancerProfile) {
-            alert(t('findJobs.completeProfile') || "Vui lòng hoàn thiện hồ sơ Freelancer của bạn trước khi ứng tuyển!");
+            toast.error(t('findJobs.completeProfile') || "Vui lòng hoàn thiện hồ sơ Freelancer của bạn trước khi ứng tuyển!");
+            return;
+        }
+
+        if (!freelancerProfile.user_info?.is_email_verified) {
+            toast.error(t('findJobs.verifyEmail') || "Vui lòng xác minh email trước khi ứng tuyển.");
             return;
         }
 
@@ -86,10 +92,10 @@ const JobDetail = () => {
             };
             setApplications(prev => [newApp, ...prev]);
 
-            alert(t('findJobs.successApply', { score: response.data.matching_score }) || `Ứng tuyển thành công! Độ khớp AI của bạn là: ${response.data.matching_score}%`);
+            toast.success(t('findJobs.successApply', { score: response.data.matching_score }) || `Ứng tuyển thành công! Độ khớp AI của bạn là: ${response.data.matching_score}%`);
         } catch (error) {
             console.error('Error applying:', error);
-            alert(t('findJobs.failedApply') || "Ứng tuyển thất bại. Có thể bạn đã ứng tuyển công việc này rồi.");
+            toast.error(t('findJobs.failedApply') || "Ứng tuyển thất bại. Có thể bạn đã ứng tuyển công việc này rồi.");
         } finally {
             setApplying(false);
         }

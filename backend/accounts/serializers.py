@@ -8,7 +8,7 @@ class UserSerializer(serializers.ModelSerializer):
     # Lớp Meta chứa thông tin cấu hình cho class này
     class Meta:
         model = User
-        fields = ['id', 'username', 'email', 'role', 'first_name', 'last_name']
+        fields = ['id', 'username', 'email', 'role', 'first_name', 'last_name', 'is_email_verified']
         # Đảm bảo không bao giờ trả password qua API
         extra_kwargs = {'password': {'write_only': True}}
 
@@ -113,6 +113,7 @@ class FreelancerProfileSerializer(serializers.ModelSerializer):
     # Trường dữ liệu mở rộng (Serializer Field): skill_list
     skill_list = serializers.SerializerMethodField()
     saved_interview_question_ids = serializers.SerializerMethodField()
+    saved_interview_questions_data = serializers.SerializerMethodField()
 
     # Lớp Meta chứa thông tin cấu hình cho class này
     class Meta:
@@ -123,7 +124,7 @@ class FreelancerProfileSerializer(serializers.ModelSerializer):
             'work_experiences', 'educations', 'first_name', 'last_name',
             'professional_title', 'hourly_rate', 'location', 'skills', 'skill_list',
             'experience_level', 'career_goal', 'xp', 'level', 'learning_roadmap', 'completed_tasks', 'saved_projects', 'interview_prep_data',
-            'saved_interview_question_ids'
+            'saved_interview_question_ids', 'saved_interview_questions_data'
         ]
 
     # Hàm lấy dữ liệu skill list
@@ -137,6 +138,21 @@ class FreelancerProfileSerializer(serializers.ModelSerializer):
         try:
             return list(obj.saved_interview_questions.values_list('question_id', flat=True))
         except Exception:
+            return []
+
+    def get_saved_interview_questions_data(self, obj):
+        try:
+            questions = [sq.question for sq in obj.saved_interview_questions.select_related('question').all()]
+            return [{
+                'id': q.id,
+                'question': q.question_text,
+                'type': q.question_type,
+                'difficulty': q.difficulty,
+                'company_type': q.company_type,
+                'category': q.category,
+                'key_concepts_or_star': q.key_concepts_or_star
+            } for q in questions]
+        except Exception as e:
             return []
 
     def to_representation(self, instance):
@@ -164,10 +180,9 @@ class FreelancerProfileSerializer(serializers.ModelSerializer):
             edu_count = instance.educations.count()
             score += min(edu_count * 15, 15)
             
-            # Thêm chút ngẫu nhiên nhỏ để các hồ sơ cùng độ hoàn thiện không bị trùng lặp con số
-            import random
+            # Thêm chút bù trừ cố định (dựa trên ID) để các hồ sơ không bị trùng lặp con số
             if score > 0:
-                score += random.randint(1, 9)
+                score += (instance.id % 9) + 1
                 
             data['ai_score'] = min(score, 100)
             

@@ -6,6 +6,7 @@ import ClientSidebar from "../components/ClientSidebar";
 import PublicCompanyProfile from "./PublicCompanyProfile";
 import ClientTopNav from "../components/ClientTopNav";
 
+import { toast } from 'react-hot-toast';
 function CompanyProfile() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -70,7 +71,7 @@ function CompanyProfile() {
     }
 
     if (missingFields.length > 0) {
-      alert(
+      toast(
         `Vui lòng hoàn thành các trường bắt buộc: ${missingFields.join(", ")}`,
       );
       return; // Dừng hàm, không gọi API
@@ -90,10 +91,10 @@ function CompanyProfile() {
 
       if (company.id) {
         await api.put(`companies/${company.id}/`, finalData);
-        alert(t("companyProfile.saveSuccess") || "Cập nhật hồ sơ thành công!");
+        toast.success(t("companyProfile.saveSuccess") || "Cập nhật hồ sơ thành công!");
       } else {
         await api.post("companies/", { ...finalData, user: userId });
-        alert(t("companyProfile.createSuccess") || "Tạo hồ sơ thành công!");
+        toast.success(t("companyProfile.createSuccess") || "Tạo hồ sơ thành công!");
       }
 
       // Tải lại dữ liệu để đồng bộ
@@ -107,7 +108,7 @@ function CompanyProfile() {
       const errorMsg = error.response?.data
         ? JSON.stringify(error.response.data)
         : t("companyProfile.saveError");
-      alert(errorMsg);
+      toast.error(errorMsg);
     }
   };
 
@@ -125,7 +126,7 @@ function CompanyProfile() {
     if (!file) return;
 
     if (file.size > 2 * 1024 * 1024) {
-      alert(t("companyProfile.fileTooLarge"));
+      toast(t("companyProfile.fileTooLarge"));
       return;
     }
 
@@ -141,10 +142,10 @@ function CompanyProfile() {
         },
       );
       setCompany({ ...company, logo: response.data.logo });
-      alert(t("companyProfile.uploadSuccess"));
+      toast.success(t("companyProfile.uploadSuccess"));
     } catch (error) {
       console.error("Lỗi tải logo:", error);
-      alert(t("companyProfile.uploadError"));
+      toast.error(t("companyProfile.uploadError"));
     }
   };
 
@@ -454,7 +455,7 @@ function CompanyProfile() {
                   onClick={() => {
                     // Kiểm tra xem công ty đã có ID chưa, nếu chưa là chưa lưu lần nào
                     if (!company.id) {
-                      alert(
+                      toast(
                         t("companyProfile.pleaseSaveFirst") ||
                           "Vui lòng lưu thông tin cơ bản trước khi xem hồ sơ công khai!",
                       );

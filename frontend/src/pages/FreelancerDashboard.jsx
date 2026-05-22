@@ -6,6 +6,7 @@ import FreelancerSidebar from '../components/FreelancerSidebar';
 import FreelancerTopNav from '../components/FreelancerTopNav';
 import api from '../api';
 
+import { toast } from 'react-hot-toast';
 function FreelancerDashboard() {
 
     // Hooks phải được khai báo ở đầu component
@@ -92,15 +93,26 @@ function FreelancerDashboard() {
         }
     }, [currentUserId]);
 
-    // 2. GỌI API LẤY DỮ LIỆU THẬT
+    // 2. GỌI API LẤY DỮ LIỆU THẬT & CƠ CHẾ CACHE
     useEffect(() => {
         if (!currentUserId) return;
 
         let isActive = true;
+        const cacheKey = `freelancer_dashboard_${currentUserId}`;
+        const cached = sessionStorage.getItem(cacheKey);
+
+        if (cached) {
+            try {
+                applyDashboardData(JSON.parse(cached));
+            } catch (e) {
+                console.error("Cache parse error", e);
+            }
+        }
 
         fetchDashboardData().then((dashboardData) => {
             if (isActive && dashboardData) {
                 applyDashboardData(dashboardData);
+                sessionStorage.setItem(cacheKey, JSON.stringify(dashboardData));
             }
         });
 
@@ -128,18 +140,24 @@ function FreelancerDashboard() {
         try {
             const profileId = profile?.id;
             if (!profileId) {
-                alert("Vui lòng cập nhật hồ sơ trước khi ứng tuyển.");
+                toast.error(t('findJobs.completeProfile') || "Vui lòng cập nhật hồ sơ trước khi ứng tuyển.");
                 return;
             }
+
+            if (!profile.user_info?.is_email_verified) {
+                toast.error(t('findJobs.verifyEmail') || "Vui lòng xác minh email trước khi ứng tuyển.");
+                return;
+            }
+
             const res = await api.post(`jobs/${jobId}/calculate_match/`, { freelancer_id: profileId });
-            alert(res.data.message || "Ứng tuyển thành công!");
+            toast.success(res.data.message || "Ứng tuyển thành công!");
             const dashboardData = await fetchDashboardData();
             if (dashboardData) {
                 applyDashboardData(dashboardData);
             }
         } catch (error) {
             console.error("Error applying:", error);
-            alert(error.response?.data?.error || "Có lỗi khi ứng tuyển.");
+            toast.error(error.response?.data?.error || "Có lỗi khi ứng tuyển.");
         }
     };
 
@@ -235,56 +253,45 @@ function FreelancerDashboard() {
                                     <span className="material-symbols-outlined text-primary">info</span>
                                 </div>
 
-                                {/* Pseudo-Radar Chart Visualization */}
-                                <div className="flex-1 flex items-center justify-center relative min-h-75">
-                                    <div className="absolute inset-0 flex items-center justify-center">
-                                        <div className="w-64 h-64 border-2 border-primary/20 rounded-full"></div>
-                                        <div className="absolute w-48 h-48 border-2 border-primary/30 rounded-full"></div>
-                                        <div className="absolute w-32 h-32 border-2 border-primary/40 rounded-full"></div>
-                                    </div>
-                                    <svg className="w-64 h-64 z-10 filter drop-shadow-md" viewBox="0 0 200 200">
-                                        <polygon fill="rgba(0, 107, 92, 0.2)" points="100,20 170,60 160,140 40,140 30,60" stroke="rgb(0, 107, 92)" strokeWidth="2"></polygon>
-                                    </svg>
-                                    <div className="absolute top-4 font-bold text-[10px] uppercase tracking-widest text-on-surface-variant">Logic</div>
-                                    <div className="absolute bottom-4 left-1/2 -translate-x-1/2 font-bold text-[10px] uppercase tracking-widest text-on-surface-variant">Soft Skills</div>
-                                    <div className="absolute left-0 top-1/2 -translate-y-1/2 font-bold text-[10px] uppercase tracking-widest text-on-surface-variant">Hard Skills</div>
-                                    <div className="absolute right-0 top-1/2 -translate-y-1/2 font-bold text-[10px] uppercase tracking-widest text-on-surface-variant">Speed</div>
-                                </div>
-
-                                <div className="mt-8 space-y-4 bg-white/80 p-5 rounded-xl backdrop-blur-sm">
-                                    <p className="text-xs font-bold text-on-surface-variant uppercase tracking-widest mb-3">{t('dashboard.skillGap')}</p>
-
-                                    {/* THÊM TÓM TẮT TỪ AI ENGINE VÀO ĐÂY (VẪN GIỮ CÁC THANH SKILL CŨ BÊN DƯỚI) */}
-                                    {profile?.ai_summary_report && (
-                                        <p className="text-sm font-medium text-primary mb-4 p-3 bg-primary/5 rounded-lg whitespace-pre-wrap">
-                                            {profile.ai_summary_report}
-                                        </p>
+                                {/* Radar Chart removed - replaced by actual Skill Chips UI */}
+                                <div className="flex-1 flex flex-col justify-center min-h-75 relative z-10">
+                                    {profile?.ai_summary_report ? (
+                                        <div className="bg-white/90 p-6 rounded-2xl shadow-sm border border-slate-100 mb-6 relative">
+                                            <div className="absolute -top-3 -left-3 w-8 h-8 bg-primary text-white rounded-full flex items-center justify-center shadow-lg">
+                                                <span className="material-symbols-outlined text-sm">smart_toy</span>
+                                            </div>
+                                            <p className="text-sm font-medium text-slate-700 leading-relaxed italic">
+                                                "{profile.ai_summary_report}"
+                                            </p>
+                                        </div>
+                                    ) : (
+                                        <div className="bg-white/50 p-6 rounded-2xl border border-dashed border-slate-300 text-center mb-6">
+                                            <span className="material-symbols-outlined text-4xl text-slate-300 mb-2">analytics</span>
+                                            <p className="text-sm text-slate-500">Chưa có đánh giá từ AI. Vui lòng cập nhật chi tiết hồ sơ.</p>
+                                        </div>
                                     )}
 
-                                    <div className="space-y-4">
-                                        <div>
-                                            <div className="flex justify-between text-xs font-semibold mb-1">
-                                                <span>React Architecture</span>
-                                                <span className="text-primary">65%</span>
-                                            </div>
-                                            <div className="h-1.5 w-full bg-surface-container-highest rounded-full overflow-hidden">
-                                                <div className="h-full bg-linear-to-r from-primary to-primary-container w-[65%]"></div>
-                                            </div>
-                                        </div>
-                                        <div>
-                                            <div className="flex justify-between text-xs font-semibold mb-1">
-                                                <span>Communication</span>
-                                                <span className="text-primary">78%</span>
-                                            </div>
-                                            <div className="h-1.5 w-full bg-surface-container-highest rounded-full overflow-hidden">
-                                                <div className="h-full bg-linear-to-r from-primary to-primary-container w-[78%]"></div>
-                                            </div>
+                                    <div className="bg-white/80 p-5 rounded-xl backdrop-blur-sm">
+                                        <p className="text-xs font-bold text-on-surface-variant uppercase tracking-widest mb-4 flex items-center gap-2">
+                                            <span className="material-symbols-outlined text-sm text-primary">verified</span>
+                                            Kỹ năng đã xác thực
+                                        </p>
+                                        
+                                        <div className="flex flex-wrap gap-2">
+                                            {profile?.skill_list && profile.skill_list.length > 0 ? (
+                                                profile.skill_list.map((skill, idx) => (
+                                                    <span 
+                                                        key={idx} 
+                                                        className="px-4 py-2 bg-surface-container-highest text-on-surface-variant rounded-full text-xs font-bold border border-slate-200 shadow-sm hover:border-primary hover:text-primary transition-colors cursor-default"
+                                                    >
+                                                        {skill}
+                                                    </span>
+                                                ))
+                                            ) : (
+                                                <p className="text-sm text-slate-500 italic">Hồ sơ chưa cập nhật kỹ năng.</p>
+                                            )}
                                         </div>
                                     </div>
-                                    <p className="mt-4 text-xs font-medium text-on-surface-variant leading-relaxed">
-                                        <span className="inline-block w-2 h-2 rounded-full bg-primary mr-2"></span>
-                                        AI Recommendation: <span className="text-on-surface font-bold">Recommended to learn React & Communication</span> to unlock +15% more high-tier matches.
-                                    </p>
                                 </div>
                             </div>
                         </div>
@@ -348,48 +355,10 @@ function FreelancerDashboard() {
                         </div>
                     </div>
 
-                    {/* Bottom Section - GIỮ NGUYÊN 100% */}
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                        {/* Personalized Learning Path */}
-                        <div className="lg:col-span-8 space-y-6">
-                            <h3 className="text-2xl font-black tracking-tight px-2">{t('dashboard.learningPath')}</h3>
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                {/* Course 1 */}
-                                <div className="bg-surface-container-low rounded-lg overflow-hidden flex flex-col group cursor-pointer border border-transparent hover:border-primary/20 transition-all">
-                                    <div className="h-32 bg-slate-200 relative overflow-hidden">
-                                        <img alt="React Advanced" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" src="https://images.unsplash.com/photo-1633356122544-f134324a6cee?q=80&w=600&auto=format&fit=crop" />
-                                        <div className="absolute top-2 right-2 bg-white/90 px-2 py-0.5 rounded text-[10px] font-bold text-slate-800">Advanced</div>
-                                    </div>
-                                    <div className="p-5 flex-1 flex flex-col">
-                                        <h5 className="font-bold text-on-surface mb-2 leading-snug">Advanced React Component Design</h5>
-                                        <p className="text-[11px] text-on-surface-variant mb-4">Master atomic design and state optimization for enterprise apps.</p>
-                                        <div className="mt-auto flex justify-between items-center">
-                                            <span className="text-[10px] font-bold text-primary uppercase tracking-widest">Recommended</span>
-                                            <span className="material-symbols-outlined text-primary text-lg">play_circle</span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Course 2 */}
-                                <div className="bg-surface-container-low rounded-lg overflow-hidden flex flex-col group cursor-pointer border border-transparent hover:border-primary/20 transition-all">
-                                    <div className="h-32 bg-slate-200 relative overflow-hidden">
-                                        <img alt="AI Workflow" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" src="https://images.unsplash.com/photo-1677442136019-21780ecad995?q=80&w=600&auto=format&fit=crop" />
-                                        <div className="absolute top-2 right-2 bg-white/90 px-2 py-0.5 rounded text-[10px] font-bold text-slate-800">New</div>
-                                    </div>
-                                    <div className="p-5 flex-1 flex flex-col">
-                                        <h5 className="font-bold text-on-surface mb-2 leading-snug">AI-Augmented Workflows with GPT-4</h5>
-                                        <p className="text-[11px] text-on-surface-variant mb-4">Leverage LLMs to double your coding speed and quality.</p>
-                                        <div className="mt-auto flex justify-between items-center">
-                                            <span className="text-[10px] font-bold text-primary uppercase tracking-widest">Efficiency</span>
-                                            <span className="material-symbols-outlined text-primary text-lg">play_circle</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Recent Activity Feed & Reviews */}
-                        <div className="lg:col-span-4 space-y-12">
+                    {/* Bottom Section */}
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        {/* Recent Activity Feed */}
+                        <div className="space-y-12">
                             <section>
                                 <h3 className="text-2xl font-black tracking-tight px-2 mb-6">{t('dashboard.recentActivity')}</h3>
                                 <div className="bg-surface-container-lowest p-8 rounded-lg shadow-sm space-y-6">
@@ -413,7 +382,10 @@ function FreelancerDashboard() {
                                     )}
                                 </div>
                             </section>
+                        </div>
 
+                        {/* Client Reviews */}
+                        <div className="space-y-12">
                             <section>
                                 <h3 className="text-2xl font-black tracking-tight px-2 mb-6 flex items-center gap-2">
                                     <span className="material-symbols-outlined text-amber-500">star</span>
@@ -469,7 +441,7 @@ function FreelancerDashboard() {
                 job={reviewModal.job}
                 revieweeId={reviewModal.revieweeId}
                 revieweeName={reviewModal.revieweeName}
-                onSuccess={() => alert("Cảm ơn bạn đã đánh giá!")}
+                onSuccess={() => toast.success("Cảm ơn bạn đã đánh giá!")}
             />
         </div>
     );

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../api';
+import { toast } from 'react-hot-toast';
 import FreelancerSidebar from '../components/FreelancerSidebar';
 import FreelancerTopNav from '../components/FreelancerTopNav';
 
@@ -101,6 +102,9 @@ const FindJobs = () => {
   const calculateMatchingScore = (job) => {
     if (!freelancerProfile) return 0;
 
+    // Nếu hồ sơ có cấp bậc là "Chưa có kinh nghiệm" -> 0%
+    if (freelancerProfile.experience_level === 'Chưa có kinh nghiệm') return 0;
+
     const jobReqs = job.requirements || [];
     let skillScore = 70;
 
@@ -185,7 +189,7 @@ const FindJobs = () => {
   }, [freelancerProfile, fetchApplications, fetchSavedJobs]);
 
   const toggleSaveJob = async (jobId) => {
-    if (!freelancerProfile) return alert(t('findJobs.pleaseSignIn') || "Vui lòng đăng nhập!");
+    if (!freelancerProfile) return toast.error(t('findJobs.pleaseSignIn') || "Vui lòng đăng nhập!");
     
     const isSaved = savedJobIds.includes(jobId);
     try {
@@ -223,14 +227,31 @@ const FindJobs = () => {
 
   const handleApply = async (jobId) => {
     if (!freelancerProfile) {
-      alert(t('findJobs.completeProfile') || "Vui lòng hoàn thiện hồ sơ để ứng tuyển!");
+      toast.error(t('findJobs.completeProfile') || "Vui lòng hoàn thiện hồ sơ để ứng tuyển!");
+      return;
+    }
+
+    if (freelancerProfile.user_info && !freelancerProfile.user_info.is_email_verified) {
+      toast("Tài khoản chưa xác minh! Vui lòng xác minh Email tại trang Hồ sơ để ứng tuyển công việc này.", {
+        icon: '🔒',
+        duration: 4000,
+        style: {
+          background: '#fee2e2',
+          color: '#b91c1c',
+          fontWeight: 'bold',
+          fontSize: '16px',
+          padding: '16px',
+          maxWidth: '500px',
+          textAlign: 'center'
+        },
+      });
       return;
     }
 
     // Kiểm tra xem đã ứng tuyển chưa (trừ những đơn bị từ chối)
     const isActuallyApplied = appliedJobIds.includes(jobId);
     if (isActuallyApplied) {
-      alert(t('findJobs.alreadyApplied') || "Bạn đã ứng tuyển công việc này rồi.");
+      toast(t('findJobs.alreadyApplied') || "Bạn đã ứng tuyển công việc này rồi.", { icon: 'ℹ️' });
       return;
     }
 
@@ -242,14 +263,14 @@ const FindJobs = () => {
       });
       setAppliedJobIds(prev => [...prev, jobId]);
       await fetchApplications(); // Cập nhật lại danh sách đơn ứng tuyển để hiển thị trạng thái "Đang chờ"
-      alert(t('findJobs.successApply', { score: response.data.matching_score }) || `Ứng tuyển thành công! Độ tương thích: ${response.data.matching_score}%`);
+      toast.success(t('findJobs.successApply', { score: response.data.matching_score }) || `Ứng tuyển thành công! Độ tương thích: ${response.data.matching_score}%`);
     } catch (error) {
       console.error('Error applying:', error);
       if (error.response?.status === 400 || error.response?.status === 409) {
         setAppliedJobIds(prev => [...prev, jobId]);
-        alert(t('findJobs.alreadyApplied') || "Bạn đã ứng tuyển công việc này rồi.");
+        toast(t('findJobs.alreadyApplied') || "Bạn đã ứng tuyển công việc này rồi.", { icon: 'ℹ️' });
       } else {
-        alert(t('findJobs.failedApply') || "Ứng tuyển thất bại, vui lòng thử lại sau.");
+        toast.error(t('findJobs.failedApply') || "Ứng tuyển thất bại, vui lòng thử lại sau.");
       }
     } finally {
       setApplyingId(null);
@@ -267,11 +288,11 @@ const FindJobs = () => {
       if (appToCancel) {
         await api.delete(`applications/${appToCancel.id}/`);
         setAppliedJobIds(prev => prev.filter(id => id !== jobId));
-        alert(t('findJobs.cancelledSuccess') || "Đã hủy ứng tuyển thành công.");
+        toast.success(t('findJobs.cancelledSuccess') || "Đã hủy ứng tuyển thành công.");
       }
     } catch (error) {
       console.error('Error cancelling application:', error);
-      alert(t('findJobs.cancelledFailed') || "Hủy ứng tuyển thất bại.");
+      toast.error(t('findJobs.cancelledFailed') || "Hủy ứng tuyển thất bại.");
     }
   };
 
@@ -330,6 +351,10 @@ const FindJobs = () => {
       return new Date(b.created_at) - new Date(a.created_at);
     } else if (sortBy === (t('findJobs.highestSalary') || 'Lương cao nhất')) {
       return b.budget - a.budget;
+    } else if (sortBy === (t('findJobs.highestMatch') || '% Phù hợp nhất')) {
+      const scoreA = a.matching_score || calculateMatchingScore(a);
+      const scoreB = b.matching_score || calculateMatchingScore(b);
+      return scoreB - scoreA;
     }
     return 0;
   });
@@ -517,6 +542,7 @@ const FindJobs = () => {
                     >
                       <option value={t('findJobs.newest') || 'Mới nhất'}>{t('findJobs.newest') || 'Mới nhất'}</option>
                       <option value={t('findJobs.highestSalary') || 'Lương cao nhất'}>{t('findJobs.highestSalary') || 'Lương cao nhất'}</option>
+                      <option value={t('findJobs.highestMatch') || '% Phù hợp nhất'}>{t('findJobs.highestMatch') || '% Phù hợp nhất'}</option>
                     </select>
                   </div>
                 </div>

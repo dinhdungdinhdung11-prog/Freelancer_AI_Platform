@@ -5,6 +5,7 @@ import api from '../api';
 import ClientSidebar from '../components/ClientSidebar';
 import ClientTopNav from '../components/ClientTopNav';
 import { Navigate } from 'react-router-dom';
+import { toast } from 'react-hot-toast';
 function PostJob() {
     const { t } = useTranslation();
     const navigate = useNavigate();
@@ -60,7 +61,7 @@ function PostJob() {
                 )
                   setCompany(myCompany);
                 else {
-                  alert(
+                  toast(
                     "Vui lòng hoàn thiện hồ sơ công ty của bạn trước khi đăng tin!",
                   );
                   navigate("/company");
@@ -150,12 +151,12 @@ function PostJob() {
         
         // Ràng buộc dữ liệu cơ bản
         if (!formData.title || !formData.description) {
-            alert(t('postJob.fillRequired'));
+            toast(t('postJob.fillRequired'));
             return;
         }
 
         if (!company) {
-            alert("Không tìm thấy thông tin công ty. Vui lòng kiểm tra lại hồ sơ công ty của bạn.");
+            toast.error("Không tìm thấy thông tin công ty. Vui lòng kiểm tra lại hồ sơ công ty của bạn.");
             return;
         }
 
@@ -164,7 +165,7 @@ function PostJob() {
             today.setHours(0, 0, 0, 0);
             const deadlineDate = new Date(formData.deadline);
             if (deadlineDate < today) {
-                alert(t('postJob.deadlinePast') || "Hạn ứng tuyển không được ở trong quá khứ!");
+                toast(t('postJob.deadlinePast') || "Hạn ứng tuyển không được ở trong quá khứ!");
                 return;
             }
         }
@@ -213,7 +214,7 @@ function PostJob() {
                 errorDetail = error.message;
             }
 
-            alert(t('postJob.postError') + errorDetail);
+            toast.error(t('postJob.postError') + errorDetail);
         } finally {
             setLoading(false);
         }

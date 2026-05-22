@@ -16,6 +16,8 @@ import requests
 import uuid
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
+from django.core.mail import send_mail
+import random
 
 # Class xử lý API (View) cho GoogleLoginView
 class GoogleLoginView(APIView):
@@ -236,3 +238,52 @@ class ChangePasswordView(APIView):
             return Response({"message": "Đổi mật khẩu thành công!"}, status=status.HTTP_200_OK)
         except Exception as e:
             return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+class SendVerificationOTPView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        user = request.user
+        if user.is_email_verified:
+            return Response({"error": "Email đã được xác thực."}, status=status.HTTP_400_BAD_REQUEST)
+        
+        # Generate 6-digit OTP
+        otp = str(random.randint(100000, 999999))
+        user.email_verification_otp = otp
+        user.save()
+
+        # Send Email
+        try:
+            send_mail(
+                subject='Xác thực Email từ AI Freelancer Platform',
+                message=f'Xin chào,\n\nMã xác thực (OTP) của bạn là: {otp}\n\nVui lòng nhập mã này trên hệ thống để hoàn tất xác thực email của bạn.\nNếu bạn không yêu cầu xác thực, vui lòng bỏ qua email này.\n\nTrân trọng,\nĐội ngũ AI Freelancer Platform',
+                from_email=settings.DEFAULT_FROM_EMAIL if hasattr(settings, 'DEFAULT_FROM_EMAIL') else 'noreply@freelancer.ai',
+                recipient_list=[user.email],
+                fail_silently=False,
+            )
+            return Response({"message": "Mã xác thực đã được gửi đến email của bạn."}, status=status.HTTP_200_OK)
+        except Exception as e:
+            return Response({"error": f"Không thể gửi email: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class VerifyEmailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        user = request.user
+        otp_input = request.data.get('otp')
+
+        if not otp_input:
+            return Response({"error": "Vui lòng nhập mã OTP."}, status=status.HTTP_400_BAD_REQUEST)
+        
+        if user.is_email_verified:
+            return Response({"error": "Email đã được xác thực."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if user.email_verification_otp != str(otp_input).strip():
+            return Response({"error": "Mã xác thực không hợp lệ hoặc đã sai."}, status=status.HTTP_400_BAD_REQUEST)
+        
+        # Success
+        user.is_email_verified = True
+        user.email_verification_otp = None
+        user.save()
+        return Response({"message": "Xác thực email thành công!"}, status=status.HTTP_200_OK)

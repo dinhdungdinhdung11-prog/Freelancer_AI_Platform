@@ -5,6 +5,7 @@ import FreelancerSidebar from '../components/FreelancerSidebar';
 import FreelancerTopNav from '../components/FreelancerTopNav';
 import { useTranslation } from 'react-i18next';
 
+import { toast } from 'react-hot-toast';
 function Applications() {
     const { t } = useTranslation();
     const navigate = useNavigate();
@@ -12,6 +13,7 @@ function Applications() {
     const [jobs, setJobs] = useState([]);
     const [profile, setProfile] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [filterStatus, setFilterStatus] = useState('all');
 
     const username = sessionStorage.getItem('username') || localStorage.getItem('username') || 'Freelancer';
     const userId = sessionStorage.getItem('user_id') || localStorage.getItem('user_id');
@@ -84,7 +86,7 @@ function Applications() {
             case 'rejected':
                 return { color: 'text-rose-700 bg-rose-50 border-rose-200', icon: 'cancel', label: t('applications.status.rejected', 'Đã từ chối') };
             case 'interviewing':
-                return { color: 'text-amber-700 bg-amber-50 border-amber-200', icon: 'forum', label: t('applications.status.interviewing', 'Đang trao đổi') };
+                return { color: 'text-blue-700 bg-blue-50 border-blue-200', icon: 'forum', label: t('applications.status.interviewing', 'Đang trao đổi') };
             case 'hired':
                 return { color: 'text-emerald-700 bg-emerald-50 border-emerald-200', icon: 'verified', label: t('applications.status.hired', 'Đã nhận') };
             default:
@@ -98,6 +100,23 @@ function Applications() {
         return date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + 
                date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
     };
+
+    const statusCounts = {
+        all: applications.length,
+        pending: applications.filter(app => app.status.toLowerCase() === 'pending').length,
+        interviewing: applications.filter(app => app.status.toLowerCase() === 'interviewing').length,
+        success: applications.filter(app => ['accepted', 'hired'].includes(app.status.toLowerCase())).length,
+        rejected: applications.filter(app => app.status.toLowerCase() === 'rejected').length
+    };
+
+    const filteredApplications = applications.filter(app => {
+        if (filterStatus === 'all') return true;
+        if (filterStatus === 'pending') return app.status.toLowerCase() === 'pending';
+        if (filterStatus === 'interviewing') return app.status.toLowerCase() === 'interviewing';
+        if (filterStatus === 'success') return ['accepted', 'hired'].includes(app.status.toLowerCase());
+        if (filterStatus === 'rejected') return app.status.toLowerCase() === 'rejected';
+        return true;
+    });
 
     if (loading) return (
         <div className="min-h-screen flex items-center justify-center bg-slate-50 text-teal-600 font-bold">
@@ -140,6 +159,62 @@ function Applications() {
                             </div>
                         </header>
 
+                        {/* FILTER PILL TABS */}
+                        {applications.length > 0 && (
+                            <div className="mb-8 flex flex-wrap items-center gap-3">
+                                <button
+                                    onClick={() => setFilterStatus('all')}
+                                    className={`px-5 py-2.5 rounded-full text-sm font-bold transition-all shadow-sm ${
+                                        filterStatus === 'all' 
+                                        ? 'bg-teal-600 text-white shadow-teal-500/30' 
+                                        : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200'
+                                    }`}
+                                >
+                                    Tất cả <span className={`ml-1.5 px-2 py-0.5 rounded-full text-[10px] ${filterStatus === 'all' ? 'bg-teal-500/30 text-white' : 'bg-slate-100 text-slate-500'}`}>{statusCounts.all}</span>
+                                </button>
+                                <button
+                                    onClick={() => setFilterStatus('pending')}
+                                    className={`px-5 py-2.5 rounded-full text-sm font-bold transition-all shadow-sm ${
+                                        filterStatus === 'pending' 
+                                        ? 'bg-amber-500 text-white shadow-amber-500/30' 
+                                        : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200'
+                                    }`}
+                                >
+                                    Đang chờ <span className={`ml-1.5 px-2 py-0.5 rounded-full text-[10px] ${filterStatus === 'pending' ? 'bg-amber-400/30 text-white' : 'bg-slate-100 text-slate-500'}`}>{statusCounts.pending}</span>
+                                </button>
+                                <button
+                                    onClick={() => setFilterStatus('interviewing')}
+                                    className={`px-5 py-2.5 rounded-full text-sm font-bold transition-all shadow-sm ${
+                                        filterStatus === 'interviewing' 
+                                        ? 'bg-blue-600 text-white shadow-blue-500/30' 
+                                        : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200'
+                                    }`}
+                                >
+                                    Đang trao đổi <span className={`ml-1.5 px-2 py-0.5 rounded-full text-[10px] ${filterStatus === 'interviewing' ? 'bg-blue-400/30 text-white' : 'bg-slate-100 text-slate-500'}`}>{statusCounts.interviewing}</span>
+                                </button>
+                                <button
+                                    onClick={() => setFilterStatus('success')}
+                                    className={`px-5 py-2.5 rounded-full text-sm font-bold transition-all shadow-sm ${
+                                        filterStatus === 'success' 
+                                        ? 'bg-emerald-500 text-white shadow-emerald-500/30' 
+                                        : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200'
+                                    }`}
+                                >
+                                    Thành công <span className={`ml-1.5 px-2 py-0.5 rounded-full text-[10px] ${filterStatus === 'success' ? 'bg-emerald-400/30 text-white' : 'bg-slate-100 text-slate-500'}`}>{statusCounts.success}</span>
+                                </button>
+                                <button
+                                    onClick={() => setFilterStatus('rejected')}
+                                    className={`px-5 py-2.5 rounded-full text-sm font-bold transition-all shadow-sm ${
+                                        filterStatus === 'rejected' 
+                                        ? 'bg-rose-500 text-white shadow-rose-500/30' 
+                                        : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200'
+                                    }`}
+                                >
+                                    Bị từ chối <span className={`ml-1.5 px-2 py-0.5 rounded-full text-[10px] ${filterStatus === 'rejected' ? 'bg-rose-400/30 text-white' : 'bg-slate-100 text-slate-500'}`}>{statusCounts.rejected}</span>
+                                </button>
+                            </div>
+                        )}
+
                         {applications.length === 0 ? (
                             <div className="bg-white p-20 rounded-3xl text-center border-2 border-dashed border-slate-200 shadow-sm">
                                 <div className="w-24 h-24 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-6">
@@ -168,7 +243,7 @@ function Applications() {
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-slate-100">
-                                            {applications.sort((a, b) => new Date(b.created_at) - new Date(a.applied_at)).map(app => {
+                                            {filteredApplications.sort((a, b) => new Date(b.created_at) - new Date(a.applied_at)).map(app => {
                                                 const job = getJobDetails(app.job);
                                                 const statusCfg = getStatusConfig(app.status);
                                                 const matchScore = Math.round(app.matching_score || 0);
@@ -238,7 +313,7 @@ function Applications() {
                                                                                     await api.delete(`applications/${app.id}/`);
                                                                                     setApplications(prev => prev.filter(a => a.id !== app.id));
                                                                                 } catch {
-                                                                                    alert(t('applications.deleteError') || "Không thể hủy ứng tuyển.");
+                                                                                    toast.error(t('applications.deleteError') || "Không thể hủy ứng tuyển.");
                                                                                 }
                                                                             }
                                                                         }}

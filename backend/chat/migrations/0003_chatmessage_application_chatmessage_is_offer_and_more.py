@@ -8,7 +8,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('chat', '0002_chatmessage_file_chatmessage_image_and_more'),
-        ('jobs', '0010_alter_job_embedding'),
+        ('jobs', '0009_alter_job_embedding'),
     ]
 
     operations = [

@@ -35,6 +35,10 @@ class JobViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'])
     def calculate_match(self, request, pk=None):
+        if not getattr(request.user, 'is_email_verified', False):
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("Bạn phải xác minh email trước khi ứng tuyển!")
+
         job = self.get_object()
         freelancer_id = request.data.get('freelancer_id')
         
@@ -67,8 +71,22 @@ class ApplicationViewSet(viewsets.ModelViewSet):
     serializer_class = ApplicationSerializer
     permission_classes = [permissions.IsAuthenticated]
 
+    def perform_create(self, serializer):
+        if not getattr(self.request.user, 'is_email_verified', False):
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("Bạn phải xác minh email trước khi ứng tuyển!")
+        serializer.save()
+
     def get_queryset(self):
+        user = self.request.user
         queryset = Application.objects.select_related('job', 'job__client', 'freelancer').all()
+        
+        # Bảo mật: Chỉ cho phép xem đơn ứng tuyển của chính mình (hoặc công việc của mình)
+        if user.is_authenticated:
+            if user.role == 'FREELANCER':
+                queryset = queryset.filter(freelancer__user=user)
+            elif user.role == 'CLIENT':
+                queryset = queryset.filter(job__client__user=user)
         
         freelancer_id = self.request.query_params.get('freelancer_id')
         if freelancer_id:
