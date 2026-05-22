@@ -10,6 +10,16 @@ class ChatMessage(models.Model):
     file = models.FileField(upload_to='chat_files/', null=True, blank=True)
     is_read = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
+    
+    # Offer fields
+    is_offer = models.BooleanField(default=False)
+    offer_status = models.CharField(max_length=20, default='pending') # pending, accepted, rejected
+    offer_details = models.JSONField(null=True, blank=True)
+    application = models.ForeignKey('jobs.Application', on_delete=models.SET_NULL, null=True, blank=True, related_name='offers')
+
+    # Submission fields
+    is_submission = models.BooleanField(default=False)
+    submission_details = models.JSONField(null=True, blank=True)
 
     # Lớp Meta chứa thông tin cấu hình cho class này
     class Meta:

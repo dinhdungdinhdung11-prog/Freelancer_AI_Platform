@@ -11,10 +11,6 @@ const JobApplicants = () => {
     const [loading, setLoading] = useState(true);
     const [company, setCompany] = useState(null);
 
-    useEffect(() => {
-        fetchJobAndApplicants();
-    }, [jobId, fetchJobAndApplicants]);
-
     const fetchJobAndApplicants = useCallback(async () => {
         try {
             const userId = sessionStorage.getItem('user_id');
@@ -43,6 +39,10 @@ const JobApplicants = () => {
         }
     }, [jobId]);
 
+    useEffect(() => {
+        fetchJobAndApplicants();
+    }, [jobId, fetchJobAndApplicants]);
+
     const handleLogout = () => {
         if (window.confirm("Bạn có chắc muốn đăng xuất?")) {
             sessionStorage.clear();
@@ -51,16 +51,24 @@ const JobApplicants = () => {
     };
 
     const handleStatusUpdate = async (appId, newStatus) => {
-        const confirmMsg = newStatus === 'Accepted' ? "Bạn có chắc chắn muốn CHẤP NHẬN ứng viên này?" : "Bạn có chắc chắn muốn TỪ CHỐI ứng viên này?";
+        let confirmMsg = "Bạn có chắc chắn muốn thực hiện hành động này?";
+        if (newStatus === 'Interviewing') confirmMsg = "Bạn có chắc chắn muốn tiến hành TRAO ĐỔI với ứng viên này?";
+        else if (newStatus === 'Rejected') confirmMsg = "Bạn có chắc chắn muốn TỪ CHỐI ứng viên này?";
+        else if (newStatus === 'Pending') confirmMsg = "Bạn có chắc chắn muốn HOÀN TÁC quyết định này?";
+
         if (!window.confirm(confirmMsg)) return;
 
         try {
-            await api.post(`applications/${appId}/update_status/`, { status: newStatus });
-            // Cập nhật lại state local để UI thay đổi ngay lập tức
-            setApplications(prev => prev.map(app =>
-                app.id === appId ? { ...app, status: newStatus } : app
-            ));
-            alert(`Đã ${newStatus === 'Accepted' ? 'chấp nhận' : 'từ chối'} ứng viên thành công!`);
+            await api.post(`applications/${appId}/update_status/`, {
+                status: newStatus
+            });
+            
+            // Xóa bộ nhớ cache để refetch khi quay lại
+            sessionStorage.removeItem(`job_applicants_${jobId}`);
+            
+            const actionText = newStatus === 'Interviewing' ? 'bắt đầu trao đổi' : newStatus === 'Rejected' ? 'từ chối' : 'hoàn tác';
+            alert(`Đã ${actionText} thành công!`);
+            fetchJobAndApplicants();
         } catch (error) {
             console.error("Lỗi khi cập nhật trạng thái:", error);
             alert("Cập nhật trạng thái thất bại. Vui lòng thử lại.");
@@ -149,7 +157,7 @@ const JobApplicants = () => {
                                         {app.freelancer_info?.bio || 'Hồ sơ chưa có mô tả chi tiết.'}
                                     </p>
                                     <div className="flex flex-wrap justify-center gap-2 pt-2">
-                                        {app.freelancer_info?.skill_list?.slice(0, 3).map(skill => (
+                                        {Array.isArray(app.freelancer_info?.skill_list) && app.freelancer_info.skill_list.slice(0, 3).map(skill => (
                                             <span key={skill} className="px-3 py-1 bg-slate-50 text-slate-600 rounded-full text-[10px] font-bold border border-slate-100">
                                                 {skill}
                                             </span>
@@ -177,7 +185,7 @@ const JobApplicants = () => {
                                             {app.status === 'Pending' ? (
                                                 <>
                                                     <button
-                                                        onClick={() => handleStatusUpdate(app.id, 'Accepted')}
+                                                        onClick={() => handleStatusUpdate(app.id, 'Interviewing')}
                                                         className="flex-1 py-2.5 bg-emerald-500 text-white rounded-xl font-bold text-xs uppercase tracking-wider hover:bg-emerald-600 transition-colors shadow-sm"
                                                     >
                                                         Chấp nhận
@@ -190,9 +198,32 @@ const JobApplicants = () => {
                                                     </button>
                                                 </>
                                             ) : (
-                                                <div className={`w-full py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider text-center border ${app.status === 'Accepted' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-rose-50 text-rose-600 border-rose-100'
+                                                <div className="flex w-full gap-2 flex-wrap">
+                                                    <div className={`flex-1 min-w-[100px] py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider text-center border flex items-center justify-center ${
+                                                        (app.status === 'Interviewing' || app.status === 'Accepted') ? 'bg-amber-50 text-amber-600 border-amber-100' :
+                                                        app.status === 'Hired' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' :
+                                                        'bg-rose-50 text-rose-600 border-rose-100'
                                                     }`}>
-                                                    {app.status === 'Accepted' ? 'Đã chấp nhận' : 'Đã từ chối'}
+                                                        {(app.status === 'Interviewing' || app.status === 'Accepted') ? 'Đang trao đổi' : app.status === 'Hired' ? 'Đã nhận' : 'Đã từ chối'}
+                                                    </div>
+                                                    
+                                                    {(app.status === 'Interviewing' || app.status === 'Accepted' || app.status === 'Hired') && (
+                                                        <button
+                                                            onClick={() => navigate(`/chat?user_id=${app.freelancer_info?.user}`)}
+                                                            className="flex-1 min-w-[100px] py-2.5 bg-emerald-500 text-white hover:bg-emerald-600 rounded-xl font-bold text-xs uppercase tracking-wider transition-colors shadow-sm flex items-center justify-center gap-1"
+                                                        >
+                                                            <span className="material-symbols-outlined text-[16px]">chat</span>
+                                                            Nhắn tin
+                                                        </button>
+                                                    )}
+
+                                                    <button
+                                                        onClick={() => handleStatusUpdate(app.id, 'Pending')}
+                                                        className="px-3 py-2.5 bg-slate-100 text-slate-600 hover:bg-slate-200 rounded-xl font-bold text-xs uppercase tracking-wider transition-colors shadow-sm flex items-center justify-center"
+                                                        title="Hoàn tác"
+                                                    >
+                                                        <span className="material-symbols-outlined text-sm">undo</span>
+                                                    </button>
                                                 </div>
                                             )}
                                         </div>

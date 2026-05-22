@@ -219,8 +219,8 @@ function MyJobs() {
                                                         <span className="text-sm font-bold text-emerald-800">{t('myJobs.active')}</span>
                                                     </label>
                                                 ) : (
-                                                    <span className={`px-4 py-1.5 rounded-full text-xs font-black tracking-wider uppercase ${job.is_active ? 'bg-primary/10 text-primary' : 'bg-slate-100 text-slate-500'}`}>
-                                                        {job.is_active ? t('myJobs.active') : t('myJobs.inactive')}
+                                                    <span className={`px-4 py-1.5 rounded-full text-xs font-black tracking-wider uppercase ${job.status === 'In Progress' ? 'bg-amber-100 text-amber-700' : job.is_active ? 'bg-primary/10 text-primary' : 'bg-slate-100 text-slate-500'}`}>
+                                                        {job.status === 'In Progress' ? t('myJobs.inProgress', 'Đang thực hiện') : job.is_active ? t('myJobs.active') : t('myJobs.inactive')}
                                                     </span>
                                                 )}
                                             </div>

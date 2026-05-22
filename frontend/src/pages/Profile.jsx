@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import api from "../api";
 import { useTranslation } from "react-i18next";
 import { useFreelancerProfile } from '../hooks/profile/useFreelancerProfile';
 import { useUpdateProfile, useExtractCV, useAutofillCV, useGenerateBio, useSuggestSkills } from '../hooks/profile/useProfileMutations';
@@ -894,6 +895,93 @@ function Profile() {
                       </p>
                     )}
                 </div>
+              </section>
+
+              {/* Saved Projects / Mini Portfolio Section */}
+              <section className="bg-white rounded-2xl p-8 shadow-sm border border-slate-100 mt-8">
+                <h2 className="text-xl font-extrabold text-slate-800 tracking-tight mb-6 flex items-center gap-2">
+                  <span className="material-symbols-outlined text-emerald-600">folder_special</span>
+                  {t("profile.savedProjects", "Dự án Mini-Portfolio đã lưu")}
+                </h2>
+                {profileData?.saved_projects && profileData.saved_projects.length > 0 ? (
+                  <div className="space-y-6">
+                    {profileData.saved_projects.map((proj, idx) => (
+                      <div key={idx} className="bg-slate-50 rounded-2xl p-6 border border-slate-200 shadow-sm relative group hover:border-emerald-350 transition-all">
+                        <div className="flex justify-between items-start mb-3">
+                          <h3 className="font-bold text-base md:text-lg text-slate-850 leading-snug">
+                            {proj.project_title}
+                          </h3>
+                          <button
+                            onClick={async () => {
+                              if (window.confirm("Bạn có chắc chắn muốn xóa dự án này khỏi danh sách đã lưu?")) {
+                                const newSaved = profileData.saved_projects.filter((_, i) => i !== idx);
+                                const updatedProfile = { ...profileData, saved_projects: newSaved };
+                                setProfileData(updatedProfile);
+                                try {
+                                  await api.patch(`freelancers/${profileId}/`, { saved_projects: newSaved });
+                                  toast.success("Đã xóa dự án thành công.");
+                                } catch (err) {
+                                  console.error("Lỗi xóa dự án:", err);
+                                  toast.error("Không thể xóa dự án.");
+                                }
+                              }
+                            }}
+                            className="text-rose-500 opacity-0 group-hover:opacity-100 transition-opacity p-2 hover:bg-rose-550/10 rounded-full"
+                            title="Xóa dự án"
+                          >
+                            <span className="material-symbols-outlined text-base">delete</span>
+                          </button>
+                        </div>
+                        <p className="text-xs md:text-sm text-slate-600 leading-relaxed mb-4 whitespace-pre-wrap">
+                          {proj.description}
+                        </p>
+                        
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                          <div>
+                            <h4 className="font-bold text-xs text-slate-700 uppercase tracking-wider mb-2">
+                              Công nghệ sử dụng:
+                            </h4>
+                            <div className="flex flex-wrap gap-1.5">
+                              {proj.tech_stack?.map((tech, i) => (
+                                <span key={i} className="bg-white text-slate-655 text-[10px] font-bold px-2 py-1 rounded border border-slate-200">
+                                  {tech}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                          <div>
+                            <h4 className="font-bold text-xs text-slate-700 uppercase tracking-wider mb-2">
+                              Kỹ năng đạt được:
+                            </h4>
+                            <p className="text-xs text-slate-600 font-medium">
+                              {proj.learning_outcomes}
+                            </p>
+                          </div>
+                        </div>
+
+                        {proj.core_features && proj.core_features.length > 0 && (
+                          <div>
+                            <h4 className="font-bold text-xs text-slate-700 uppercase tracking-wider mb-2">
+                              Các tính năng cốt lõi:
+                            </h4>
+                            <ul className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                              {proj.core_features.map((feat, i) => (
+                                <li key={i} className="text-xs text-slate-650 flex items-start gap-1.5 bg-white p-2.5 rounded-xl border border-slate-200">
+                                  <span className="material-symbols-outlined text-emerald-500 text-sm mt-0.5">check_circle</span>
+                                  <span className="font-semibold leading-relaxed">{feat}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-center text-sm font-medium text-slate-400 py-10 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                    {t("profile.emptyProjects", "Chưa có dự án nào được thiết kế & lưu từ Lộ Trình Học Tập.")}
+                  </p>
+                )}
               </section>
             </div>
 

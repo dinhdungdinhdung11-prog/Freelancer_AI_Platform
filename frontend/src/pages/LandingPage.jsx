@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from '../api';
 import { useTranslation } from 'react-i18next';
 import i18n from '../i18n';
-
+import Hls from 'hls.js';
+import { ArrowRight } from 'lucide-react';
 
 const LandingPage = () => {
     const { t } = useTranslation();
@@ -11,7 +12,23 @@ const LandingPage = () => {
     const [companies, setCompanies] = useState([]);
     const [freelancers, setFreelancers] = useState([]);
 
+    const videoRef = useRef(null);
+
     const skillsToTrack = ['Java', 'Python', 'ReactJS', 'AWS', 'Android', 'NodeJS', 'C++', 'Data Eng'];
+
+    useEffect(() => {
+        if (videoRef.current) {
+            const video = videoRef.current;
+            const videoSrc = "https://stream.mux.com/tLkHO1qZoaaQOUeVWo8hEBeGQfySP02EPS02BmnNFyXys.m3u8";
+            if (Hls.isSupported()) {
+                const hls = new Hls({ enableWorker: false });
+                hls.loadSource(videoSrc);
+                hls.attachMedia(video);
+            } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+                video.src = videoSrc;
+            }
+        }
+    }, []);
 
     useEffect(() => {
         const fetchData = async () => {
@@ -59,7 +76,7 @@ const LandingPage = () => {
     }, []);
 
     return (
-        <div className="bg-[#f7f8f9] text-[#161d1b] font-sans antialiased">
+        <div className="bg-[#070b0a] text-slate-300 font-sans antialiased selection:bg-[#5ed29c] selection:text-[#070b0a]">
             <style>{`
                 .material-symbols-outlined {
                     font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
@@ -162,7 +179,7 @@ const LandingPage = () => {
                     </div>
                     <div className="flex items-center space-x-6">
                         <div className="flex items-center">
-                            <button 
+                            <button
                                 onClick={() => i18n.changeLanguage(i18n.language === 'vi' ? 'en' : 'vi')}
                                 className="lang-switcher-btn"
                             >
@@ -186,17 +203,64 @@ const LandingPage = () => {
                 </div>
             </nav>
 
-            <section className="pt-48 pb-32 bg-slate-900 relative overflow-hidden">
-                <div className="max-w-7xl mx-auto px-10 text-center relative z-10">
-                    <h1 className="text-4xl md:text-6xl lg:text-7xl font-black text-white mb-12 tracking-tight leading-tight">
-                        {t('hero.title') || 'Tìm việc Freelance IT tốt nhất với AI Matching'}
-                    </h1>
+            {/* 1. Background & Layout */}
+            <section className="relative min-h-[90vh] flex items-center justify-center overflow-hidden bg-[#070b0a] pt-32 pb-20">
+                {/* HLS Video Background */}
+                <video
+                    ref={videoRef}
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    className="absolute inset-0 w-full h-full object-cover opacity-60 mix-blend-screen"
+                ></video>
+
+                {/* Overlays: linear gradients */}
+                <div className="absolute inset-0 bg-linear-to-r from-[#070b0a] via-[#070b0a]/80 to-transparent"></div>
+                <div className="absolute inset-0 bg-linear-to-t from-[#070b0a] via-transparent to-transparent"></div>
+
+                {/* Grid System: vertical lines */}
+                <div className="absolute inset-0 w-full max-w-360 mx-auto pointer-events-none hidden md:block">
+                    <div className="absolute top-0 bottom-0 left-[25%] w-px bg-white/10"></div>
+                    <div className="absolute top-0 bottom-0 left-[50%] w-px bg-white/10"></div>
+                    <div className="absolute top-0 bottom-0 left-[75%] w-px bg-white/10"></div>
                 </div>
-                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-200 h-200 bg-primary-container/10 rounded-full blur-[120px] pointer-events-none"></div>
+
+                {/* Central Glow */}
+                <div className="absolute top-10 left-1/2 -translate-x-1/2 w-200 h-75 pointer-events-none mix-blend-screen">
+                    <svg viewBox="0 0 800 300" className="w-full h-full opacity-40">
+                        <defs>
+                            <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+                                <feGaussianBlur stdDeviation="25" result="blur" />
+                                <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                            </filter>
+                        </defs>
+                        <ellipse cx="400" cy="150" rx="350" ry="80" fill="#5ed29c" filter="url(#glow)" />
+                    </svg>
+                </div>
+
+                <div className="relative z-10 w-full max-w-7xl mx-auto px-6 md:px-10 flex flex-col items-center text-center">
+                    
+                    {/* 3. Hero Content & Typography */}
+
+                    <h1 className="text-[40px] md:text-[72px] font-black text-white leading-[1.1] tracking-tighter uppercase font-['Inter'] mb-6 max-w-4xl drop-shadow-lg">
+                        {t('hero.title') || 'LAUNCH YOUR IT CAREER'}
+                        <span className="text-[#5ed29c]">.</span>
+                    </h1>
+
+                    <p className="text-[14px] text-white/70 font-['Inter'] max-w-lg mb-12 leading-relaxed">
+                        Khám phá cơ hội sự nghiệp không giới hạn. Nền tảng kết nối nhân tài và doanh nghiệp hàng đầu thông qua sức mạnh vượt trội của Trí Tuệ Nhân Tạo.
+                    </p>
+
+                    <Link to="/find-jobs" className="inline-flex items-center gap-2 bg-[#5ed29c] text-[#070b0a] px-8 py-4 rounded-full font-bold uppercase text-[14px] font-['Inter'] hover:bg-[#4bc18a] transition-all group shadow-[0_0_30px_rgba(94,210,156,0.3)]">
+                        Get Started
+                        <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                    </Link>
+                </div>
             </section>
 
-            <section className="py-32 bg-white">
-                <div className="max-w-360 mx-auto px-10">
+            <section className="py-32 bg-white relative">
+                <div className="max-w-360 mx-auto px-10 relative z-10">
                     <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-20 gap-6">
                         <div>
                             <h2 className="text-4xl md:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight">{t('topEmployers.title')}</h2>
@@ -208,23 +272,23 @@ const LandingPage = () => {
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                         {companies.map((company) => (
-                            <div key={company.id} onClick={() => navigate(`/public-profile/${company.id}`)} className="bg-white border border-[#e5e5e5] rounded-xl flex flex-col relative overflow-hidden transition-all duration-200 hover:shadow-lg hover:-translate-y-1 group cursor-pointer">
-                                <div className="card-bg"></div>
-                                <div className="card-logo">
-                                    <img src={company.logo || 'https://via.placeholder.com/150'} alt="Logo" />
+                            <div key={company.id} onClick={() => navigate(`/public-profile/${company.id}`)} className="bg-white border border-slate-200 rounded-xl flex flex-col relative overflow-hidden transition-all duration-300 hover:border-primary-container/50 hover:shadow-[0_8px_30px_rgba(0,191,165,0.15)] hover:-translate-y-1 group cursor-pointer">
+                                <div className="h-32 bg-linear-to-b from-slate-50 to-transparent"></div>
+                                <div className="absolute top-16 left-1/2 transform -translate-x-1/2 w-25 h-25 bg-white border border-slate-100 rounded-2xl flex items-center justify-center p-4 shadow-sm group-hover:shadow-md group-hover:border-primary-container/50 transition-all">
+                                    <img src={company.logo || 'https://via.placeholder.com/150'} alt="Logo" className="max-w-full max-h-full object-contain" />
                                 </div>
-                                <div className="pt-16 px-6 pb-6 text-center grow flex flex-col">
-                                    <h3 className="text-lg font-bold text-[#121212] mb-4 group-hover:text-primary-container transition-colors">{company.company_name}</h3>
+                                <div className="pt-20 px-6 pb-6 text-center grow flex flex-col">
+                                    <h3 className="text-xl font-bold text-slate-900 mb-4 group-hover:text-primary-container transition-colors">{company.company_name}</h3>
                                     <div className="flex flex-wrap justify-center gap-2 mb-auto">
                                         {(company.industries || ['Tech']).slice(0, 3).map((tag, idx) => (
-                                            <span key={idx} className="bg-[#f4f4f4] text-[#555555] text-[11px] font-medium px-3 py-1 rounded-full">{tag}</span>
+                                            <span key={idx} className="bg-slate-50 text-slate-600 border border-slate-100 text-[11px] font-medium px-4 py-1.5 rounded-full">{tag}</span>
                                         ))}
                                     </div>
                                 </div>
-                                <div className="bg-[#fafafa] border-t border-[#e5e5e5] p-4 flex justify-between items-center">
-                                    <span className="text-[#777777] text-xs font-medium">{company.address || 'Viet Nam'}</span>
-                                    <div className="flex items-center gap-2 text-[#121212] text-[13px] font-bold">
-                                        <span className="status-dot"></span> {company.jobs?.length || 0} {t('topEmployers.jobsCount')} <span className="text-[#a0a0a0] text-sm">&gt;</span>
+                                <div className="bg-slate-50/50 border-t border-slate-100 p-5 flex justify-between items-center">
+                                    <span className="text-slate-500 text-xs font-medium uppercase tracking-wider">{company.address || 'Viet Nam'}</span>
+                                    <div className="flex items-center gap-2 text-slate-800 text-[13px] font-bold group-hover:text-primary-container transition-colors">
+                                        <span className="w-2 h-2 rounded-full bg-primary-container shadow-[0_0_8px_rgba(0,191,165,0.5)]"></span> {company.jobs?.length || 0} {t('topEmployers.jobsCount')} <span className="opacity-50 ml-1">&gt;</span>
                                     </div>
                                 </div>
                             </div>
@@ -233,8 +297,8 @@ const LandingPage = () => {
                 </div>
             </section>
 
-            <section className="py-32 bg-slate-50">
-                <div className="max-w-360 mx-auto px-10">
+            <section className="py-32 bg-white border-t border-primary-container/20 relative">
+                <div className="max-w-360 mx-auto px-10 relative z-10">
                     <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-20 gap-6">
                         <div>
                             <h2 className="text-4xl md:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight">{t('topFreelancers.title')}</h2>
@@ -246,25 +310,25 @@ const LandingPage = () => {
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                         {freelancers.slice(0, 6).map((fl) => (
-                            <div key={fl.id} onClick={() => navigate('/login')} className="bg-white border border-[#e5e5e5] rounded-xl flex flex-col relative overflow-hidden transition-all duration-200 hover:shadow-lg hover:-translate-y-1 group cursor-pointer">
-                                <div className="card-bg opacity-40"></div>
-                                <div className="card-logo rounded-full overflow-hidden p-0 border-4 border-white shadow-xl">
-                                    <img src={fl.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(fl.full_name)}&background=random`} alt="Avatar" className="w-full h-full object-cover" />
+                            <div key={fl.id} onClick={() => navigate('/login')} className="bg-white border border-slate-200 rounded-xl flex flex-col relative overflow-hidden transition-all duration-300 hover:border-primary-container/50 hover:shadow-[0_8px_30px_rgba(0,191,165,0.15)] hover:-translate-y-1 group cursor-pointer">
+                                <div className="h-32 bg-linear-to-b from-primary-container/5 to-transparent opacity-80"></div>
+                                <div className="absolute top-12 left-1/2 transform -translate-x-1/2 w-27.5 h-27.5 rounded-full overflow-hidden p-1 border border-slate-100 bg-white shadow-sm group-hover:shadow-md group-hover:border-primary-container/50 transition-all">
+                                    <img src={fl.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(fl.full_name)}&background=random`} alt="Avatar" className="w-full h-full object-cover rounded-full" />
                                 </div>
-                                <div className="pt-16 px-6 pb-6 text-center grow flex flex-col">
-                                    <h3 className="text-lg font-bold text-[#121212] mb-1 group-hover:text-primary-container transition-colors">{fl.full_name}</h3>
-                                    <p className="text-sm font-semibold text-primary-container mb-4">{fl.professional_title || fl.title || t('common.itProfessional')}</p>
+                                <div className="pt-20 px-6 pb-6 text-center grow flex flex-col">
+                                    <h3 className="text-xl font-bold text-slate-900 mb-1 group-hover:text-primary-container transition-colors">{fl.full_name}</h3>
+                                    <p className="text-sm font-semibold text-primary-container mb-6 tracking-wide">{fl.professional_title || fl.title || t('common.itProfessional')}</p>
                                     <div className="flex flex-wrap justify-center gap-2 mb-auto">
                                         {(fl.skill_list || ['Developer']).slice(0, 3).map((skill, idx) => (
-                                            <span key={idx} className="bg-emerald-50 text-emerald-700 text-[11px] font-bold px-3 py-1 rounded-full border border-emerald-100">{skill}</span>
+                                            <span key={idx} className="bg-emerald-50 text-primary-container text-[11px] font-bold px-4 py-1.5 rounded-full border border-emerald-100 uppercase tracking-wider">{skill}</span>
                                         ))}
                                     </div>
                                 </div>
-                                <div className="bg-[#fafafa] border-t border-[#e5e5e5] p-4 flex justify-between items-center">
-                                    <span className="text-[#777777] text-xs font-medium">{fl.location || t('common.remote')}</span>
-                                    <div className="flex items-center gap-2 text-[#121212] text-[13px] font-bold">
-                                        <span className="material-symbols-outlined text-amber-400 text-sm fill-icon">star</span>
-                                        {fl.level || 1} {t('topFreelancers.level')} <span className="text-[#a0a0a0] text-sm">&gt;</span>
+                                <div className="bg-slate-50 border-t border-slate-100 p-5 flex justify-between items-center">
+                                    <span className="text-slate-500 text-xs font-medium uppercase tracking-wider">{fl.location || t('common.remote')}</span>
+                                    <div className="flex items-center gap-2 text-slate-800 text-[13px] font-bold group-hover:text-primary-container transition-colors">
+                                        <span className="material-symbols-outlined text-primary-container text-sm fill-icon">star</span>
+                                        {fl.level || 1} {t('topFreelancers.level')} <span className="opacity-50 ml-1">&gt;</span>
                                     </div>
                                 </div>
                             </div>
@@ -273,18 +337,18 @@ const LandingPage = () => {
                 </div>
             </section>
 
-            <section className="py-32 bg-slate-50 border-y border-slate-200">
-                <div className="max-w-360 mx-auto px-10">
-                    <h2 className="text-4xl font-black text-slate-900 mb-16 text-center tracking-tight">{t('skills.title')}</h2>
+            <section className="py-32 bg-white border-t border-primary-container/20 relative">
+                <div className="max-w-360 mx-auto px-10 relative z-10">
+                    <h2 className="text-4xl md:text-5xl font-black text-slate-900 mb-16 text-center tracking-tight">{t('skills.title')}</h2>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
                         {skillsToTrack.map((skill) => (
-                            <Link key={skill} to={`/find-jobs?keyword=${skill}`} className="bg-white p-8 rounded-3xl border border-slate-200 hover:border-primary-container hover:shadow-xl transition-all group flex flex-col justify-between">
+                            <Link key={skill} to={`/find-jobs?keyword=${skill}`} className="bg-white p-8 rounded-3xl border border-slate-200 hover:border-primary-container/50 hover:bg-slate-50 hover:shadow-[0_8px_30px_rgba(0,191,165,0.1)] transition-all group flex flex-col justify-between">
                                 <div className="flex justify-between items-start mb-6">
-                                    <span className="text-3xl font-black text-slate-900">{skill}</span>
-                                    {['Java', 'ReactJS'].includes(skill) && <span className="bg-red-500 text-white text-xs px-3 py-1 rounded-full font-black tracking-widest">{t('skills.hot')}</span>}
+                                    <span className="text-3xl font-black text-slate-900 group-hover:text-primary-container transition-colors">{skill}</span>
+                                    {['Java', 'ReactJS'].includes(skill) && <span className="bg-primary-container text-white text-[10px] px-3 py-1.5 rounded-full font-black tracking-widest uppercase">{t('skills.hot')}</span>}
                                 </div>
-                                <div className="text-xl text-slate-400 font-semibold group-hover:text-primary-container transition-colors flex items-center gap-2">
-                                    {t('topEmployers.viewAll')} <span className="material-symbols-outlined">trending_up</span>
+                                <div className="text-lg text-slate-400 font-semibold group-hover:text-primary-container transition-colors flex items-center gap-2">
+                                    {t('topEmployers.viewAll')} <span className="material-symbols-outlined text-primary-container">trending_up</span>
                                 </div>
                             </Link>
                         ))}
@@ -292,8 +356,9 @@ const LandingPage = () => {
                 </div>
             </section>
 
-            <footer className="bg-slate-950 text-slate-400 py-24 px-10">
-                <div className="max-w-360 mx-auto grid grid-cols-1 md:grid-cols-4 gap-20">
+            <footer className="bg-[#040605] text-slate-400 py-24 px-10 border-t-2 border-primary-container relative overflow-hidden">
+                <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-150 h-75 bg-[#5ed29c]/5 rounded-full blur-[100px] pointer-events-none"></div>
+                <div className="max-w-360 mx-auto grid grid-cols-1 md:grid-cols-4 gap-20 relative z-10">
                     <div className="space-y-8">
                         <div className="text-3xl font-black text-white tracking-tighter">FreelanceAI</div>
                         <p className="text-lg leading-relaxed max-w-sm">{t('footer.desc')}</p>
@@ -301,33 +366,33 @@ const LandingPage = () => {
                     <div>
                         <h4 className="font-black text-white mb-8 uppercase text-sm tracking-[0.2em]">{t('footer.platform')}</h4>
                         <ul className="space-y-4 text-lg">
-                            <li><Link className="hover:text-primary-container transition-colors" to="/about">{t('nav.about')}</Link></li>
-                             <li><Link className="hover:text-primary-container transition-colors" to="/careers">{t('footer.careers')}</Link></li>
-                             <li><Link className="hover:text-primary-container transition-colors" to="/press">{t('footer.press')}</Link></li>
+                            <li><Link className="hover:text-[#5ed29c] transition-colors" to="/about">{t('nav.about')}</Link></li>
+                            <li><Link className="hover:text-[#5ed29c] transition-colors" to="/careers">{t('footer.careers')}</Link></li>
+                            <li><Link className="hover:text-[#5ed29c] transition-colors" to="/press">{t('footer.press')}</Link></li>
                         </ul>
                     </div>
                     <div>
                         <h4 className="font-black text-white mb-8 uppercase text-sm tracking-[0.2em]">{t('footer.legal')}</h4>
                         <ul className="space-y-4 text-lg">
-                             <li><Link className="hover:text-primary-container transition-colors" to="/privacy">{t('footer.privacy')}</Link></li>
-                             <li><Link className="hover:text-primary-container transition-colors" to="/terms">{t('footer.terms')}</Link></li>
-                             <li><Link className="hover:text-primary-container transition-colors" to="/cookies">{t('footer.cookies')}</Link></li>
+                            <li><Link className="hover:text-[#5ed29c] transition-colors" to="/privacy">{t('footer.privacy')}</Link></li>
+                            <li><Link className="hover:text-[#5ed29c] transition-colors" to="/terms">{t('footer.terms')}</Link></li>
+                            <li><Link className="hover:text-[#5ed29c] transition-colors" to="/cookies">{t('footer.cookies')}</Link></li>
                         </ul>
                     </div>
                     <div>
                         <h4 className="font-black text-white mb-8 uppercase text-sm tracking-[0.2em]">{t('footer.contact')}</h4>
                         <p className="text-lg mb-6">support@freelanceai.com</p>
                         <div className="flex space-x-6 mt-6">
-                            <div className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center hover:bg-primary-container hover:text-white transition-all transform hover:scale-110 cursor-pointer">
+                            <div className="w-12 h-12 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:bg-[#5ed29c] hover:text-[#070b0a] hover:border-[#5ed29c] transition-all transform hover:scale-110 cursor-pointer shadow-lg">
                                 <span className="material-symbols-outlined text-xl">alternate_email</span>
                             </div>
-                            <div className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center hover:bg-primary-container hover:text-white transition-all transform hover:scale-110 cursor-pointer">
+                            <div className="w-12 h-12 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:bg-[#5ed29c] hover:text-[#070b0a] hover:border-[#5ed29c] transition-all transform hover:scale-110 cursor-pointer shadow-lg">
                                 <span className="material-symbols-outlined text-xl">language</span>
                             </div>
                         </div>
                     </div>
                 </div>
-                <div className="max-w-360 mx-auto mt-20 pt-12 border-t border-slate-900 text-center text-sm font-medium tracking-widest text-slate-500 uppercase">
+                <div className="max-w-360 mx-auto mt-20 pt-12 border-t border-white/10 text-center text-sm font-medium tracking-widest text-slate-500 uppercase relative z-10">
                     {t('footer.rights')}
                 </div>
             </footer>

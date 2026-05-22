@@ -13,19 +13,29 @@ const ChatPage = () => {
     const location = useLocation();
     const userId = sessionStorage.getItem('user_id');
     const userRole = sessionStorage.getItem('user_role'); // Đã sửa thành user_role
-    const scrollRef = useRef();
-
+    
     const [conversations, setConversations] = useState([]);
     const [messages, setMessages] = useState([]);
+    const [isUploading, setIsUploading] = useState(false);
+    const fileInputRef = useRef(null);
+    const scrollRef = useRef(null);
+    const [loadingConversations, setLoadingConversations] = useState(true);
+
+    const [showOfferModal, setShowOfferModal] = useState(false);
+    const [offerForm, setOfferForm] = useState({ application_id: '', salary: '', requirements: '', deadline: '' });
+    const [activeApplications, setActiveApplications] = useState([]);
+    
+    // New states for Submission & Offer History
+    const [showSubmissionModal, setShowSubmissionModal] = useState(false);
+    const [submissionForm, setSubmissionForm] = useState({ application_id: '', note: '' });
+    const [showOfferHistoryModal, setShowOfferHistoryModal] = useState(false);
+
     const [selectedUser, setSelectedUser] = useState(null);
     const [newMessage, setNewMessage] = useState('');
-    const [loadingConversations, setLoadingConversations] = useState(true);
     //const [loadingMessages, setLoadingMessages] = useState(false);
     const [profile, setProfile] = useState(null);
     const [company, setCompany] = useState(null); // Profile cho Client
     const [selectedFile, setSelectedFile] = useState(null);
-    const [isUploading, setIsUploading] = useState(false);
-    const fileInputRef = useRef();
 
     const handleLogout = (e) => {
         if (e) e.preventDefault();
@@ -125,16 +135,152 @@ const ChatPage = () => {
         }
     }, [selectedUser, fetchMessages, markAsRead]);
 
+    const prevUserIdRef = useRef(null);
+
     useEffect(() => {
         if (scrollRef.current) {
-            scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+            const { scrollTop, scrollHeight, clientHeight } = scrollRef.current;
+            // Check if user is near the bottom
+            const isNearBottom = scrollHeight - scrollTop - clientHeight < 150;
+            // Check if this is a new conversation loading
+            const isNewUser = prevUserIdRef.current !== selectedUser?.id;
+            
+            if (isNearBottom || isNewUser) {
+                scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+                if (messages.length > 0) {
+                    prevUserIdRef.current = selectedUser?.id;
+                }
+            }
         }
-    }, [messages]);
+    }, [messages, selectedUser]);
 
     const handleFileChange = (e) => {
         const file = e.target.files[0];
         if (file) {
             setSelectedFile(file);
+        }
+    };
+
+    const handleOpenOfferModal = async () => {
+        try {
+            const response = await api.get(`applications/?freelancer_user_id=${selectedUser.id}&client_user_id=${userId}&status=Interviewing`);
+            const apps = response.data.results || response.data;
+            setActiveApplications(apps);
+            if (apps.length > 0) {
+                setOfferForm(prev => ({ ...prev, application_id: apps[0].id }));
+            }
+            setShowOfferModal(true);
+        } catch (e) {
+            console.error(e);
+            alert('Không thể tải danh sách dự án đang trao đổi.');
+        }
+    };
+
+    const handleSendOffer = async (e) => {
+        e.preventDefault();
+        if (!offerForm.application_id) {
+            alert("Vui lòng chọn công việc!");
+            return;
+        }
+        setIsUploading(true);
+        try {
+            const formData = new FormData();
+            formData.append('receiver', selectedUser.id);
+            formData.append('content', 'Tôi muốn gửi cho bạn một đề nghị công việc.');
+            formData.append('is_offer', 'true');
+            formData.append('application_id', offerForm.application_id);
+            formData.append('offer_details', JSON.stringify({
+                salary: offerForm.salary,
+                requirements: offerForm.requirements,
+                deadline: offerForm.deadline
+            }));
+
+            const response = await api.post('messages/', formData);
+            setMessages([...messages, response.data]);
+            setShowOfferModal(false);
+            setOfferForm({ application_id: '', salary: '', requirements: '', deadline: '' });
+            fetchConversations();
+            
+            setTimeout(() => {
+                if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+            }, 50);
+        } catch (error) {
+            console.error(error);
+            alert('Có lỗi xảy ra khi gửi offer.');
+        } finally {
+            setIsUploading(false);
+        }
+    };
+    
+    const handleOpenSubmissionModal = async () => {
+        try {
+            const response = await api.get(`applications/?freelancer_user_id=${userId}&client_user_id=${selectedUser.id}&status=Hired`);
+            const apps = response.data.results || response.data;
+            setActiveApplications(apps);
+            if (apps.length > 0) {
+                setSubmissionForm(prev => ({ ...prev, application_id: apps[0].id }));
+            }
+            setShowSubmissionModal(true);
+        } catch (e) {
+            console.error(e);
+            alert('Không thể tải danh sách dự án đang thực hiện.');
+        }
+    };
+
+    const handleSendSubmission = async (e) => {
+        e.preventDefault();
+        if (!submissionForm.application_id) {
+            alert("Vui lòng chọn công việc!");
+            return;
+        }
+        setIsUploading(true);
+        try {
+            const formData = new FormData();
+            formData.append('receiver', selectedUser.id);
+            formData.append('content', 'Tôi đã gửi sản phẩm / báo cáo hoàn thành công việc.');
+            formData.append('is_submission', 'true');
+            formData.append('application_id', submissionForm.application_id);
+            formData.append('submission_details', JSON.stringify({
+                note: submissionForm.note
+            }));
+            
+            if (selectedFile) {
+                if (selectedFile.type.startsWith('image/')) {
+                    formData.append('image', selectedFile);
+                } else {
+                    formData.append('file', selectedFile);
+                }
+            }
+
+            const response = await api.post('messages/', formData, {
+                headers: { 'Content-Type': 'multipart/form-data' }
+            });
+            setMessages([...messages, response.data]);
+            setShowSubmissionModal(false);
+            setSubmissionForm({ application_id: '', note: '' });
+            setSelectedFile(null);
+            if (fileInputRef.current) fileInputRef.current.value = '';
+            fetchConversations();
+            
+            setTimeout(() => {
+                if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+            }, 50);
+        } catch (error) {
+            console.error(error);
+            alert('Có lỗi xảy ra khi nộp sản phẩm.');
+        } finally {
+            setIsUploading(false);
+        }
+    };
+    
+    const handleRespondOffer = async (msgId, action) => {
+        try {
+            const response = await api.post(`messages/${msgId}/respond_offer/`, { action });
+            setMessages(prev => prev.map(m => m.id === msgId ? response.data : m));
+            alert(action === 'accepted' ? 'Đã chấp nhận Offer thành công!' : 'Đã từ chối Offer.');
+        } catch (e) {
+            console.error(e);
+            alert('Có lỗi xảy ra.');
         }
     };
 
@@ -164,6 +310,13 @@ const ChatPage = () => {
             setSelectedFile(null);
             if (fileInputRef.current) fileInputRef.current.value = '';
             fetchConversations();
+            
+            // Cuộn xuống cuối ngay khi vừa gửi tin nhắn
+            setTimeout(() => {
+                if (scrollRef.current) {
+                    scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+                }
+            }, 50);
         } catch (error) {
             console.error("Error sending message:", error);
         } finally {
@@ -175,6 +328,12 @@ const ChatPage = () => {
         if (!dateString) return '';
         const date = new Date(dateString);
         return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    };
+
+    const formatDate = (dateString) => {
+        if (!dateString) return '';
+        const date = new Date(dateString);
+        return date.toLocaleDateString('vi-VN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
     };
 
     return (
@@ -280,6 +439,17 @@ const ChatPage = () => {
                                         </div>
                                     </div>
 
+                                    {/* Safety Advisory Banner */}
+                                    <div className="bg-amber-50/80 border-b border-amber-200/60 px-6 py-3 flex items-start gap-3 shrink-0">
+                                        <span className="material-symbols-outlined text-amber-500 text-xl mt-0.5">security</span>
+                                        <p className="text-xs text-amber-900 leading-relaxed">
+                                            <strong className="font-bold uppercase tracking-wide mr-1">
+                                                {t('chat.safetyNotice', 'Lưu ý an toàn:')}
+                                            </strong> 
+                                            {t('chat.safetyDesc', 'Vui lòng trao đổi rõ ràng mọi thông tin quan trọng (Ngân sách, Deadline, Khối lượng công việc) tại đây. Nội dung chat sẽ được dùng làm bằng chứng để bảo vệ quyền lợi của bạn trong trường hợp có tranh chấp hoặc đánh giá sai lệch.')}
+                                        </p>
+                                    </div>
+
                                     <div 
                                         ref={scrollRef}
                                         className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar"
@@ -294,39 +464,101 @@ const ChatPage = () => {
                                                             ? 'bg-emerald-600 text-white rounded-br-none' 
                                                             : 'bg-white text-slate-700 border border-slate-100 rounded-bl-none'
                                                         }`}>
-                                                            {msg.content && <p>{msg.content}</p>}
-                                                            
-                                                            {msg.image && (
-                                                                <div className="mt-2 rounded-lg overflow-hidden border border-white/20">
-                                                                    <img 
-                                                                        src={msg.image} 
-                                                                        alt="Sent" 
-                                                                        className="max-w-full h-auto cursor-pointer hover:opacity-90 transition-opacity"
-                                                                        onClick={() => window.open(msg.image, '_blank')}
-                                                                    />
-                                                                </div>
-                                                            )}
-
-                                                            {msg.file && (
-                                                                <a 
-                                                                    href={msg.file} 
-                                                                    target="_blank" 
-                                                                    rel="noopener noreferrer"
-                                                                    className={`mt-2 flex items-center gap-3 p-3 rounded-xl border transition-all ${
-                                                                        isMe 
-                                                                        ? 'bg-white/10 border-white/20 hover:bg-white/20' 
-                                                                        : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
-                                                                    }`}
-                                                                >
-                                                                    <span className="material-symbols-outlined text-2xl">description</span>
-                                                                    <div className="flex-1 min-w-0">
-                                                                        <p className="text-[11px] font-bold truncate">
-                                                                            {msg.file.split('/').pop()}
-                                                                        </p>
-                                                                        <p className="text-[9px] opacity-70 uppercase font-black tracking-widest">{t('chat.file') || 'Tệp tin'}</p>
+                                                            {msg.is_offer ? (
+                                                                <div className="bg-white text-slate-800 rounded-xl p-4 border border-emerald-100 shadow-sm mt-1 mb-1 min-w-[250px]">
+                                                                    <div className="flex items-center gap-2 mb-3 border-b border-slate-100 pb-2">
+                                                                        <span className="material-symbols-outlined text-emerald-600">handshake</span>
+                                                                        <h4 className="font-black uppercase tracking-wider text-xs text-emerald-900">{t('chat.offerTitle', 'Đề nghị công việc')}</h4>
                                                                     </div>
-                                                                    <span className="material-symbols-outlined text-lg">download</span>
-                                                                </a>
+                                                                    <div className="space-y-2 text-xs">
+                                                                        <div className="flex justify-between">
+                                                                            <span className="text-slate-500 font-medium">{t('chat.salaryLabel', 'Mức lương:')}</span>
+                                                                            <span className="font-bold text-slate-800">{msg.offer_details?.salary || t('chat.salaryNegotiable', 'Thỏa thuận')}</span>
+                                                                        </div>
+                                                                        <div className="flex justify-between">
+                                                                            <span className="text-slate-500 font-medium">{t('chat.deadlineLabel', 'Deadline:')}</span>
+                                                                            <span className="font-bold text-slate-800">{msg.offer_details?.deadline || t('chat.noDeadline', 'Không xác định')}</span>
+                                                                        </div>
+                                                                        <div>
+                                                                            <span className="text-slate-500 font-medium block mb-1">{t('chat.reqLabel', 'Yêu cầu thêm:')}</span>
+                                                                            <span className="font-medium text-slate-700 block whitespace-pre-line bg-slate-50 p-2 rounded border border-slate-100">{msg.offer_details?.requirements || t('chat.noReq', 'Không có')}</span>
+                                                                        </div>
+                                                                    </div>
+                                                                    <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+                                                                        <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md ${msg.offer_status === 'accepted' ? 'bg-emerald-50 text-emerald-600' : msg.offer_status === 'rejected' ? 'bg-rose-50 text-rose-600' : 'bg-amber-50 text-amber-600'}`}>
+                                                                            {msg.offer_status === 'accepted' ? t('chat.offerAccepted', 'Đã chấp nhận') : msg.offer_status === 'rejected' ? t('chat.offerRejected', 'Đã từ chối') : t('chat.offerPending', 'Chờ phản hồi')}
+                                                                        </span>
+                                                                        
+                                                                        {!isMe && msg.offer_status === 'pending' && userRole === 'freelancer' && (
+                                                                            <div className="flex gap-2">
+                                                                                <button onClick={() => handleRespondOffer(msg.id, 'accepted')} className="h-7 px-3 bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-[10px] uppercase rounded transition-colors shadow-sm">{t('chat.acceptBtn', 'Đồng ý')}</button>
+                                                                                <button onClick={() => handleRespondOffer(msg.id, 'rejected')} className="h-7 px-3 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[10px] uppercase rounded transition-colors shadow-sm">{t('chat.rejectBtn', 'Từ chối')}</button>
+                                                                            </div>
+                                                                        )}
+                                                                    </div>
+                                                                </div>
+                                                            ) : msg.is_submission ? (
+                                                                <div className="bg-white text-slate-800 rounded-xl p-4 border border-emerald-100 shadow-sm mt-1 mb-1 min-w-[250px]">
+                                                                    <div className="flex items-center gap-2 mb-3 border-b border-slate-100 pb-2">
+                                                                        <span className="material-symbols-outlined text-emerald-600">check_circle</span>
+                                                                        <h4 className="font-black uppercase tracking-wider text-xs text-emerald-900">Báo cáo hoàn thành</h4>
+                                                                    </div>
+                                                                    <div className="space-y-2 text-xs">
+                                                                        <div>
+                                                                            <span className="text-slate-500 font-medium block mb-1">Ghi chú / Link đính kèm:</span>
+                                                                            <span className="font-medium text-slate-700 block whitespace-pre-line bg-slate-50 p-2 rounded border border-slate-100">{msg.submission_details?.note || 'Không có'}</span>
+                                                                        </div>
+                                                                        {msg.file && (
+                                                                            <a href={msg.file} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 mt-2 px-3 py-2 bg-emerald-50 text-emerald-700 rounded-lg hover:bg-emerald-100 transition-colors">
+                                                                                <span className="material-symbols-outlined text-sm">attach_file</span>
+                                                                                <span className="font-bold">File đính kèm</span>
+                                                                            </a>
+                                                                        )}
+                                                                        {msg.image && (
+                                                                            <a href={msg.image} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 mt-2 px-3 py-2 bg-emerald-50 text-emerald-700 rounded-lg hover:bg-emerald-100 transition-colors">
+                                                                                <span className="material-symbols-outlined text-sm">image</span>
+                                                                                <span className="font-bold">Ảnh đính kèm</span>
+                                                                            </a>
+                                                                        )}
+                                                                    </div>
+                                                                </div>
+                                                            ) : (
+                                                                <>
+                                                                    {msg.content && <p>{msg.content}</p>}
+                                                                    
+                                                                    {msg.image && (
+                                                                        <div className="mt-2 rounded-lg overflow-hidden border border-white/20">
+                                                                            <img 
+                                                                                src={msg.image} 
+                                                                                alt="Sent" 
+                                                                                className="max-w-full h-auto cursor-pointer hover:opacity-90 transition-opacity"
+                                                                                onClick={() => window.open(msg.image, '_blank')}
+                                                                            />
+                                                                        </div>
+                                                                    )}
+
+                                                                    {msg.file && (
+                                                                        <a 
+                                                                            href={msg.file} 
+                                                                            target="_blank" 
+                                                                            rel="noopener noreferrer"
+                                                                            className={`mt-2 flex items-center gap-3 p-3 rounded-xl border transition-all ${
+                                                                                isMe 
+                                                                                ? 'bg-white/10 border-white/20 hover:bg-white/20' 
+                                                                                : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+                                                                            }`}
+                                                                        >
+                                                                            <span className="material-symbols-outlined text-2xl">description</span>
+                                                                            <div className="flex-1 min-w-0">
+                                                                                <p className="text-[11px] font-bold truncate">
+                                                                                    {msg.file.split('/').pop()}
+                                                                                </p>
+                                                                                <p className="text-[9px] opacity-70 uppercase font-black tracking-widest">{t('chat.file') || 'Tệp tin'}</p>
+                                                                            </div>
+                                                                            <span className="material-symbols-outlined text-lg">download</span>
+                                                                        </a>
+                                                                    )}
+                                                                </>
                                                             )}
 
                                                             <span className={`text-[9px] block mt-1.5 opacity-60 ${isMe ? 'text-right' : 'text-left'}`}>
@@ -369,14 +601,46 @@ const ChatPage = () => {
                                                 onChange={handleFileChange}
                                                 className="hidden"
                                             />
-                                            <button 
-                                                type="button" 
-                                                onClick={() => fileInputRef.current?.click()}
-                                                className="p-2 text-slate-400 hover:text-emerald-600 transition-colors"
-                                                title={t('chat.attach') || "Đính kèm"}
-                                            >
-                                                <span className="material-symbols-outlined">add_circle</span>
-                                            </button>
+                                            <div className="flex items-center gap-1">
+                                                {userRole === 'client' && (
+                                                    <>
+                                                        <button 
+                                                            type="button" 
+                                                            onClick={handleOpenOfferModal}
+                                                            className="h-11 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-[0_4px_14px_0_rgba(5,150,105,0.39)] transition-all flex items-center gap-2 font-bold text-[13px] uppercase tracking-wide whitespace-nowrap active:scale-95"
+                                                        >
+                                                            <span className="material-symbols-outlined text-lg">handshake</span>
+                                                            <span className="hidden sm:inline">{t('chat.sendOffer', 'Gửi Đề Nghị')}</span>
+                                                        </button>
+                                                        <button 
+                                                            type="button" 
+                                                            onClick={() => setShowOfferHistoryModal(true)}
+                                                            className="h-11 px-4 bg-amber-100 hover:bg-amber-200 text-amber-800 rounded-xl transition-all flex items-center gap-2 font-bold text-[13px] uppercase tracking-wide whitespace-nowrap active:scale-95"
+                                                        >
+                                                            <span className="material-symbols-outlined text-lg">history</span>
+                                                            <span className="hidden sm:inline">Lịch sử Offer</span>
+                                                        </button>
+                                                    </>
+                                                )}
+                                                {userRole === 'freelancer' && (
+                                                    <button 
+                                                        type="button" 
+                                                        onClick={handleOpenSubmissionModal}
+                                                        className="h-11 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-[0_4px_14px_0_rgba(5,150,105,0.39)] transition-all flex items-center gap-2 font-bold text-[13px] uppercase tracking-wide whitespace-nowrap active:scale-95"
+                                                    >
+                                                        <span className="material-symbols-outlined text-lg">check_circle</span>
+                                                        <span className="hidden sm:inline">Nộp Sản Phẩm</span>
+                                                    </button>
+                                                )}
+                                                <button 
+                                                    type="button" 
+                                                    onClick={() => fileInputRef.current?.click()}
+                                                    className="p-2 text-slate-400 hover:text-emerald-600 transition-colors"
+                                                    title={t('chat.attach') || "Đính kèm"}
+                                                >
+                                                    <span className="material-symbols-outlined">add_circle</span>
+                                                </button>
+                                            </div>
                                             <div className="flex-1 relative">
                                                 <input 
                                                     type="text" 
@@ -423,6 +687,166 @@ const ChatPage = () => {
                 .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
                 .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
             `}</style>
+            {/* Offer Modal */}
+            {showOfferModal && (
+                <div className="fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+                    <div className="bg-white rounded-3xl shadow-xl w-full max-w-md overflow-hidden flex flex-col">
+                        <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-emerald-50/30">
+                            <h3 className="font-black text-slate-800 flex items-center gap-2 text-lg">
+                                <span className="material-symbols-outlined text-emerald-600">handshake</span>
+                                {t('chat.sendOfferModalTitle', 'Gửi Đề Nghị Công Việc')}
+                            </h3>
+                            <button onClick={() => setShowOfferModal(false)} className="w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 transition-colors">
+                                <span className="material-symbols-outlined text-sm">close</span>
+                            </button>
+                        </div>
+                        <form onSubmit={handleSendOffer} className="p-6 flex flex-col gap-4">
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">{t('chat.selectProjectLabel', 'Chọn dự án đang trao đổi')} *</label>
+                                <select 
+                                    value={offerForm.application_id}
+                                    onChange={e => setOfferForm({...offerForm, application_id: e.target.value})}
+                                    required
+                                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                                >
+                                    <option value="" disabled>{t('chat.selectProjectDefault', '-- Chọn dự án --')}</option>
+                                    {activeApplications.map(app => (
+                                        <option key={app.id} value={app.id}>{app.job?.title || 'Dự án ID: ' + app.job}</option>
+                                    ))}
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">{t('chat.salaryOfferLabel', 'Mức lương đề nghị')} *</label>
+                                <input 
+                                    type="text" 
+                                    value={offerForm.salary}
+                                    onChange={e => setOfferForm({...offerForm, salary: e.target.value})}
+                                    placeholder={t('chat.salaryPlaceholder', 'VD: 5,000,000 VNĐ hoặc $500')}
+                                    required
+                                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">{t('chat.deadlineOfferLabel', 'Deadline')} *</label>
+                                <input 
+                                    type="text" 
+                                    value={offerForm.deadline}
+                                    onChange={e => setOfferForm({...offerForm, deadline: e.target.value})}
+                                    placeholder={t('chat.deadlinePlaceholder', 'VD: 15/12/2026 hoặc 2 tuần')}
+                                    required
+                                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">{t('chat.detailsLabel', 'Yêu cầu chi tiết')}</label>
+                                <textarea 
+                                    value={offerForm.requirements}
+                                    onChange={e => setOfferForm({...offerForm, requirements: e.target.value})}
+                                    placeholder={t('chat.detailsPlaceholder', 'Mô tả thêm các yêu cầu cụ thể...')}
+                                    rows="3"
+                                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-emerald-500 outline-none custom-scrollbar"
+                                />
+                            </div>
+                            <div className="mt-2">
+                                <button type="submit" disabled={isUploading || activeApplications.length === 0} className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold uppercase tracking-wider text-sm transition-all shadow-lg shadow-emerald-600/20 active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2">
+                                    {isUploading ? <span className="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full"></span> : <span className="material-symbols-outlined text-lg">send</span>}
+                                    {activeApplications.length === 0 ? t('chat.noProjects', 'Không có dự án phù hợp') : t('chat.sendOfferBtn', 'Gửi Đề Nghị')}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Submission Modal */}
+            {showSubmissionModal && (
+                <div className="fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+                    <div className="bg-white rounded-3xl shadow-xl w-full max-w-md overflow-hidden flex flex-col">
+                        <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-emerald-50/30">
+                            <h3 className="font-black text-slate-800 flex items-center gap-2 text-lg">
+                                <span className="material-symbols-outlined text-emerald-600">check_circle</span>
+                                Xác nhận hoàn thành
+                            </h3>
+                            <button onClick={() => setShowSubmissionModal(false)} className="w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 transition-colors">
+                                <span className="material-symbols-outlined text-sm">close</span>
+                            </button>
+                        </div>
+                        <form onSubmit={handleSendSubmission} className="p-6 flex flex-col gap-4">
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">Chọn dự án cần nộp *</label>
+                                <select 
+                                    value={submissionForm.application_id}
+                                    onChange={e => setSubmissionForm({...submissionForm, application_id: e.target.value})}
+                                    required
+                                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                                >
+                                    <option value="" disabled>-- Chọn dự án --</option>
+                                    {activeApplications.map(app => (
+                                        <option key={app.id} value={app.id}>{app.job?.title || 'Dự án ID: ' + app.job}</option>
+                                    ))}
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">Ghi chú / Link sản phẩm</label>
+                                <textarea 
+                                    value={submissionForm.note}
+                                    onChange={e => setSubmissionForm({...submissionForm, note: e.target.value})}
+                                    placeholder="Ghi chú, link Google Drive, Github..."
+                                    rows="3"
+                                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-emerald-500 outline-none custom-scrollbar"
+                                />
+                            </div>
+                            <div className="mt-2">
+                                <button type="submit" disabled={isUploading || activeApplications.length === 0} className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold uppercase tracking-wider text-sm transition-all shadow-lg shadow-emerald-600/20 active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2">
+                                    {isUploading ? <span className="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full"></span> : <span className="material-symbols-outlined text-lg">send</span>}
+                                    {activeApplications.length === 0 ? 'Không có dự án phù hợp' : 'Gửi Sản Phẩm'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Offer History Modal */}
+            {showOfferHistoryModal && (
+                <div className="fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+                    <div className="bg-white rounded-3xl shadow-xl w-full max-w-lg overflow-hidden flex flex-col max-h-[80vh]">
+                        <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-amber-50/30">
+                            <h3 className="font-black text-slate-800 flex items-center gap-2 text-lg">
+                                <span className="material-symbols-outlined text-amber-600">history</span>
+                                Lịch sử Offer đã gửi
+                            </h3>
+                            <button onClick={() => setShowOfferHistoryModal(false)} className="w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 transition-colors">
+                                <span className="material-symbols-outlined text-sm">close</span>
+                            </button>
+                        </div>
+                        <div className="p-6 flex-1 overflow-y-auto custom-scrollbar flex flex-col gap-3">
+                            {messages.filter(m => m.is_offer).length === 0 ? (
+                                <p className="text-center text-slate-500 py-4">Chưa có Offer nào được gửi trong cuộc trò chuyện này.</p>
+                            ) : (
+                                messages.filter(m => m.is_offer).map((msg, idx) => (
+                                    <div key={idx} className="bg-slate-50 border border-slate-100 rounded-xl p-4 flex flex-col gap-2 relative">
+                                        <div className="flex justify-between items-start">
+                                            <span className="text-xs font-bold text-slate-500">{formatDate(msg.created_at)}</span>
+                                            <span className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full ${
+                                                msg.offer_status === 'accepted' ? 'bg-emerald-100 text-emerald-700' :
+                                                msg.offer_status === 'rejected' ? 'bg-red-100 text-red-700' :
+                                                'bg-amber-100 text-amber-700'
+                                            }`}>
+                                                {msg.offer_status}
+                                            </span>
+                                        </div>
+                                        <div className="text-sm">
+                                            <p><span className="font-bold text-slate-700">Mức lương:</span> {msg.offer_details?.salary || 'N/A'}</p>
+                                            <p><span className="font-bold text-slate-700">Deadline:</span> {msg.offer_details?.deadline || 'N/A'}</p>
+                                        </div>
+                                    </div>
+                                ))
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

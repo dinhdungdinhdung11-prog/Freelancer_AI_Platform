@@ -28,8 +28,14 @@ function ClientTopNav({ company, username, notifications = [] }) {
         }
     };
 
-    const companyDisplayName = company?.company_name || username;
-    const companyLogo = company?.logo || `https://ui-avatars.com/api/?name=${companyDisplayName}&background=006B5C&color=fff`;
+    const companyDisplayName = company?.company_name 
+        || (company?.user_info?.last_name || company?.user_info?.first_name 
+            ? `${company.user_info.last_name || ''} ${company.user_info.first_name || ''}`.trim() 
+            : null)
+        || company?.full_name 
+        || username;
+
+    const companyLogo = company?.logo || `https://ui-avatars.com/api/?name=${encodeURIComponent(companyDisplayName)}&background=006B5C&color=fff`;
 
     return (
         <nav className="fixed top-0 left-0 right-0 z-100 bg-white/80 backdrop-blur-md border-b border-slate-200/50 shadow-xl shadow-teal-950/5 flex justify-between items-center px-6 py-3 font-['Inter'] antialiased">
@@ -44,6 +50,22 @@ function ClientTopNav({ company, username, notifications = [] }) {
                 <div className="hidden md:flex ml-8 gap-6">
                     <span className="text-teal-700 font-semibold text-sm">{t('clientDashboard.clientLabel') || "Nhà tuyển dụng"}</span>
                 </div>
+            </div>
+
+            {/* Center: Contact Info */}
+            <div className="absolute left-1/2 -translate-x-1/2 hidden lg:flex items-center gap-8">
+                <a href="mailto:admin@freelanceai.vn" className="flex items-center gap-2 text-slate-500 hover:text-teal-600 transition-colors cursor-pointer group">
+                    <div className="w-8 h-8 rounded-full bg-slate-50 group-hover:bg-teal-50 flex items-center justify-center transition-colors">
+                        <span className="material-symbols-outlined text-[18px]">mail</span>
+                    </div>
+                    <span className="text-sm font-bold tracking-tight">admin@freelanceai.vn</span>
+                </a>
+                <a href="tel:0123456789" className="flex items-center gap-2 text-slate-500 hover:text-teal-600 transition-colors cursor-pointer group">
+                    <div className="w-8 h-8 rounded-full bg-slate-50 group-hover:bg-teal-50 flex items-center justify-center transition-colors">
+                        <span className="material-symbols-outlined text-[18px]">call</span>
+                    </div>
+                    <span className="text-sm font-bold tracking-tight">0123.456.789</span>
+                </a>
             </div>
 
             {/* Right: Actions & User Menu */}

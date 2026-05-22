@@ -80,11 +80,15 @@ function Applications() {
         const s = String(status).toLowerCase();
         switch(s) {
             case 'accepted':
-                return { color: 'text-slate-700 bg-slate-100 border-slate-200', icon: 'check_circle', label: t('applications.status.accepted') || 'Đã chấp nhận' };
+                return { color: 'text-slate-700 bg-slate-100 border-slate-200', icon: 'check_circle', label: t('applications.status.accepted', 'Đã chấp nhận') };
             case 'rejected':
-                return { color: 'text-rose-700 bg-rose-50 border-rose-200', icon: 'cancel', label: t('applications.status.rejected') || 'Đã từ chối' };
+                return { color: 'text-rose-700 bg-rose-50 border-rose-200', icon: 'cancel', label: t('applications.status.rejected', 'Đã từ chối') };
+            case 'interviewing':
+                return { color: 'text-amber-700 bg-amber-50 border-amber-200', icon: 'forum', label: t('applications.status.interviewing', 'Đang trao đổi') };
+            case 'hired':
+                return { color: 'text-emerald-700 bg-emerald-50 border-emerald-200', icon: 'verified', label: t('applications.status.hired', 'Đã nhận') };
             default:
-                return { color: 'text-amber-700 bg-amber-50 border-amber-200', icon: 'schedule', label: t('applications.status.pending') || 'Đang chờ duyệt' };
+                return { color: 'text-amber-700 bg-amber-50 border-amber-200', icon: 'schedule', label: t('applications.status.pending', 'Đang chờ duyệt') };
         }
     };
 
@@ -209,6 +213,16 @@ function Applications() {
                                                         </td>
                                                         <td className="px-3 py-3 whitespace-nowrap text-right">
                                                             <div className="flex justify-end gap-1">
+                                                                {(app.status.toLowerCase() === 'interviewing' || app.status.toLowerCase() === 'hired' || app.status.toLowerCase() === 'accepted') && (
+                                                                    <button 
+                                                                        onClick={() => navigate(`/chat?user_id=${job?.company?.user}`)}
+                                                                        className="h-7 px-3 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-200 hover:bg-emerald-100 transition-all flex items-center justify-center gap-1 font-bold text-[10px] uppercase tracking-wider"
+                                                                    >
+                                                                        <span className="material-symbols-outlined text-[14px]">chat</span>
+                                                                        {t('applications.messageBtn', 'Nhắn tin')}
+                                                                    </button>
+                                                                )}
+
                                                                 <Link 
                                                                     to={`/jobs/${app.job}`}
                                                                     className="w-7 h-7 rounded-lg bg-white border border-slate-200 text-slate-400 hover:text-teal-600 hover:border-teal-200 transition-all flex items-center justify-center"

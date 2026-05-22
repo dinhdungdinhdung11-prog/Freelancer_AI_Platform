@@ -201,6 +201,12 @@ const JobDetail = () => {
                                             <span className="material-symbols-outlined text-slate-400">hourglass_empty</span>
                                             <span className="text-sm font-medium">{job.duration || t('findJobs.contact')}</span>
                                         </div>
+                                        <div className="flex items-center gap-2">
+                                            <span className="material-symbols-outlined text-rose-500">event</span>
+                                            <span className="text-sm font-bold text-rose-600">
+                                                Hạn chót: {job.deadline ? new Date(job.deadline).toLocaleDateString(t('common.locale') || 'vi-VN') : 'Không thời hạn'}
+                                            </span>
+                                        </div>
                                     </div>
                                 </div>
                                 <div className="w-full md:w-auto flex flex-col gap-3">
@@ -212,6 +218,10 @@ const JobDetail = () => {
                                         const application = applications.find(app => String(app.job) === String(id) && String(app.status).toLowerCase() !== 'rejected');
                                         const isApplied = !!application;
                                         const isAccepted = String(application?.status || '').toLowerCase() === 'accepted';
+
+                                        const today = new Date();
+                                        today.setHours(0, 0, 0, 0);
+                                        const isDeadlinePassed = job.deadline ? new Date(job.deadline) < today : false;
 
                                         if (isAccepted) {
                                             return (
@@ -233,6 +243,18 @@ const JobDetail = () => {
                                                 >
                                                     <span className="material-symbols-outlined">schedule</span>
                                                     {t('findJobs.applying') || 'Đã ứng tuyển'}
+                                                </button>
+                                            );
+                                        }
+
+                                        if (isDeadlinePassed) {
+                                            return (
+                                                <button
+                                                    disabled
+                                                    className="px-8 py-4 bg-slate-300 text-slate-600 rounded-full font-bold text-lg shadow opacity-80 cursor-not-allowed flex items-center justify-center gap-2"
+                                                >
+                                                    <span className="material-symbols-outlined">event_busy</span>
+                                                    Đã hết hạn ứng tuyển
                                                 </button>
                                             );
                                         }

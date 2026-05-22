@@ -288,6 +288,15 @@ const FindJobs = () => {
   };
 
   const filteredJobs = (Array.isArray(jobs) ? jobs : []).filter(job => {
+    if (!job.is_active || job.status === 'In Progress' || job.status === 'Closed') return false;
+
+    if (job.deadline) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const deadlineDate = new Date(job.deadline);
+      if (deadlineDate < today) return false;
+    }
+
     const sQuery = searchQuery.toLowerCase();
     const skillMatch = job.requirements?.some(req => {
       const sName = (typeof req.skill === 'object' ? req.skill.name : req.skill) || "";
@@ -590,6 +599,10 @@ const FindJobs = () => {
                           <div className="flex items-center gap-2 text-sm text-outline">
                             <span className="material-symbols-outlined text-sm">location_on</span>
                             {job.location || 'Từ xa'}
+                          </div>
+                          <div className="flex items-center gap-2 text-sm text-rose-500 font-medium">
+                            <span className="material-symbols-outlined text-sm">event</span>
+                            Hạn chót: {job.deadline ? new Date(job.deadline).toLocaleDateString(t('common.locale') || 'vi-VN') : 'Không thời hạn'}
                           </div>
                         </div>
                       </div>

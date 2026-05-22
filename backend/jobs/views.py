@@ -69,9 +69,23 @@ class ApplicationViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         queryset = Application.objects.select_related('job', 'job__client', 'freelancer').all()
+        
         freelancer_id = self.request.query_params.get('freelancer_id')
         if freelancer_id:
             queryset = queryset.filter(freelancer_id=freelancer_id)
+            
+        freelancer_user_id = self.request.query_params.get('freelancer_user_id')
+        if freelancer_user_id:
+            queryset = queryset.filter(freelancer__user_id=freelancer_user_id)
+            
+        client_user_id = self.request.query_params.get('client_user_id')
+        if client_user_id:
+            queryset = queryset.filter(job__client__user_id=client_user_id)
+            
+        status_filter = self.request.query_params.get('status')
+        if status_filter:
+            queryset = queryset.filter(status=status_filter)
+            
         return queryset
 
     @action(detail=True, methods=['post'])
@@ -79,7 +93,7 @@ class ApplicationViewSet(viewsets.ModelViewSet):
         application = self.get_object()
         new_status = request.data.get('status')
         
-        if new_status not in ['Pending', 'Accepted', 'Rejected']:
+        if new_status not in ['Pending', 'Interviewing', 'Hired', 'Rejected', 'Accepted']:
             return Response({'error': 'Invalid status'}, status=status.HTTP_400_BAD_REQUEST)
         
         # Robust permission check
@@ -94,6 +108,37 @@ class ApplicationViewSet(viewsets.ModelViewSet):
 
         application.status = new_status
         application.save()
+        
+        from notifications.models import Notification
+        
+        if new_status == 'Interviewing' or new_status == 'Accepted':
+            Notification.objects.create(
+                user=application.freelancer.user,
+                notification_type='application',
+                title="Yêu cầu trao đổi công việc",
+                message=f"Nhà tuyển dụng muốn trao đổi thêm về công việc '{application.job.title}'. Vui lòng kiểm tra mục Message."
+            )
+        elif new_status == 'Hired':
+            Notification.objects.create(
+                user=application.freelancer.user,
+                notification_type='application',
+                title="Ứng tuyển thành công",
+                message=f"Chúc mừng! Bạn đã chính thức được nhận cho công việc '{application.job.title}'."
+            )
+        elif new_status == 'Rejected':
+            Notification.objects.create(
+                user=application.freelancer.user,
+                notification_type='application',
+                title="Ứng tuyển bị từ chối",
+                message=f"Rất tiếc, ứng tuyển của bạn cho công việc '{application.job.title}' đã bị từ chối."
+            )
+        elif new_status == 'Pending':
+            # Khi hoàn tác (chuyển về Pending), xoá các thông báo liên quan đến thay đổi trạng thái trước đó
+            Notification.objects.filter(
+                user=application.freelancer.user,
+                notification_type='application',
+                message__contains=application.job.title
+            ).delete()
         
         return Response({'status': 'updated', 'new_status': new_status}, status=status.HTTP_200_OK)
 

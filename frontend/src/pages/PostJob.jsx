@@ -159,6 +159,16 @@ function PostJob() {
             return;
         }
 
+        if (formData.deadline) {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const deadlineDate = new Date(formData.deadline);
+            if (deadlineDate < today) {
+                alert(t('postJob.deadlinePast') || "Hạn ứng tuyển không được ở trong quá khứ!");
+                return;
+            }
+        }
+
         setLoading(true);
         console.log("Dữ liệu công ty hiện tại:", company);
 
@@ -456,6 +466,7 @@ function PostJob() {
                                             name="deadline"
                                             value={formData.deadline}
                                             onChange={handleInputChange}
+                                            min={new Date().toISOString().split('T')[0]}
                                             className="w-full bg-surface-container-low border-none focus:ring-2 focus:ring-primary rounded-xl px-4 py-3 text-sm font-medium"
                                             type="date"
                                         />

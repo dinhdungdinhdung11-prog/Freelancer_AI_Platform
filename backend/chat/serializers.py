@@ -14,8 +14,8 @@ class ChatMessageSerializer(serializers.ModelSerializer):
     # Lớp Meta chứa thông tin cấu hình cho class này
     class Meta:
         model = ChatMessage
-        fields = ['id', 'sender', 'receiver', 'content', 'image', 'file', 'is_read', 'created_at', 'sender_name', 'receiver_name']
-        read_only_fields = ['sender', 'created_at']
+        fields = ['id', 'sender', 'receiver', 'content', 'image', 'file', 'is_read', 'created_at', 'sender_name', 'receiver_name', 'is_offer', 'offer_status', 'offer_details', 'application', 'is_submission', 'submission_details']
+        read_only_fields = ['sender', 'created_at', 'is_offer', 'offer_status', 'offer_details', 'application', 'is_submission', 'submission_details']
 
 # Class chuyển đổi dữ liệu (Serializer) cho Conversation
 class ConversationSerializer(serializers.Serializer):

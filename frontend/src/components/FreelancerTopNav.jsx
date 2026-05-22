@@ -47,6 +47,22 @@ function FreelancerTopNav({ profile, username, notifications = [] }) {
                 <div className="hidden md:flex ml-8 gap-6"></div>
             </div>
 
+            {/* Center: Contact Info */}
+            <div className="absolute left-1/2 -translate-x-1/2 hidden lg:flex items-center gap-8">
+                <a href="mailto:admin@freelanceai.vn" className="flex items-center gap-2 text-slate-500 hover:text-teal-600 transition-colors cursor-pointer group">
+                    <div className="w-8 h-8 rounded-full bg-slate-50 group-hover:bg-teal-50 flex items-center justify-center transition-colors">
+                        <span className="material-symbols-outlined text-[18px]">mail</span>
+                    </div>
+                    <span className="text-sm font-bold tracking-tight">admin@freelanceai.vn</span>
+                </a>
+                <a href="tel:0123456789" className="flex items-center gap-2 text-slate-500 hover:text-teal-600 transition-colors cursor-pointer group">
+                    <div className="w-8 h-8 rounded-full bg-slate-50 group-hover:bg-teal-50 flex items-center justify-center transition-colors">
+                        <span className="material-symbols-outlined text-[18px]">call</span>
+                    </div>
+                    <span className="text-sm font-bold tracking-tight">0123.456.789</span>
+                </a>
+            </div>
+
             {/* Right: Actions & User Menu */}
             <div className="flex items-center gap-4">
                 {/* Notifications */}

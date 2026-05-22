@@ -84,15 +84,34 @@ class GenerateQuizView(APIView):
     def post(self, request):
         task_title = request.data.get('task_title')
         career_goal = request.data.get('career_goal')
+        task_key = request.data.get('task_key')
 
         if not task_title:
             return Response({"error": "Vui lòng cung cấp task_title."}, status=status.HTTP_400_BAD_REQUEST)
+        if not task_key:
+            return Response({"error": "Vui lòng cung cấp task_key."}, status=status.HTTP_400_BAD_REQUEST)
 
         from .services import generate_micro_quiz
+        from django.core.cache import cache
+        
         result = generate_micro_quiz(task_title, career_goal)
 
         if result["status"] == "success":
-            return Response({"quiz": result["quiz"]}, status=status.HTTP_200_OK)
+            quiz_data = result["quiz"]
+            
+            # Securely cache correct answers, explanations, question text, and options
+            cache_key = f"quiz_{request.user.id}_{task_key}"
+            cache.set(cache_key, quiz_data, 1200) # TTL of 20 minutes (1200s)
+            
+            # Strip correct_answer_index and explanation before sending to React Client
+            clean_quiz = []
+            for q in quiz_data:
+                clean_quiz.append({
+                    "question": q.get("question", ""),
+                    "options": q.get("options", [])
+                })
+                
+            return Response({"quiz": clean_quiz}, status=status.HTTP_200_OK)
         else:
             return Response({"error": result["message"]}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
@@ -267,3 +286,198 @@ class SemanticMatchJobsView(APIView):
             return Response({"error": "Hồ sơ Freelancer không tồn tại."}, status=status.HTTP_404_NOT_FOUND)
         except Exception as e:
             return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+class VerifyQuizSubmissionView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        task_key = request.data.get('task_key')
+        selected_answers = request.data.get('selected_answers')
+
+        if not task_key or selected_answers is None:
+            return Response({"error": "Vui lòng cung cấp task_key và selected_answers."}, status=status.HTTP_400_BAD_REQUEST)
+
+        from django.core.cache import cache
+        cache_key = f"quiz_{request.user.id}_{task_key}"
+        cached_data = cache.get(cache_key)
+
+        if not cached_data:
+            return Response({"error": "Bài trắc nghiệm đã hết hạn (20 phút) hoặc không tồn tại. Vui lòng tạo lại quiz."}, status=status.HTTP_400_BAD_REQUEST)
+
+        total_questions = len(cached_data)
+        correct_count = 0
+        details = []
+
+        for idx, item in enumerate(cached_data):
+            ans_key = str(idx)
+            selected_idx = None
+            if isinstance(selected_answers, dict):
+                selected_idx = selected_answers.get(ans_key)
+                if selected_idx is not None:
+                    selected_idx = int(selected_idx)
+            elif isinstance(selected_answers, list):
+                if idx < len(selected_answers):
+                    selected_idx = selected_answers[idx]
+                    if selected_idx is not None:
+                        selected_idx = int(selected_idx)
+
+            correct_idx = int(item.get("correct_answer_index", 0))
+            is_correct = (selected_idx == correct_idx)
+            if is_correct:
+                correct_count += 1
+
+            details.append({
+                "question": item.get("question", ""),
+                "options": item.get("options", []),
+                "selected_answer_index": selected_idx,
+                "correct_answer_index": correct_idx,
+                "explanation": item.get("explanation", ""),
+                "is_correct": is_correct
+            })
+
+        passing_score = int(total_questions * 0.8) # 80% passing
+        success = (correct_count >= passing_score)
+
+        response_data = {
+            "success": success,
+            "score": correct_count,
+            "total": total_questions,
+            "details": details
+        }
+
+        if success:
+            try:
+                profile = FreelancerProfile.objects.get(user=request.user)
+                completed_tasks = profile.completed_tasks or {}
+                
+                if task_key not in completed_tasks:
+                    completed_tasks[task_key] = True
+                    profile.completed_tasks = completed_tasks
+                    
+                    xp_gained = 100
+                    profile.xp = (profile.xp or 0) + xp_gained
+                    profile.level = int(profile.xp / 500) + 1
+                    profile.save()
+                    
+                    response_data["xp_gained"] = xp_gained
+                    response_data["new_xp"] = profile.xp
+                    response_data["new_level"] = profile.level
+                else:
+                    response_data["xp_gained"] = 0
+                    response_data["new_xp"] = profile.xp
+                    response_data["new_level"] = profile.level
+            except FreelancerProfile.DoesNotExist:
+                return Response({"error": "Không tìm thấy hồ sơ Freelancer."}, status=status.HTTP_404_NOT_FOUND)
+
+        return Response(response_data, status=status.HTTP_200_OK)
+
+class RecommendedOpportunitiesView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        try:
+            skills = request.query_params.get('skills', '')
+            goal_preference = request.query_params.get('goal_preference', 'both') # 'task', 'project', or 'both'
+            
+            from jobs.models import Job
+            from accounts.models import FreelancerProfile
+            from jobs.services import calculate_and_save_matching_score
+            
+            active_jobs = Job.objects.filter(is_active=True)
+            
+            try:
+                profile = FreelancerProfile.objects.get(user=request.user)
+            except FreelancerProfile.DoesNotExist:
+                profile = None
+                
+            milestone_skills = [s.strip().lower() for s in skills.split(',') if s.strip()]
+            
+            results = []
+            for job in active_jobs:
+                # Classify based on specification:
+                # Micro Tasks: project_type = 'task' + budget < 200 OR duration < 7 days
+                # Long-term Projects: project_type = 'project' + budget >= 200
+                is_task = False
+                
+                # Check project_type + budget
+                if job.project_type == 'task' and job.budget < 200:
+                    is_task = True
+                
+                # Check duration under 7 days
+                duration_str = (job.duration or '').lower()
+                if 'ngày' in duration_str or 'day' in duration_str:
+                    try:
+                        days = int(''.join(c for c in duration_str if c.isdigit()))
+                        if days < 7:
+                            is_task = True
+                    except ValueError:
+                        pass
+                
+                # If project_type is explicit, let it guide as a fallback
+                if job.project_type == 'project' and job.budget >= 200 and not is_task:
+                    is_task = False
+                elif not is_task and job.budget < 200:
+                    is_task = True
+                
+                if goal_preference == 'task' and not is_task:
+                    continue
+                if goal_preference == 'project' and is_task:
+                    continue
+                    
+                # Compute skill overlap matching score for milestone relevance sorting
+                job_skills = [s.name.lower() for s in job.required_skills.all()]
+                overlap = set(milestone_skills).intersection(set(job_skills))
+                
+                if milestone_skills:
+                    milestone_overlap_score = int((len(overlap) / len(milestone_skills)) * 100)
+                else:
+                    milestone_overlap_score = 50
+                    
+                # Title similarity boost
+                title_lower = job.title.lower()
+                for s in milestone_skills:
+                    if s in title_lower:
+                        milestone_overlap_score = min(100, milestone_overlap_score + 25)
+                        
+                if milestone_overlap_score == 0:
+                    import random
+                    milestone_overlap_score = random.randint(35, 60)
+                
+                # Calculate real profile-based match score to match JobDetail page 100%
+                if profile:
+                    real_match_score = calculate_and_save_matching_score(job, profile, save_application=False)
+                else:
+                    real_match_score = milestone_overlap_score
+                    
+                results.append({
+                    "id": job.id,
+                    "title": job.title,
+                    "description": job.description[:150] + "...",
+                    "budget": float(job.budget),
+                    "project_type": "task" if is_task else "project",
+                    "match_score": real_match_score,
+                    "milestone_score": milestone_overlap_score,
+                    "duration": job.duration or "7 ngày",
+                    "deadline": job.deadline.strftime('%Y-%m-%d') if job.deadline else None,
+                    "location": job.location or "Remote"
+                })
+                
+            # Sort by milestone relevance descending
+            results.sort(key=lambda x: x["milestone_score"], reverse=True)
+            return Response({"opportunities": results[:6]}, status=status.HTTP_200_OK)
+            
+        except Exception as e:
+            return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+class RegenerateRoadmapView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        try:
+            profile = FreelancerProfile.objects.get(user=request.user)
+            profile.learning_roadmap = None
+            profile.completed_tasks = {}
+            profile.save()
+            return Response({"status": "success", "message": "Đã reset lộ trình học tập thành công."}, status=status.HTTP_200_OK)
+        except FreelancerProfile.DoesNotExist:
+            return Response({"error": "Hồ sơ Freelancer không tồn tại."}, status=status.HTTP_404_NOT_FOUND)

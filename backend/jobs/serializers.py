@@ -37,7 +37,7 @@ class JobSerializer(serializers.ModelSerializer):
         model = Job
         fields = [
             'id', 'client', 'company', 'title', 'description', 
-            'budget', 'created_at', 'is_active', 'requirements',
+            'budget', 'created_at', 'is_active', 'status', 'requirements',
             'project_type', 'deadline', 'duration', 'location', 'category',
             'experience_level', 'application_count', 'matching_score'
         ]

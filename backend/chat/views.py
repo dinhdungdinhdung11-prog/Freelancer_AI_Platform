@@ -16,7 +16,49 @@ class ChatMessageViewSet(viewsets.ModelViewSet):
 
     # Hàm thực hiện lưu đối tượng mới vào database
     def perform_create(self, serializer):
-        serializer.save(sender=self.request.user)
+        req_data = self.request.data
+        is_offer = req_data.get('is_offer') == 'true' or req_data.get('is_offer') is True
+        offer_details = req_data.get('offer_details', None)
+        application_id = req_data.get('application_id', None)
+        
+        is_submission = req_data.get('is_submission') == 'true' or req_data.get('is_submission') is True
+        submission_details = req_data.get('submission_details', None)
+
+        # Parse JSON if needed
+        import json
+        if isinstance(offer_details, str):
+            try:
+                offer_details = json.loads(offer_details)
+            except:
+                offer_details = None
+
+        if isinstance(submission_details, str):
+            try:
+                submission_details = json.loads(submission_details)
+            except:
+                submission_details = None
+
+        message = serializer.save(
+            sender=self.request.user,
+            is_offer=is_offer,
+            offer_details=offer_details,
+            application_id=application_id,
+            offer_status='pending' if is_offer else 'pending',
+            is_submission=is_submission,
+            submission_details=submission_details
+        )
+
+        if is_submission and message.receiver:
+            from notifications.models import Notification
+            app_title = "một dự án"
+            if message.application and message.application.job:
+                app_title = message.application.job.title
+            Notification.objects.create(
+                user=message.receiver,
+                notification_type='system',
+                title="Báo cáo hoàn thành công việc",
+                message=f"Freelancer {self.request.user.username} đã nộp sản phẩm cho {app_title}."
+            )
 
     # Hàm lấy danh sách đối tượng từ database
     def get_queryset(self):
@@ -103,3 +145,53 @@ class ChatMessageViewSet(viewsets.ModelViewSet):
         ).update(is_read=True)
         
         return Response({"status": "success"})
+
+    @action(detail=True, methods=['post'])
+    def respond_offer(self, request, pk=None):
+        message = self.get_object()
+        
+        # Security check: Only receiver (freelancer) can respond to offer
+        if message.receiver != request.user:
+            return Response({"error": "You are not authorized to respond to this offer."}, status=status.HTTP_403_FORBIDDEN)
+            
+        if not message.is_offer or message.offer_status != 'pending':
+            return Response({"error": "Invalid offer or already responded."}, status=status.HTTP_400_BAD_REQUEST)
+            
+        action = request.data.get('action') # 'accepted' or 'rejected'
+        if action not in ['accepted', 'rejected']:
+            return Response({"error": "Invalid action. Must be 'accepted' or 'rejected'."}, status=status.HTTP_400_BAD_REQUEST)
+            
+        message.offer_status = action
+        message.save()
+        
+        # Automatically send a system message from the freelancer back to the client
+        system_text = "Ứng viên đã chấp nhận Offer" if action == 'accepted' else "Ứng viên đã từ chối Offer"
+        ChatMessage.objects.create(
+            sender=request.user,
+            receiver=message.sender,
+            content=system_text,
+            is_read=False
+        )
+        
+        # If accepted, update Application status
+        if action == 'accepted' and message.application:
+            app = message.application
+            app.status = 'Hired'
+            app.save()
+            
+            # Update job status
+            job = app.job
+            job.status = 'In Progress'
+            job.is_active = False
+            job.save()
+            
+            # Send notification
+            from notifications.models import Notification
+            Notification.objects.create(
+                user=app.freelancer.user,
+                notification_type='application',
+                title="Ứng tuyển thành công",
+                message=f"Chúc mừng! Bạn đã chính thức được nhận cho công việc '{app.job.title}'."
+            )
+            
+        return Response(ChatMessageSerializer(message).data)
